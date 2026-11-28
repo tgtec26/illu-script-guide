@@ -113,7 +113,20 @@ try {
         var row = options.add("group"); row.add("statictext",undefined,label);
         var list = row.add("dropdownlist",undefined,items); list.selection = index; return list;
     }
-    var size = choice("지름",["100 mm","50 mm","20 mm"],sizeIndex);
+    var sizeRow = options.add("group"); sizeRow.add("statictext",undefined,"지름");
+    var sizeButtons = [];
+    function addSizeButton(index) {
+        var button = sizeRow.add("radiobutton",undefined,sizes[index] + " mm");
+        sizeButtons.push(button);
+        button.value = index === sizeIndex;
+        button.onClick = function () {
+            if (index === sizeIndex) return;
+            sizeIndex = index;
+            for (var i = 0; i < sizeButtons.length; i++) sizeButtons[i].value = i === sizeIndex;
+            preview();
+        };
+    }
+    for (var i = 0; i < sizes.length; i++) addSizeButton(i);
     var region = choice("중심 지역",names,regionIndex);
     var pos = win.add("panel",undefined,"대지 중심에서 이동"); pos.alignChildren = "left";
     function positionRow(label,value,limit,apply) {
@@ -134,7 +147,6 @@ try {
     var show = win.add("checkbox",undefined,"미리보기"); show.value = enabled;
     var buttons = win.add("group"); buttons.alignment = "right";
     buttons.add("button",undefined,"취소",{name:"cancel"}); var ok = buttons.add("button",undefined,"대지에 넣기",{name:"ok"});
-    size.onChange = function(){sizeIndex=size.selection.index;preview();};
     region.onChange = function(){regionIndex=region.selection.index;preview();};
     show.onClick = function(){enabled=show.value;preview();};
     ok.onClick = function(){
