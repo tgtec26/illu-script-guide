@@ -12,8 +12,8 @@
         if (!isKorea) return worldMapLandGeometry(worldMapLand, view, true);
         var right = view.left + view.width / view.scale;
         var bottom = view.top + view.height / view.scale;
-        var detailLeft = Math.max(view.left, 116), detailRight = Math.min(right, 148);
-        var detailTop = Math.max(view.top, -51), detailBottom = Math.min(bottom, -27);
+        var detailLeft = Math.max(view.left, koreaDetailBounds[0]), detailRight = Math.min(right, koreaDetailBounds[2]);
+        var detailTop = Math.max(view.top, koreaDetailBounds[1]), detailBottom = Math.min(bottom, koreaDetailBounds[3]);
         if (detailLeft >= detailRight || detailTop >= detailBottom) {
             return worldMapLandGeometry(worldMapLand, view, true);
         }

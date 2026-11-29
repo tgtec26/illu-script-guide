@@ -43,11 +43,11 @@ const group = {
 const mm = 72 / 25.4;
 const geometrySource = source.slice(source.indexOf('    function mapGeometry('), source.indexOf('    var PREF'));
 const rendererSource = source.slice(source.indexOf('    function createMap('), source.indexOf('    function clear()'));
-const makesMap = new Function('layer', 'paint', 'worldMapLandGeometry', 'worldMapLand', 'worldMapViewport', 'MM', 'isKorea', 'koreaDetailLand',
+const makesMap = new Function('layer', 'paint', 'worldMapLandGeometry', 'worldMapLand', 'worldMapViewport', 'MM', 'isKorea', 'koreaDetailLand', 'koreaDetailBounds',
   geometrySource + rendererSource + '\nreturn {createMap, mapGeometry};'
 );
 const getMap = (isKorea) => makesMap(group, () => {}, globals.worldMapLandGeometry, globals.worldMapLand,
-  globals.worldMapViewport, mm, isKorea, globals.koreaDetailLand);
+  globals.worldMapViewport, mm, isKorea, globals.koreaDetailLand, globals.koreaDetailBounds);
 const { createMap } = getMap(false);
 const defaults = globals.worldMapOptions();
 const width = defaults.width * mm, height = defaults.height * mm;
@@ -72,6 +72,9 @@ assert.deepEqual(standard, globals.worldMapLandGeometry(globals.worldMapLand, ko
 const savedView = globals.worldMapViewport({ width: 65, height: 58, zoom: 8.8, longitude: 127.7, latitude: 37.3 }, 65 * mm, 58 * mm);
 const wideKorea = getMap(true).mapGeometry(savedView);
 assert.ok(wideKorea.flat(2).length > getMap(false).mapGeometry(savedView).flat(2).length * 3);
+assert.deepEqual(wideKorea, globals.worldMapLandGeometry(globals.koreaDetailLand, savedView, true));
+const broadView = globals.worldMapViewport({ width: 65, height: 58, zoom: 5, longitude: 127.7, latitude: 37.3 }, 65 * mm, 58 * mm);
+assert.ok(getMap(true).mapGeometry(broadView).flat(2).length > getMap(false).mapGeometry(broadView).flat(2).length * 2);
 for (const [x, y] of wideKorea.flat(2)) {
   assert.ok(x >= -1e-8 && x <= savedView.width + 1e-8 && y >= -1e-8 && y <= savedView.height + 1e-8);
 }
