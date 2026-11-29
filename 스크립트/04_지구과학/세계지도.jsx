@@ -9,6 +9,7 @@
     var isKorea = $.global.worldMapPreset === "korea";
     var PREF = isKorea ? "KoreaMap/settings" : "WorldMap/settings", MM = 72 / 25.4;
     var defaults = isKorea ? { width: 65, height: 58, zoom: 21, longitude: 127.7, latitude: 37.3 } : null;
+    var initial = worldMapOptions(defaults);
     var settings = worldMapOptions(defaults), selected = doc.selection;
     var artboard = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
     var x0 = (artboard[0] + artboard[2]) / 2, y0 = (artboard[1] + artboard[3]) / 2;
@@ -84,12 +85,17 @@
     var map = crop.add("group"); map.preferredSize = [272, 150]; map.alignment = "center";
     var controls = {}, drag = null;
     function redrawMap() { map.notify("onDraw"); }
-    function numeric(parent, text, value, range, tip, commit, change) {
+    function numeric(parent, text, value, range, tip, commit, change, resetValue) {
         var row = parent.add("group");
         row.add("statictext", undefined, text);
         var input = row.add("edittext", undefined, String(value)); input.characters = 6;
         var slider = row.add("scrollbar", undefined, value, range[0], range[1]);
         slider.preferredSize.width = 118;
+        slider.stepdelta = 0.1; slider.jumpdelta = 1;
+        var reset = row.add("button", undefined, "R");
+        reset.preferredSize.width = 34;
+        reset.helpTip = "처음 값으로 되돌리기";
+        reset.onClick = function () { set(resetValue, true); };
         input.helpTip = slider.helpTip = tip;
         function reflect(n) { input.text = String(n); slider.value = n; value = n; }
         function set(n, finished) {
@@ -105,15 +111,15 @@
     function option(key, label, tip) {
         controls[key] = numeric(crop, label, settings[key], WORLD_MAP_RANGES[key], tip, preview, function (n) {
             settings[key] = n; redrawMap();
-        });
+        }, initial[key]);
     }
     option("width", "크롭 너비", "최종 너비 (mm)");
     option("height", "크롭 높이", "최종 높이 (mm)");
     option("zoom", "줌", "세계지도의 표시 배율");
     option("longitude", "중심 경도", "경도 (°), 서경은 음수");
     option("latitude", "중심 위도", "위도 (°), 남위는 음수");
-    numeric(pos, "가로", dx, [-xLimit, xLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dx = n; });
-    numeric(pos, "세로", dy, [-yLimit, yLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dy = n; });
+    numeric(pos, "가로", dx, [-xLimit, xLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dx = n; }, 0);
+    numeric(pos, "세로", dy, [-yLimit, yLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dy = n; }, 0);
     function viewBox() {
         var width = map.size[0] - 2, height = map.size[1] - 2;
         var ratio = Math.min(width / settings.width, height / settings.height);
@@ -162,6 +168,7 @@
     var buttons = win.add("group"); buttons.alignment = "right";
     buttons.add("button", undefined, "취소", { name: "cancel" });
     var ok = buttons.add("button", undefined, "대지에 넣기", { name: "ok" });
+    win.defaultElement = null;
     ok.onClick = function () {
         try {
             update(true); doc.selection = null; result.selected = true; accepted = true;
