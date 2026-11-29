@@ -7,6 +7,45 @@
     $.evalFile(new File(dir + "/world-map/world-map-core.jsxinc"));
     $.evalFile(new File(dir + "/world-map/world-land.jsxinc"));
     var isKorea = $.global.worldMapPreset === "korea";
+    if (isKorea) $.evalFile(new File(dir + "/world-map/korea-detail.jsxinc"));
+    function mapGeometry(view) {
+        if (!isKorea) return worldMapLandGeometry(worldMapLand, view, true);
+        var right = view.left + view.width / view.scale;
+        var bottom = view.top + view.height / view.scale;
+        var detailLeft = Math.max(view.left, 116), detailRight = Math.min(right, 148);
+        var detailTop = Math.max(view.top, -51), detailBottom = Math.min(bottom, -27);
+        if (detailLeft >= detailRight || detailTop >= detailBottom) {
+            return worldMapLandGeometry(worldMapLand, view, true);
+        }
+        if (detailLeft === view.left && detailTop === view.top && detailRight === right && detailBottom === bottom) {
+            return worldMapLandGeometry(koreaDetailLand, view, true);
+        }
+        var result = [];
+        function append(land, left, top, edge, base) {
+            if (left >= edge || top >= base) return;
+            var x = (left - view.left) * view.scale, y = (top - view.top) * view.scale;
+            var part = worldMapLandGeometry(land, {
+                left: left, top: top, scale: view.scale,
+                width: (edge - left) * view.scale, height: (base - top) * view.scale
+            }, true);
+            for (var i = 0; i < part.length; i++) {
+                var polygon = part[i];
+                for (var j = 0; j < polygon.length; j++) {
+                    var ring = polygon[j];
+                    for (var k = 0; k < ring.length; k++) {
+                        ring[k][0] += x; ring[k][1] += y;
+                    }
+                }
+                result.push(polygon);
+            }
+        }
+        append(koreaDetailLand, detailLeft, detailTop, detailRight, detailBottom);
+        append(worldMapLand, view.left, view.top, right, detailTop);
+        append(worldMapLand, view.left, detailBottom, right, bottom);
+        append(worldMapLand, view.left, detailTop, detailLeft, detailBottom);
+        append(worldMapLand, detailRight, detailTop, right, detailBottom);
+        return result;
+    }
     var PREF = isKorea ? "KoreaMap/settings" : "WorldMap/settings", MM = 72 / 25.4;
     var defaults = isKorea ? { width: 65, height: 58, zoom: 21, longitude: 127.7, latitude: 37.3 } : null;
     var initial = worldMapOptions(defaults);
@@ -42,10 +81,10 @@
     function createMap(options, x, y) {
         var w = options.width * MM, h = options.height * MM;
         var left = x - w / 2, top = y + h / 2;
-        var geometry = worldMapLandGeometry(worldMapLand, worldMapViewport(options, w, h), true);
+        var geometry = mapGeometry(worldMapViewport(options, w, h));
         var g = layer.groupItems.add();
         try {
-            g.name = (isKorea ? "한반도 주변 지도" : "세계지도") + " · Natural Earth";
+            g.name = isKorea ? "한반도 주변 지도" : "세계지도 · Natural Earth";
             var ocean = g.pathItems.rectangle(top, left, w, h); paint(ocean, 0, false); ocean.name = "바다";
             var land = g.groupItems.add(); land.name = "육지";
             for (var i = 0; i < geometry.length; i++) {
@@ -153,7 +192,7 @@
         var gray = g.newBrush(g.BrushType.SOLID_COLOR, [0.81,0.81,0.81,1]);
         var edge = g.newPen(g.PenType.SOLID_COLOR,[0.45,0.45,0.45,1],1);
         g.newPath(); g.rectPath(box.x,box.y,box.w,box.h); g.fillPath(white); g.strokePath(edge);
-        var poly = worldMapLandGeometry(worldMapLand, worldMapViewport(settings, box.w, box.h), true);
+        var poly = mapGeometry(worldMapViewport(settings, box.w, box.h));
         g.newPath();
         for (var i = 0; i < poly.length; i++) {
             for (var j = 0; j < poly[i].length; j++) {
