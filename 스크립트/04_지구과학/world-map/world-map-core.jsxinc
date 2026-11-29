@@ -1,0 +1,78 @@
+// Geometry shared with sci-illu-web/src/generators/world-map.js.
+var WORLD_MAP_DEFAULTS = { width: 100, height: 65, zoom: 1, longitude: 0, latitude: 0 };
+var WORLD_MAP_RANGES = { width: [10, 300], height: [10, 300], zoom: [1, 24], longitude: [-180, 180], latitude: [-90, 90] };
+
+function worldMapOptions(input) {
+    var result = {}, key;
+    for (key in WORLD_MAP_DEFAULTS) {
+        var n = input && typeof input[key] === 'number' && isFinite(input[key]) ? input[key] : WORLD_MAP_DEFAULTS[key];
+        var range = WORLD_MAP_RANGES[key];
+        result[key] = Math.max(range[0], Math.min(range[1], n));
+    }
+    return result;
+}
+
+function worldMapViewport(options, width, height) {
+    var p = worldMapOptions(options);
+    var scale = width / 360 * p.zoom;
+    var halfHeight = height / (2 * scale);
+    var limit = Math.max(0, 90 - halfHeight);
+    var latitude = Math.max(-limit, Math.min(limit, p.latitude));
+    return { width: width, height: height, scale: scale, longitude: p.longitude, latitude: latitude,
+        left: p.longitude - width / (2 * scale), top: -latitude - halfHeight };
+}
+
+function worldMapPan(view, dx, dy) {
+    var longitude = view.longitude - dx / view.scale;
+    return { longitude: ((longitude + 180) % 360 + 360) % 360 - 180,
+        latitude: Math.max(-90, Math.min(90, view.latitude + dy / view.scale)) };
+}
+
+function worldMapCut(ring, axis, edge, keepAfter) {
+    var output = [], i, a, b, start, end, t;
+    if (!ring.length) return output;
+    a = ring[ring.length - 1];
+    for (i = 0; i < ring.length; i++) {
+        b = ring[i];
+        start = (a[axis] >= edge) === keepAfter;
+        end = (b[axis] >= edge) === keepAfter;
+        if (start !== end) {
+            t = (edge - a[axis]) / (b[axis] - a[axis]);
+            output.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
+        if (end) output.push(b);
+        a = b;
+    }
+    return output;
+}
+
+function worldMapLandGeometry(land, view, clip) {
+    var output = [], left = view.left, top = view.top, width = view.width, height = view.height, scale = view.scale;
+    var right = left + width / scale, bottom = top + height / scale;
+    var first = Math.floor((left + 180) / 360), last = Math.floor((right + 180) / 360);
+    for (var wrap = first; wrap <= last; wrap++) {
+        var offset = wrap * 360;
+        for (var i = 0; i < land.length; i++) {
+            var bounds = land[i][0], rings = land[i][1];
+            if (bounds[2] + offset <= left || bounds[0] + offset >= right || bounds[3] <= top || bounds[1] >= bottom) continue;
+            var polygon = [];
+            for (var j = 0; j < rings.length; j++) {
+                var r = rings[j], points = [];
+                for (var k = 0; k < r.length; k += 2) points.push([(r[k] + offset - left) * scale, (r[k + 1] - top) * scale]);
+                if (clip) {
+                    points = worldMapCut(points, 0, 0, true);
+                    points = worldMapCut(points, 0, width, false);
+                    points = worldMapCut(points, 1, 0, true);
+                    points = worldMapCut(points, 1, height, false);
+                }
+                if (points.length < 3) {
+                    if (j === 0) break;
+                    continue;
+                }
+                polygon.push(points);
+            }
+            if (polygon.length) output.push(polygon);
+        }
+    }
+    return output;
+}

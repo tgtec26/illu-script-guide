@@ -3744,6 +3744,47 @@
         }
       }
     },
+    "korea-map": {
+      "schemaVersion": 1,
+      "toolId": "korea-map",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "height": {
+          "type": "number",
+          "default": 58,
+          "minimum": 10,
+          "maximum": 300
+        },
+        "latitude": {
+          "type": "number",
+          "default": 37.3,
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "default": 127.7,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "width": {
+          "type": "number",
+          "default": 65,
+          "minimum": 10,
+          "maximum": 300
+        },
+        "zoom": {
+          "type": "number",
+          "default": 21,
+          "minimum": 1,
+          "maximum": 24
+        }
+      }
+    },
     "lab-glassware": {
       "schemaVersion": 1,
       "toolId": "lab-glassware",
@@ -12169,6 +12210,47 @@
           "default": 100,
           "minimum": 20,
           "maximum": 200
+        }
+      }
+    },
+    "world-map": {
+      "schemaVersion": 1,
+      "toolId": "world-map",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "height": {
+          "type": "number",
+          "default": 65,
+          "minimum": 10,
+          "maximum": 300
+        },
+        "latitude": {
+          "type": "number",
+          "default": 0,
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "width": {
+          "type": "number",
+          "default": 100,
+          "minimum": 10,
+          "maximum": 300
+        },
+        "zoom": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 24
         }
       }
     }
