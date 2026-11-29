@@ -53,7 +53,9 @@
                 for (var j = 0; j < polygon.length; j++) {
                     var ring = polygon[j], points = [];
                     for (var k = 0; k < ring.length; k++) points.push([left + ring[k][0], top - ring[k][1]]);
-                    var p = parent.pathItems.add(); p.setEntirePath(points); p.closed = true; p.evenodd = true;
+                    var p = parent.pathItems.add();
+                    setLandPathPoints(p, points);
+                    p.closed = true; p.evenodd = true;
                     paint(p, 19, false);
                 }
             }
@@ -62,6 +64,23 @@
             var frame = g.pathItems.rectangle(top, left, w, h); paint(frame, null, true); frame.name = "테두리";
             return g;
         } catch (e) { g.remove(); throw e; }
+    }
+
+    function setLandPathPoints(path, points) {
+        // setEntirePath는 한 번에 앵커를 1000개까지만 받는다.
+        var limit = 1000;
+        if (points.length <= limit) {
+            path.setEntirePath(points);
+            return;
+        }
+        path.setEntirePath(points.slice(0, limit));
+        var pathPoints = path.pathPoints;
+        for (var i = limit; i < points.length; i++) {
+            var point = pathPoints.add(), anchor = points[i];
+            point.anchor = anchor;
+            point.leftDirection = anchor;
+            point.rightDirection = anchor;
+        }
     }
 
     function clear() { if (result) result.remove(); result = null; built = ""; }
