@@ -820,7 +820,7 @@ function graphBreakMark(value, across, alongX) {
                 // X축 눈금 (갯수 0이면 눈금 없는 축)
                 for (var i = 0; xCount > 0 && i <= xCount; i++) {
                     var xPos = originX + xSpacing * i;
-                    if (xGap && xPos >= xGap[0] && xPos <= xGap[1]) continue;
+                    if (xGap && xPos >= xGap[0] - 3 && xPos <= xGap[1] + 3) continue;
 
                     var tick = group.pathItems.add();
                     tick.setEntirePath([[xPos, originY], [xPos, originY + tickLength]]);
@@ -840,7 +840,7 @@ function graphBreakMark(value, across, alongX) {
                 // Y축 눈금 (갯수 0이면 눈금 없는 축)
                 for (var j = 0; yCount > 0 && j <= yCount; j++) {
                     var yPos = originY + ySpacing * j;
-                    if (yGap && yPos >= yGap[0] && yPos <= yGap[1]) continue;
+                    if (yGap && yPos >= yGap[0] - 3 && yPos <= yGap[1] + 3) continue;
 
                     var tick2 = group.pathItems.add();
                     tick2.setEntirePath([[originX, yPos], [originX + tickLength, yPos]]);
@@ -874,7 +874,8 @@ function graphBreakMark(value, across, alongX) {
                     }
 
                     if (yLegendText !== "") {
-                        var yLegend = createLegendText(yLegendText.replace(/;/g, "\r"), legendFont, true);
+                        var verticalTitle = yLegendText.replace(/;/g, "\r").replace(/[（(]/g, "︵").replace(/[）)]/g, "︶");
+                        var yLegend = createLegendText(verticalTitle, legendFont, true);
                         var yb = glyphBounds(yLegend);
                         // 끝: Y축 위 끝 정렬 / 중앙: 축 가운데 정렬. 숫자열 왼쪽으로 간격만큼
                         var yLegendTop = legendAtCenter
@@ -1706,9 +1707,11 @@ function fitLinkedSizes(sizes, flags, required) {
                 var eng = app.textFonts.getByName("GSMediumB1");
                 var symbols = app.textFonts.getByName("Batang");
                 frame.textRange.characterAttributes.size = 8;
-                var chars = frame.textRange.characters;
-                for (var i = 0; i < chars.length; i++) {
-                    var attrs = chars[i].characterAttributes, ch = chars[i].contents;
+                var text = frame.contents, range = frame.textRange;
+                for (var i = 0; i < text.length; i++) {
+                    var ch = text.charAt(i);
+                    if (ch === "\r") continue;
+                    var attrs = range.characters[i].characterAttributes;
                     if (/[㉠-㉿ⓐ-ⓩ]/.test(ch)) { attrs.textFont = symbols; attrs.size = 9; }
                     else if (/[가-힣ㄱ-ㆎ\s]/.test(ch)) attrs.textFont = kor;
                     else attrs.textFont = eng;
@@ -1722,7 +1725,8 @@ function fitLinkedSizes(sizes, flags, required) {
 
             function centerTableLabel(label, x, y) {
                 var b = label.bounds;
-                label.frame.translate(x-(b[0]+b[2])/2, y-(b[1]+b[3])/2);
+                var p = label.frame.position;
+                label.frame.position = [p[0]+x-(b[0]+b[2])/2, p[1]+y-(b[1]+b[3])/2];
             }
 
             function drawTableLegend(group, black, right, bottom) {

@@ -187,13 +187,13 @@ function mapLabelBox(x, y, width, height, angle, pad) {
             var mask = land.pathItems.rectangle(top, left, w, h); paint(mask, null, false);
             mask.name = "크롭"; mask.clipping = true; land.clipped = true;
             var frame = g.pathItems.rectangle(top, left, w, h); paint(frame, null, true); frame.name = "테두리";
-            if (overlays.length) drawMapLayers(g, frame, geometry, overlays, left, top, w, h);
+            if (overlays.length) drawMapLayers(g, frame, land, geometry, overlays, left, top, w, h);
             return g;
         } catch (e) { g.remove(); throw e; }
     }
 
-    function drawMapLayers(g, frame, geometry, overlays, left, top, w, h) {
-        var masks = {}, masksToApply = [], legend = [], boxes = [], panel = [[0,0],[w,0],[w,h],[0,h]];
+    function drawMapLayers(g, frame, baseLand, geometry, overlays, left, top, w, h) {
+        var masks = {}, legend = [], boxes = [], panel = [[0,0],[w,0],[w,h],[0,h]];
         function polygon(parent, points, closed) {
             var anchors = [];
             for (var i = 0; i < points.length; i++) anchors.push([left+points[i][0], top-points[i][1]]);
@@ -203,21 +203,68 @@ function mapLabelBox(x, y, width, height, angle, pad) {
             path.evenodd = true;
             return path;
         }
+        function clip(parent, points) {
+            var boundary = polygon(parent, points, true);
+            paint(boundary, null, false);
+            boundary.zOrder(ZOrderMethod.BRINGTOFRONT);
+            boundary.clipping = true;
+            parent.clipped = true;
+        }
         function maskLayer(name) {
             if (masks[name]) return masks[name];
-            var group = g.groupItems.add(), items = group.groupItems.add(), boundary;
+            if (name === "land" && !geometry.length) return null;
+            var group = g.groupItems.add(), items = group.groupItems.add();
             group.name = "지도 자료 · " + name;
-            if (name === "map") boundary = polygon(group, panel, true);
-            else {
-                boundary = group.compoundPathItems.add();
-                if (name === "sea") polygon(boundary, panel, true);
-                for (var i = 0; i < geometry.length; i++)
-                    for (var j = 0; j < geometry[i].length; j++) polygon(boundary, geometry[i][j], true);
-                if (!boundary.pathItems.length) { group.remove(); return null; }
-            }
-            masksToApply.push({ boundary:boundary, items:items });
+            if (name !== "land") clip(group, panel);
+            // The real coast covers sea-only annotations. A single frame path
+            // clips their outside edges, leaving the coast itself intact.
+            if (name === "sea") group.move(baseLand, ElementPlacement.PLACEAFTER);
             masks[name] = items;
             return items;
+        }
+        function clipLandData() {
+            var contents = masks.land;
+            if (!contents) return;
+            var bounds = contents.visibleBounds, host = contents.parent;
+            for (var i = 0; i < geometry.length; i++) {
+                var shape = geometry[i], outside = shape[0];
+                var x0 = w, y0 = h, x1 = 0, y1 = 0;
+                for (var j = 0; j < outside.length; j++) {
+                    x0 = Math.min(x0,outside[j][0]); y0 = Math.min(y0,outside[j][1]);
+                    x1 = Math.max(x1,outside[j][0]); y1 = Math.max(y1,outside[j][1]);
+                }
+                if (x1+left < bounds[0] || x0+left > bounds[2] || top-y0 < bounds[3] || top-y1 > bounds[1]) continue;
+                var points = outside.slice(0);
+                if (shape.length > 1) {
+                    // For lakes, join each inner ring to its nearest point on
+                    // the outer path and traverse the connecting edge twice.
+                    var holes = {};
+                    for (var j = 1; j < shape.length; j++) {
+                        var ring = shape[j], outerIndex = 0, innerIndex = 0, distance = Infinity;
+                        for (var k = 0; k < outside.length; k++) for (var n = 0; n < ring.length; n++) {
+                            var dx = outside[k][0]-ring[n][0], dy = outside[k][1]-ring[n][1], square = dx*dx+dy*dy;
+                            if (square < distance) { distance = square; outerIndex = k; innerIndex = n; }
+                        }
+                        if (!holes[outerIndex]) holes[outerIndex] = [];
+                        var route = [];
+                        for (var n = 0; n <= ring.length; n++) route.push(ring[(innerIndex+n)%ring.length]);
+                        holes[outerIndex].push(route);
+                    }
+                    points = [];
+                    for (var j = 0; j < outside.length; j++) {
+                        points.push(outside[j]);
+                        var branches = holes[j] || [];
+                        for (var k = 0; k < branches.length; k++) {
+                            points = points.concat(branches[k]);
+                            points.push(outside[j]);
+                        }
+                    }
+                }
+                var region = host.groupItems.add();
+                contents.duplicate(region, ElementPlacement.PLACEATEND);
+                clip(region, points);
+            }
+            contents.remove();
         }
         function label(parent, value, point, angle) {
             var t = parent.textFrames.add(); t.contents = value;
@@ -225,8 +272,9 @@ function mapLabelBox(x, y, width, height, angle, pad) {
             t.textRange.characterAttributes.textFont = app.textFonts.getByName(/[가-힣]/.test(value) ? "SpoqaHanSansNeo-Regular" : "GSMediumB1");
             t.textRange.characterAttributes.fillColor = tone(100);
             var outline = t.duplicate().createOutline(), b = outline.geometricBounds;
-            t.translate(left+point[0]-(b[0]+b[2])/2, top-point[1]-(b[1]+b[3])/2);
             outline.remove();
+            var position = t.position;
+            t.position = [position[0]+left+point[0]-(b[0]+b[2])/2, position[1]+top-point[1]-(b[1]+b[3])/2];
             if (angle) t.rotate(-angle);
             return { item:t, width:b[2]-b[0], height:b[1]-b[3] };
         }
@@ -261,17 +309,7 @@ function mapLabelBox(x, y, width, height, angle, pad) {
             if (item.legend) legend.push(item);
         }
         for (var i = 0; i < captions.length; i++) captions[i].zOrder(ZOrderMethod.BRINGTOFRONT);
-        var saved = doc.selection;
-        try {
-            for (var i = 0; i < masksToApply.length; i++) {
-                var mask = masksToApply[i];
-                doc.selection = null;
-                mask.boundary.selected = true;
-                mask.items.selected = true;
-                app.executeMenuCommand("makeMask");
-                if (!mask.items.parent.clipped) throw Error("지도 자료의 클리핑 마스크를 만들지 못했습니다.");
-            }
-        } finally { doc.selection = saved; }
+        clipLandData();
         frame.zOrder(ZOrderMethod.BRINGTOFRONT);
         for (var i = 0; i < legend.length; i++) {
             var item = legend[i], y = h + 10 + 12*i;
