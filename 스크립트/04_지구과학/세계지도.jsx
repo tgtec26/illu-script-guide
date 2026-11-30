@@ -8,8 +8,7 @@
     $.evalFile(new File(dir + "/world-map/world-land.jsxinc"));
     var isKorea = $.global.worldMapPreset === "korea";
     if (isKorea) $.evalFile(new File(dir + "/world-map/korea-detail.jsxinc"));
-    function mapGeometry(view) {
-        if (!isKorea) return worldMapLandGeometry(worldMapLand, view, true);
+function koreaMapLandGeometry(worldMapLand, koreaDetailLand, koreaDetailBounds, view) {
         var right = view.left + view.width / view.scale;
         var bottom = view.top + view.height / view.scale;
         var detailLeft = Math.max(view.left, koreaDetailBounds[0]), detailRight = Math.min(right, koreaDetailBounds[2]);
@@ -46,6 +45,92 @@
         append(worldMapLand, detailRight, detailTop, right, detailBottom);
         return result;
     }
+// Map annotations use [longitude, latitude] or a named anchor.
+function mapOverlayData(input, view) {
+    var output = [], features = input && input.features;
+    if (!features) return output;
+    if (!(features instanceof Array) || features.length > 200) throw new Error("지도 자료의 features는 최대 200개입니다.");
+    function project(raw) {
+        var co = typeof raw === "string" && input.anchors ? input.anchors[raw] : raw;
+        if (!(co instanceof Array) || co.length !== 2 || typeof co[0] !== "number" || typeof co[1] !== "number" ||
+                Math.abs(co[0]) > 180 || Math.abs(co[1]) > 90 || !isFinite(co[0]) || !isFinite(co[1]))
+            throw new Error("경도·위도 좌표 또는 좌표 이름을 확인하세요.");
+        var lon = co[0] + 360 * Math.round((view.longitude - co[0]) / 360);
+        return [(lon - view.left) * view.scale, (-co[1] - view.top) * view.scale];
+    }
+    function vertices(raw, minimum) {
+        if (!(raw instanceof Array) || raw.length < minimum) throw new Error("지도 선 또는 영역에 좌표가 부족합니다.");
+        var points = [];
+        for (var i = 0; i < raw.length; i++) points.push(project(raw[i]));
+        return points;
+    }
+    for (var i = 0; i < features.length; i++) {
+        var f = features[i], clip = f.clip || "map";
+        if (clip !== "map" && clip !== "land" && clip !== "sea") throw new Error("clip은 map, land, sea 중 하나입니다.");
+        var item = {type:f.type, clip:clip, tone:typeof f.k === "number" && isFinite(f.k) ? Math.max(0,Math.min(100,f.k)) : 35,
+            dashed:!!f.dashed, label:typeof f.label === "string" ? f.label : "",
+            angle:typeof f.angle === "number" && isFinite(f.angle) ? f.angle : 0,
+            legend:typeof f.legend === "string" ? f.legend : ""};
+        if (item.type === "line") item.points = vertices(f.coordinates, 2);
+        else if (item.type === "point") item.point = project(f.coordinates);
+        else if (item.type === "area" && f.coordinates && f.coordinates.length) {
+            item.rings = [];
+            for (var j = 0; j < f.coordinates.length; j++) item.rings.push(vertices(f.coordinates[j], 3));
+        } else throw new Error("지도 자료 종류를 area, line, point 중에서 고르세요.");
+        if (item.label) item.labelPoint = f.labelAt ? project(f.labelAt) : item.point;
+        output.push(item);
+    }
+    return output;
+}
+// Split lines at the full rotated ink rectangle, including spaces between digits and units.
+function mapLineOutsideLabelBoxes(points, boxes) {
+    if (!boxes.length) return [points];
+    var paths = [], chain = null;
+    function coordinates(point, box) {
+        var x = point[0]-box.x, y = point[1]-box.y;
+        return [x*box.cos+y*box.sin, -x*box.sin+y*box.cos];
+    }
+    for (var i = 1; i < points.length; i++) {
+        var a = points[i-1], b = points[i], cuts = [];
+        for (var j = 0; j < boxes.length; j++) {
+            var box = boxes[j], p = coordinates(a, box), q = coordinates(b, box), lo = 0, hi = 1;
+            var limits = [box.width/2,box.height/2];
+            for (var dim = 0; dim < 2; dim++) {
+                var d = q[dim]-p[dim], limit = limits[dim];
+                if (Math.abs(d) < 1e-9) {
+                    if (Math.abs(p[dim]) >= limit) { lo = 1; hi = 0; break; }
+                } else {
+                    var t1 = (-limit-p[dim])/d, t2 = (limit-p[dim])/d;
+                    lo = Math.max(lo,Math.min(t1,t2)); hi = Math.min(hi,Math.max(t1,t2));
+                }
+            }
+            if (lo < hi) cuts.push([lo,hi]);
+        }
+        cuts.sort(function (a,b) { return a[0]-b[0]; });
+        function point(t) { return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]; }
+        var start = 0;
+        for (var j = 0; j <= cuts.length && start < 1; j++) {
+            var stop = j < cuts.length ? cuts[j][0] : 1;
+            if (stop > start) {
+                if (!chain) { chain = [point(start)]; paths.push(chain); }
+                chain.push(point(stop));
+            }
+            if (j === cuts.length) break;
+            if (cuts[j][1] >= start) { start = cuts[j][1]; chain = null; }
+        }
+    }
+    return paths;
+}
+
+function mapLabelBox(x, y, width, height, angle, pad) {
+    var radians = angle*Math.PI/180;
+    return {x:x,y:y,width:width+pad*2,height:height+pad*2,cos:Math.cos(radians),sin:Math.sin(radians)};
+}
+
+    function mapGeometry(view) {
+        return isKorea ? koreaMapLandGeometry(worldMapLand, koreaDetailLand, koreaDetailBounds, view)
+                       : worldMapLandGeometry(worldMapLand, view, true);
+    }
     var PREF = isKorea ? "KoreaMap/settings" : "WorldMap/settings", MM = 72 / 25.4;
     var defaults = isKorea ? { width: 65, height: 58, zoom: 21, longitude: 127.7, latitude: 37.3 } : null;
     var initial = worldMapOptions(defaults);
@@ -78,10 +163,11 @@
         p.filled = f !== null; if (p.filled) p.fillColor = tone(f);
         p.stroked = s; if (s) { p.strokeColor = tone(100); p.strokeWidth = 0.3; }
     }
-    function createMap(options, x, y) {
+    function createMap(options, x, y, data) {
         var w = options.width * MM, h = options.height * MM;
         var left = x - w / 2, top = y + h / 2;
-        var geometry = mapGeometry(worldMapViewport(options, w, h));
+        var view = worldMapViewport(options, w, h);
+        var geometry = mapGeometry(view), overlays = mapOverlayData(data, view);
         var g = layer.groupItems.add();
         try {
             g.name = isKorea ? "한반도 주변 지도" : "세계지도 · Natural Earth";
@@ -101,8 +187,103 @@
             var mask = land.pathItems.rectangle(top, left, w, h); paint(mask, null, false);
             mask.name = "크롭"; mask.clipping = true; land.clipped = true;
             var frame = g.pathItems.rectangle(top, left, w, h); paint(frame, null, true); frame.name = "테두리";
+            if (overlays.length) drawMapLayers(g, frame, geometry, overlays, left, top, w, h);
             return g;
         } catch (e) { g.remove(); throw e; }
+    }
+
+    function drawMapLayers(g, frame, geometry, overlays, left, top, w, h) {
+        var masks = {}, masksToApply = [], legend = [], boxes = [], panel = [[0,0],[w,0],[w,h],[0,h]];
+        function polygon(parent, points, closed) {
+            var anchors = [];
+            for (var i = 0; i < points.length; i++) anchors.push([left+points[i][0], top-points[i][1]]);
+            var path = parent.pathItems.add();
+            setLandPathPoints(path, anchors);
+            path.closed = closed;
+            path.evenodd = true;
+            return path;
+        }
+        function maskLayer(name) {
+            if (masks[name]) return masks[name];
+            var group = g.groupItems.add(), items = group.groupItems.add(), boundary;
+            group.name = "지도 자료 · " + name;
+            if (name === "map") boundary = polygon(group, panel, true);
+            else {
+                boundary = group.compoundPathItems.add();
+                if (name === "sea") polygon(boundary, panel, true);
+                for (var i = 0; i < geometry.length; i++)
+                    for (var j = 0; j < geometry[i].length; j++) polygon(boundary, geometry[i][j], true);
+                if (!boundary.pathItems.length) { group.remove(); return null; }
+            }
+            masksToApply.push({ boundary:boundary, items:items });
+            masks[name] = items;
+            return items;
+        }
+        function label(parent, value, point, angle) {
+            var t = parent.textFrames.add(); t.contents = value;
+            t.textRange.characterAttributes.size = 8;
+            t.textRange.characterAttributes.textFont = app.textFonts.getByName(/[가-힣]/.test(value) ? "SpoqaHanSansNeo-Regular" : "GSMediumB1");
+            t.textRange.characterAttributes.fillColor = tone(100);
+            var outline = t.duplicate().createOutline(), b = outline.geometricBounds;
+            t.translate(left+point[0]-(b[0]+b[2])/2, top-point[1]-(b[1]+b[3])/2);
+            outline.remove();
+            if (angle) t.rotate(-angle);
+            return { item:t, width:b[2]-b[0], height:b[1]-b[3] };
+        }
+        var captions = [];
+        for (var i = 0; i < overlays.length; i++) {
+            var item = overlays[i];
+            if (!item.label || !item.labelPoint) continue;
+            var parent = maskLayer(item.clip);
+            if (!parent) continue;
+            var offset = item.type === "point" && item.labelPoint === item.point ? 8 : 0;
+            var at = [item.labelPoint[0]+offset,item.labelPoint[1]-offset];
+            var caption = label(parent, item.label, at, item.angle);
+            captions.push(caption.item);
+            boxes.push(mapLabelBox(at[0],at[1],caption.width,caption.height,item.angle,0.65));
+        }
+        for (var i = 0; i < overlays.length; i++) {
+            var item = overlays[i], group = maskLayer(item.clip);
+            if (!group) continue;
+            if (item.type === "area") {
+                var parent = item.rings.length > 1 ? group.compoundPathItems.add() : group;
+                for (var j = 0; j < item.rings.length; j++) paint(polygon(parent, item.rings[j], true), item.tone, false);
+            } else if (item.type === "line") {
+                var pieces = item.dashed ? mapLineOutsideLabelBoxes(item.points, boxes) : [item.points];
+                for (var j = 0; j < pieces.length; j++) {
+                    var line = polygon(group, pieces[j], false); paint(line, null, true);
+                    if (item.dashed) line.strokeDashes = [2,1];
+                }
+            } else {
+                var dot = group.pathItems.ellipse(top-item.point[1]+1.4, left+item.point[0]-1.4, 2.8, 2.8);
+                paint(dot, 100, false);
+            }
+            if (item.legend) legend.push(item);
+        }
+        for (var i = 0; i < captions.length; i++) captions[i].zOrder(ZOrderMethod.BRINGTOFRONT);
+        var saved = doc.selection;
+        try {
+            for (var i = 0; i < masksToApply.length; i++) {
+                var mask = masksToApply[i];
+                doc.selection = null;
+                mask.boundary.selected = true;
+                mask.items.selected = true;
+                app.executeMenuCommand("makeMask");
+                if (!mask.items.parent.clipped) throw Error("지도 자료의 클리핑 마스크를 만들지 못했습니다.");
+            }
+        } finally { doc.selection = saved; }
+        frame.zOrder(ZOrderMethod.BRINGTOFRONT);
+        for (var i = 0; i < legend.length; i++) {
+            var item = legend[i], y = h + 10 + 12*i;
+            if (item.type === "area") paint(polygon(g, [[0,y-3],[10,y-3],[10,y+3],[0,y+3]], true), item.tone, true);
+            else if (item.type === "point") paint(g.pathItems.ellipse(top-y+1.4,left+3.6,2.8,2.8),100,false);
+            else {
+                var key = polygon(g, [[0,y],[10,y]], false); paint(key, null, true);
+                if (item.dashed) key.strokeDashes = [2,1];
+            }
+            var entry = label(g, item.legend, [15,y], 0);
+            entry.item.translate(entry.width/2, 0);
+        }
     }
 
     function setLandPathPoints(path, points) {
@@ -135,6 +316,15 @@
         lastX = dx; lastY = dy; app.redraw();
     }
     function preview() { try { update(false); } catch (e) { alert(String(e)); } }
+
+    // Data layers use the same map and origin as the standalone preview.
+    var mapJob = $.global && $.global.illuMapDataJob;
+    if (mapJob) {
+        $.global.illuMapDataJob = null;
+        var mapOrigin = mapJob.origin || [x0, y0];
+        $.global.illuMapDataResult = createMap(worldMapOptions(mapJob.options || defaults), mapOrigin[0], mapOrigin[1], mapJob.data);
+        return;
+    }
 
     var win = new Window("dialog", isKorea ? "한반도 주변 지도" : "세계지도");
     win.orientation = "column"; win.alignChildren = "fill";

@@ -1368,17 +1368,23 @@
           "minimum": 0.1,
           "maximum": 2
         },
+        "wRope": {
+          "type": "number",
+          "default": 0.4,
+          "minimum": 0.1,
+          "maximum": 2
+        },
         "width": {
           "type": "number",
           "default": 50,
           "minimum": 20,
           "maximum": 100
         },
-        "wRope": {
+        "xBreak": {
           "type": "number",
-          "default": 0.4,
-          "minimum": 0.1,
-          "maximum": 2
+          "default": 0,
+          "minimum": 0,
+          "maximum": 90
         },
         "xMarks": {
           "type": "string",
@@ -1399,6 +1405,12 @@
           "default": 0,
           "minimum": 0,
           "maximum": 500
+        },
+        "yBreak": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 90
         },
         "yMarks": {
           "type": "string",
@@ -3753,6 +3765,10 @@
         "yAxis": "up"
       },
       "properties": {
+        "detail": {
+          "type": "boolean",
+          "default": true
+        },
         "height": {
           "type": "number",
           "default": 58,
@@ -3770,6 +3786,10 @@
           "default": 127.7,
           "minimum": -180,
           "maximum": 180
+        },
+        "overlayText": {
+          "type": "string",
+          "default": ""
         },
         "width": {
           "type": "number",

@@ -1,7 +1,7 @@
 // 전기 회로도: 자유 배치·병렬 두 가지·대상 양 끝의 전압계. 기하는 웹 circuit-layout.js와 동일.
 try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세팅/ui_tab_helper.jsxinc")); } catch (e) {}
 // 마지막 실행 스크립트 기록 → 12_기타/마지막 실행 반복.jsx(F4)가 다시 실행
-try {
+if (!($.global && $.global.illuCircuitJob)) try {
     var __memo = new File(Folder.temp + "/illu_last_script.txt");
     __memo.encoding = "UTF-8";
     __memo.open("w");
@@ -162,6 +162,16 @@ function switchPrims(isOpen) {
   ];
 }
 
+// Selector in the neutral position. Contacts are at separate vertical offsets.
+function selectorSwitchPrimitives(leverLength, contactX, contactOffset, radius) {
+  return [
+    { type: 'line', points: [0, 0, leverLength, 0], strokeWidth: CFG.switchLeverStroke },
+    { type: 'circle', x: 0, y: 0, r: radius, strokeWidth: CFG.switchContactStroke, fill: '#ffffff' },
+    { type: 'circle', x: contactX, y: -contactOffset, r: radius, strokeWidth: CFG.switchContactStroke, fill: '#ffffff' },
+    { type: 'circle', x: contactX, y: contactOffset, r: radius, strokeWidth: CFG.switchContactStroke, fill: '#ffffff' }
+  ];
+}
+
 function inductorPrims() {
   // 프롤레이트 사이클로이드: 위쪽 큰 반원 + 아래쪽 작은 고리 (원본 drawInductor, 조밀 샘플링)
   var a = CFG.coilAdvance;
@@ -187,9 +197,9 @@ function capacitorPrims() {
   ];
 }
 
-function meterPrims(letter) {
+function meterPrims(letter, fontSize) {
   var r = CFG.meterRadius;
-  var fs = CFG.textSize;
+  var fs = fontSize || CFG.textSize;
   var lift = 0.3 * PX_PER_MM;  // 원본: 밑줄 공간 확보를 위해 글자를 0.3mm 위로 보정
   var inkHalf = fs * 0.36;     // 글자 잉크 높이의 절반 근사 (원본은 아웃라인으로 실측)
   var underlineY = -lift + inkHalf + CFG.meterUnderlineGap;
@@ -362,6 +372,18 @@ function generateCircuit(o) {
 
     // END CIRCUIT CORE
     elements = circuitElements(o);
+    // A fixed-layout diagram can supply its own routes while using these same symbols and renderer.
+    var job = $.global && $.global.illuCircuitJob;
+    if (job) {
+        $.global.illuCircuitJob = null;
+        var group = job.group.groupItems.add();
+        group.name = "illu-script-guide:전기 회로도.jsx:drawCircuit";
+        drawCircuit(group, job.diagram);
+        group.translate(job.origin[0], job.origin[1]);
+        $.global.illuCircuitResult = group;
+        return;
+    }
+
     var win = new Window("dialog", "전기 회로도"); win.orientation = "column"; win.alignChildren = "fill"; win.spacing = 4; win.margins = 10;
     function panel(title) { var p = win.add("panel", undefined, title); p.orientation = "column"; p.alignChildren = "fill"; p.spacing = 3; p.margins = [8,12,8,6]; return p; }
     function numberRow(parent, label, value, min, max, step, setter) {
@@ -471,14 +493,16 @@ function generateCircuit(o) {
             for(var f=0;f<fontNames.length;f++){try{t.textRange.characterAttributes.textFont=app.textFonts.getByName(fontNames[f]);break;}catch(e){}}
             var b=t.visibleBounds;t.translate(x*UNIT-(align==="left"?b[0]:(align==="right"?b[2]:(b[0]+b[2])/2)),-y*UNIT-(b[1]+b[3])/2);
         }
-        for(i=0;i<g.wires.length;i++)path(g.wires[i],1,null,false);
+        for(i=0;i<g.wires.length;i++)path(g.wires[i],g.wireWidth || 1,null,false);
         for(i=0;i<g.dots.length;i++)circle(g.dots[i][0],g.dots[i][1],2,0,"#000000");
         for(i=0;i<g.symbols.length;i++){
             var e=g.symbols[i],rot=e.key==="ammeter"||e.key==="voltmeter"?0:e.rot,rad=rot*Math.PI/180,ca=Math.cos(rad)*e.scale,sa=Math.sin(rad)*e.scale;
             function xy(x,y){return [e.x+x*ca-y*sa,e.y+x*sa+y*ca];}
             var prim=symbolPrimitives(e.key);
+            if(e.key==="selector")prim=selectorSwitchPrimitives(e.leverLength,e.contactX,e.contactOffset,e.radius);
+            else if(e.fontSize&&(e.key==="voltmeter"||e.key==="ammeter"))prim=meterPrims(e.key==="voltmeter"?"V":"A",e.fontSize/e.scale);
             for(j=0;j<prim.length;j++){var p=prim[j],pt;
-                if(p.type==="line"){var ps=[];for(var k=0;k<p.points.length;k+=2){pt=xy(p.points[k],p.points[k+1]);ps.push(pt[0],pt[1]);}path(ps,p.strokeWidth*e.scale,null,false);}
+                if(p.type==="line"){var ps=[];for(var k=0;k<p.points.length;k+=2){pt=xy(p.points[k],p.points[k+1]);ps.push(pt[0],pt[1]);}var line=path(ps,p.strokeWidth*e.scale,null,false);if(p.lineJoin==="round")line.strokeJoin=StrokeJoin.ROUNDENDJOIN;}
                 else if(p.type==="circle"){pt=xy(p.x,p.y);circle(pt[0],pt[1],p.r*e.scale,p.strokeWidth*e.scale,p.fill);}
                 else if(p.type==="text"){pt=xy(p.x+p.width/2,p.y+p.height/2);text(p.text,pt[0],pt[1],p.fontSize*e.scale);}
                 else if(p.type==="path"){

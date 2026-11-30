@@ -163,6 +163,36 @@ try {
     }
 
     // ==== 축 눈금 ====
+function graphAxisGap(start, end, percent) {
+    var length = Math.abs(end - start), width = Math.min(3.2, length * 0.12);
+    if (!(percent > 0) || length < 4) return null;
+    var direction = end >= start ? 1 : -1;
+    var offset = Math.max(width, Math.min(length - width, length * percent / 100));
+    return [start + direction * (offset - width / 2), start + direction * (offset + width / 2)];
+}
+
+function graphAxisParts(start, end, gap) {
+    if (!gap) return [[start, end]];
+    var direction = end >= start ? 1 : -1;
+    var low = Math.min(gap[0], gap[1]);
+    var high = Math.max(gap[0], gap[1]);
+    var pieces = [], a = Math.min(start, end), b = Math.max(start, end);
+    if (a < Math.min(b, low)) pieces.push([a, Math.min(b, low)]);
+    if (Math.max(a, high) < b) pieces.push([Math.max(a, high), b]);
+    if (direction < 0) {
+        pieces.reverse();
+        for (var i = 0; i < pieces.length; i++) pieces[i].reverse();
+    }
+    return pieces;
+}
+
+function graphBreakMark(value, across, alongX) {
+    function point(a, b) { return alongX ? [a, b] : [b, a]; }
+    var start = point(value - 0.7, across - 3), end = point(value + 0.7, across + 3);
+    return [{a:start, l:start, r:point(value + 2.25, across - 1.45)},
+            {a:end, l:point(value - 2.25, across + 1.45), r:end}];
+}
+
     function makeAxisTicksEngine() {
         var api = {label: "축", error: null, addRows: addRows,
             setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, commit: function() { return false; }};
@@ -180,6 +210,7 @@ try {
             ];
             var HEAD_SCALE_RANGE = [30, 300];
             var headShape = 3;
+            var breaks = [0, 0];
             var headScale = 100;
 
             var doc = app.activeDocument;
@@ -401,6 +432,24 @@ try {
             headScaleSlider.onChange = function() { commitHeadScale(headScaleSlider.value); };
             headScaleInput.onChange = function() { commitHeadScale(parseNumber(headScaleInput.text)); };
             headScaleReset.onClick = function() { commitHeadScale(100); };
+
+            var breakPanel = dlg.add("panel", undefined, "축 생략");
+            breakPanel.alignChildren = "left";
+            function addBreakInput(label, index) {
+                var row = breakPanel.add("group");
+                row.add("statictext", undefined, label);
+                var input = row.add("edittext", undefined, "0"); input.characters = 4;
+                var slider = row.add("scrollbar", undefined, 0, 0, 90); slider.preferredSize.width = 118;
+                input.helpTip = slider.helpTip = "원점으로부터의 위치(%). 0이면 생략 안 함.";
+                function set(value) {
+                    breaks[index] = Math.round(Math.max(0, Math.min(90, value || 0)));
+                    input.text = String(breaks[index]); slider.value = breaks[index];
+                }
+                input.onChange = function() { set(parseNumber(input.text)); updatePreview(); };
+                slider.onChanging = slider.onChange = function() { set(slider.value); updatePreview(); };
+                return set;
+            }
+            var setXBreak = addBreakInput("가로", 0), setYBreak = addBreakInput("세로", 1);
 
             var positionPanel = dlg.add("panel", undefined, "위치");
             positionPanel.orientation = "column";
@@ -643,6 +692,8 @@ try {
                 var yLabelLeftmost = null;
 
                 // 축: L자(위쪽 끝 → 원점 → 오른쪽 끝) 또는 사각형 상자
+                var xGap = useBox ? null : graphAxisGap(originX, rightX, breaks[0]);
+                var yGap = useBox ? null : graphAxisGap(originY, topY, breaks[1]);
                 var axis = group.pathItems.add();
                 if (useBox) {
                     axis.setEntirePath([
@@ -664,18 +715,50 @@ try {
                 axis.strokeWidth = axisWeight;
                 axis.filled = false;
 
+                function line(parent, points, color, width, dashes) {
+                    var item = parent.pathItems.add();
+                    item.setEntirePath(points); item.stroked = true; item.filled = false;
+                    item.strokeColor = color; item.strokeWidth = width;
+                    if (dashes) item.strokeDashes = dashes;
+                    return item;
+                }
+
+                if (xGap || yGap) {
+                    axis.remove();
+                    function splitAxis(horizontal, base, tip, cross, gap) {
+                        var segments = graphAxisParts(base, tip, gap);
+                        function point(a) { return horizontal ? [a, cross] : [cross, a]; }
+                        var headRoom = useArrow ? headBack(headShape, axisWeight, headScale) : 0;
+                        for (var s = 0; s < segments.length; s++) {
+                            var terminal = s === segments.length - 1;
+                            var a = segments[s][0], b = segments[s][1];
+                            if (terminal) b = Math.max(a, b - headRoom);
+                            if (a !== b) line(group, [point(a), point(b)], blackColor, axisWeight);
+                        }
+                        if (useArrow) addHeadShape(group, headShape, point(tip), horizontal ? [1,0] : [0,1], axisWeight, headScale, blackColor);
+                        if (!gap) return;
+                        for (var i = 0; i < 2; i++) {
+                            var mark = graphBreakMark(gap[i], cross, horizontal);
+                            var wave = line(group, [mark[0].a, mark[1].a], blackColor, axisWeight);
+                            wave.pathPoints[0].rightDirection = mark[0].r;
+                            wave.pathPoints[1].leftDirection = mark[1].l;
+                        }
+                    }
+                    splitAxis(true, originX, rightX, originY, xGap);
+                    splitAxis(false, originY, topY, originX, yGap);
+                }
+
                 // 보조선: 80K 파선. 눈금 위치를 따라 반대쪽 끝까지 긋는다
                 var gridLineGroup = group.groupItems.add();
                 gridLineGroup.name = "Grid Lines";
 
                 function addGridLine(x1, y1, x2, y2) {
-                    var line = gridLineGroup.pathItems.add();
-                    line.setEntirePath([[x1, y1], [x2, y2]]);
-                    line.filled = false;
-                    line.stroked = true;
-                    line.strokeColor = gridColor;
-                    line.strokeWidth = gridWeight;
-                    try { line.strokeDashes = gridDashPattern; } catch (e) {}
+                    var horizontal = y1 === y2;
+                    var pieces = horizontal ? graphAxisParts(x1, x2, xGap) : graphAxisParts(y1, y2, yGap);
+                    for (var i = 0; i < pieces.length; i++) {
+                        var a = pieces[i][0], b = pieces[i][1];
+                        line(gridLineGroup, horizontal ? [[a,y1],[b,y1]] : [[x1,a],[x1,b]], gridColor, gridWeight, gridDashPattern);
+                    }
                 }
 
                 // 눈금 간격: 상자 모드는 화살표 여백이 필요 없어 모서리까지 편다
@@ -737,6 +820,7 @@ try {
                 // X축 눈금 (갯수 0이면 눈금 없는 축)
                 for (var i = 0; xCount > 0 && i <= xCount; i++) {
                     var xPos = originX + xSpacing * i;
+                    if (xGap && xPos >= xGap[0] && xPos <= xGap[1]) continue;
 
                     var tick = group.pathItems.add();
                     tick.setEntirePath([[xPos, originY], [xPos, originY + tickLength]]);
@@ -756,6 +840,7 @@ try {
                 // Y축 눈금 (갯수 0이면 눈금 없는 축)
                 for (var j = 0; yCount > 0 && j <= yCount; j++) {
                     var yPos = originY + ySpacing * j;
+                    if (yGap && yPos >= yGap[0] && yPos <= yGap[1]) continue;
 
                     var tick2 = group.pathItems.add();
                     tick2.setEntirePath([[originX, yPos], [originX + tickLength, yPos]]);
@@ -789,7 +874,7 @@ try {
                     }
 
                     if (yLegendText !== "") {
-                        var yLegend = createLegendText(yLegendText, legendFont, true);
+                        var yLegend = createLegendText(yLegendText.replace(/;/g, "\r"), legendFont, true);
                         var yb = glyphBounds(yLegend);
                         // 끝: Y축 위 끝 정렬 / 중앙: 축 가운데 정렬. 숫자열 왼쪽으로 간격만큼
                         var yLegendTop = legendAtCenter
@@ -825,7 +910,7 @@ try {
                 }
 
                 // 축 양 끝 화살촉: 측정한 일러스트레이터 화살촉을 직접 그린다 (미리보기에서도 보인다)
-                if (useArrow) {
+                if (useArrow && !xGap && !yGap) {
                     addBothEndHeads(axis, axisWeight, headScale);
                 }
 
@@ -882,7 +967,7 @@ try {
             // -------------------------------------------------------
             function saveSettings() {
                 var parts = [
-                    "v8",
+                    "v9",
                     getSelectedCount(yBtns),
                     yStartInput.text,
                     yStepInput.text,
@@ -904,7 +989,8 @@ try {
                     offsetXmm,
                     offsetYmm,
                     headScale,
-                    headShape
+                    headShape,
+                    breaks[0], breaks[1]
                 ];
                 try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
             }
@@ -914,7 +1000,13 @@ try {
                 try { raw = app.preferences.getStringPreference(PREF_KEY); } catch (e) { return; }
                 if (!raw) return;
                 var p = raw.split("|");
-                if ((p[0] !== "v6" && p[0] !== "v7" && p[0] !== "v8") || p.length < 19) return;
+                var version = p[0];
+                if (!((version === "v6" && p.length === 19) || (version === "v7" && p.length === 21) ||
+                    (version === "v8" && p.length === 23) || (version === "v9" && p.length === 25))) return;
+                if (version === "v9") {
+                    setXBreak(parseNumber(p[23]));
+                    setYBreak(parseNumber(p[24]));
+                }
                 try {
                     selectCount(yBtns, parseInt(p[1], 10));
                     yStartInput.text = p[2];
@@ -938,11 +1030,11 @@ try {
                     legendEndRadio.value = !legendCenterRadio.value;
                     xGridCheck.value = (p[17] === "1");
                     yGridCheck.value = (p[18] === "1");
-                    if ((p[0] === "v7" || p[0] === "v8") && p.length >= 21) {
+                    if (p.length >= 21) {
                         setOffsetValue(offsetXControls, true, parseNumber(p[19]));
                         setOffsetValue(offsetYControls, false, parseNumber(p[20]));
                     }
-                    if (p[0] === "v8" && p.length >= 23) {
+                    if (p.length >= 23) {
                         var savedScale = parseNumber(p[21]);
                         if (savedScale !== null) commitHeadScale(savedScale);
                         var savedShape = parseInt(p[22], 10);
@@ -1356,6 +1448,41 @@ try {
     }
 
     // ==== 표 ====
+
+function tableTextRows(value) {
+    var lines = String(value || "").replace(/\r\n?/g, "\n").split("\n"), rows = [];
+    for (var i = 0; i < lines.length; i++) {
+        var cells = lines[i].split("\t");
+        for (var j = 0; j < cells.length; j++) cells[j] = cells[j].replace(/\\n/g, "\n").replace(/^\s+|\s+$/g, "");
+        rows.push(cells);
+    }
+    return rows;
+}
+
+function tableLegendRows(value) {
+    var cells = tableTextRows(value), out = [];
+    for (var i = 0; i < cells.length; i++) {
+        var key = cells[i][0], text = cells[i][1];
+        if (key && text) out.push({ key:key, text:text, tone:/^\d{1,3}$/.test(key) && Number(key) <= 100 ? Number(key) : null });
+    }
+    return out;
+}
+
+function fitLinkedSizes(sizes, flags, required) {
+    sizes = sizes.slice(0);
+    var start = 0;
+    while (start < sizes.length) {
+        var end = start + 1, size = Math.max(sizes[start], required[start] || 0);
+        while (end < sizes.length && flags[end - 1] && flags[end]) {
+            size = Math.max(size, sizes[end], required[end] || 0);
+            end++;
+        }
+        for (var i = start; i < end; i++) sizes[i] = size;
+        start = end;
+    }
+    return sizes;
+}
+
     function makeTableEngine() {
         var api = {label: "표", error: null, addRows: addRows,
             setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, commit: function() { return false; }};
@@ -1401,6 +1528,7 @@ try {
             var colLinked = filledArray(MAX_COLS, true);
             var strokeWidthPt = 0.3;
             var headerK = 0;            // 1행 내부 음영. 0이면 채우지 않는다.
+            var cellText = "", legendText = "";
             var offsetXmm = 0;
             var offsetYmm = 0;
             var previewEnabled = true;
@@ -1443,6 +1571,15 @@ try {
                 colFields[c].check.value = colLinked[c];
                 bindSizeField(colFields[c]);
             }
+
+            var textPanel = addPanel(dlg, "셀·범례");
+            var cellsInput = textPanel.add("edittext", undefined, cellText, {multiline:true});
+            var legendInput = textPanel.add("edittext", undefined, legendText, {multiline:true});
+            cellsInput.preferredSize.height = 38;
+            legendInput.preferredSize.height = 30;
+            cellsInput.helpTip = "표 값을 탭과 줄바꿈으로 구분해 붙여넣습니다.";
+            legendInput.helpTip = "범례 한 줄에 회색 농도(0~100) 또는 기호, 탭, 설명을 넣습니다.";
+            cellsInput.onChange = legendInput.onChange = updatePreview;
 
             var linePanel = addPanel(dlg, "선");
             var strokeField = addNumberField(linePanel, "두께", "pt", strokeWidthPt, 0.1, 0.1, 3, false, DEFAULTS.strokeWidthPt);
@@ -1518,12 +1655,27 @@ try {
             function drawTable() {
                 var group = doc.activeLayer.groupItems.add();
                 var black = makeBlack();
-                var y = tableTop;
+                var labels = [], rowMinimum = [], colMinimum = [];
+                var rows = tableTextRows(cellsInput.text);
+                var i, j;
+                for (i = 0; i < rowCount; i++) {
+                    labels[i] = [];
+                    for (j = 0; rows[i] && j < colCount; j++) {
+                        if (!rows[i][j]) continue;
+                        var label = tableLabel(rows[i][j], group, black);
+                        labels[i][j] = label;
+                        rowMinimum[i] = Math.max(rowMinimum[i] || 0, (label.bounds[1] - label.bounds[3] + 4) / MM_TO_PT);
+                        colMinimum[j] = Math.max(colMinimum[j] || 0, (label.bounds[2] - label.bounds[0] + 4) / MM_TO_PT);
+                    }
+                }
+                var heights = fitLinkedSizes(rowHeightsMm.slice(0,rowCount), rowLinked, rowMinimum);
+                var widths = fitLinkedSizes(colWidthsMm.slice(0,colCount), colLinked, colMinimum);
+                var y = tableTop, right = tableLeft;
                 for (var i = 0; i < rowCount; i++) {
-                    var height = rowHeightsMm[i] * MM_TO_PT;
+                    var height = heights[i] * MM_TO_PT;
                     var x = tableLeft;
                     for (var j = 0; j < colCount; j++) {
-                        var width = colWidthsMm[j] * MM_TO_PT;
+                        var width = widths[j] * MM_TO_PT;
                         var cell = group.pathItems.rectangle(y, x, width, height);
                         if (i === 0 && headerK > 0) {
                             cell.filled = true;
@@ -1534,11 +1686,70 @@ try {
                         cell.stroked = true;
                         cell.strokeWidth = strokeWidthPt;
                         cell.strokeColor = black;
+                        if (labels[i][j]) {
+                            labels[i][j].frame.zOrder(ZOrderMethod.BRINGTOFRONT);
+                            centerTableLabel(labels[i][j], x + width/2, y - height/2);
+                        }
                         x += width;
+                        right = x;
                     }
                     y -= height;
                 }
+                drawTableLegend(group, black, right, y);
                 return group;
+            }
+
+            function tableLabel(content, group, black) {
+                var frame = group.textFrames.add();
+                frame.contents = content.replace(/\n/g, "\r");
+                var kor = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+                var eng = app.textFonts.getByName("GSMediumB1");
+                var symbols = app.textFonts.getByName("Batang");
+                frame.textRange.characterAttributes.size = 8;
+                var chars = frame.textRange.characters;
+                for (var i = 0; i < chars.length; i++) {
+                    var attrs = chars[i].characterAttributes, ch = chars[i].contents;
+                    if (/[㉠-㉿ⓐ-ⓩ]/.test(ch)) { attrs.textFont = symbols; attrs.size = 9; }
+                    else if (/[가-힣ㄱ-ㆎ\s]/.test(ch)) attrs.textFont = kor;
+                    else attrs.textFont = eng;
+                }
+                frame.textRange.characterAttributes.fillColor = black;
+                frame.textRange.paragraphAttributes.justification = Justification.CENTER;
+                var outline = frame.duplicate().createOutline(), bounds = outline.geometricBounds;
+                outline.remove();
+                return {frame:frame, bounds:bounds};
+            }
+
+            function centerTableLabel(label, x, y) {
+                var b = label.bounds;
+                label.frame.translate(x-(b[0]+b[2])/2, y-(b[1]+b[3])/2);
+            }
+
+            function drawTableLegend(group, black, right, bottom) {
+                var entries = tableLegendRows(legendInput.text), swatch = 6, gap = 4, minWidth = 0, list = [];
+                for (var i = 0; i < entries.length; i++) {
+                    var entry = entries[i], label = tableLabel(entry.text, group, black);
+                    var key = entry.tone === null ? tableLabel(entry.key, group, black) : null;
+                    var keyWidth = key ? key.bounds[2]-key.bounds[0] : swatch;
+                    var labelWidth = label.bounds[2]-label.bounds[0];
+                    var height = Math.max(swatch, label.bounds[1]-label.bounds[3], key ? key.bounds[1]-key.bounds[3] : 0);
+                    minWidth = Math.max(minWidth, keyWidth);
+                    list.push({entry:entry, key:key, label:label, width:labelWidth, height:height});
+                }
+                var labelSpace = 0;
+                for (var i = 0; i < list.length; i++) labelSpace = Math.max(labelSpace, list[i].width);
+                var x = right - labelSpace - gap - minWidth, y = bottom - gap;
+                for (var i = 0; i < list.length; i++) {
+                    var item = list[i], centerY = y - item.height/2;
+                    if (item.key) centerTableLabel(item.key, x+minWidth/2, centerY);
+                    else {
+                        var box = group.pathItems.rectangle(centerY+swatch/2, x+(minWidth-swatch)/2, swatch, swatch);
+                        box.filled = true; box.fillColor = makeGray(item.entry.tone);
+                        box.stroked = true; box.strokeWidth = strokeWidthPt; box.strokeColor = black;
+                    }
+                    centerTableLabel(item.label, x+minWidth+gap+item.width/2, centerY);
+                    y -= item.height+3;
+                }
             }
 
             function makeGray(k) {
@@ -1898,9 +2109,10 @@ try {
             // 설정 기억 (행 높이·열 너비는 사각형에서 나오므로 저장하지 않는다)
             // -------------------------------------------------------
             function saveSettings() {
-                var parts = ["v3", rowCount, colCount,
+                var parts = ["v4", rowCount, colCount,
                     flagsToText(rowLinked), flagsToText(colLinked),
-                    strokeWidthPt, offsetXmm, offsetYmm, headerK];
+                    strokeWidthPt, offsetXmm, offsetYmm, headerK,
+                    encodeURIComponent(cellsInput.text), encodeURIComponent(legendInput.text)];
                 try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
             }
 
@@ -1909,7 +2121,10 @@ try {
                 try { raw = app.preferences.getStringPreference(PREF_KEY); } catch (e) { return; }
                 if (!raw) return;
                 var p = raw.split("|");
-                if (p[0] !== "v3" || p.length < 9) return;
+                if (!((p[0] === "v3" && p.length === 9) || (p[0] === "v4" && p.length === 11))) return;
+                if (p[0] === "v4") {
+                    try { cellText = decodeURIComponent(p[9]); legendText = decodeURIComponent(p[10]); } catch (e) {}
+                }
 
                 var rows = parseInt(p[1], 10);
                 var cols = parseInt(p[2], 10);

@@ -4,7 +4,7 @@ try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세�
 // 파선 양 끝 정렬 (06_도형/Object_setdash_align_helper.jsxinc): 파선 도형은 항상 '파선을 모퉁이와 패스 끝에 정렬하고 길이를 조정하여 맞추기'를 켠다. 파일이 없어도 스크립트는 동작한다
 try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/06_도형/Object_setdash_align_helper.jsxinc")); } catch (e) {}
 // 마지막 실행 스크립트 기록 → 12_기타/마지막 실행 반복.jsx(F4)가 다시 실행
-try {
+if (!($.global && $.global.illuPulleyJob)) try {
     var __memo = new File(Folder.temp + "/illu_last_script.txt");
     __memo.encoding = "UTF-8";
     __memo.open("w");
@@ -41,6 +41,18 @@ try {
         {length: 12.1, lineEnd: 9, poly: [[0, 0], [1.4, 6.1], [3.7, 12], [0, 9.9], [-3.7, 12], [-1.4, 6.1]]}
     ];
     var HEAD_HARPOON = 1;   // 작살형(평가원식). 화살촉 목록의 1번
+
+    // Batch callers supply Illustrator coordinates and a destination group.
+    var job = $.global && $.global.illuPulleyJob;
+    if (job) {
+        $.global.illuPulleyJob = null;
+        var wheel = job.group.groupItems.add();
+        wheel.name = "illu-script-guide:역학 장치.jsx:makeFormTools.pulley";
+        var tools = makeFormTools(wheel, {});
+        tools.pulley(job.center[0], job.center[1], job.radius, job.mount, job.outerStroke, job.innerStroke);
+        $.global.illuPulleyResult = wheel;
+        return;
+    }
 
     runFormHost("역학 장치", [makeHorizontalPulleyEngine(), makeInclinePulleyEngine(), makeTwoInclineEngine(), makeBlocksEngine()], TAB_PREF_KEY);
 

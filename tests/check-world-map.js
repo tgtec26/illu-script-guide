@@ -41,7 +41,7 @@ const group = {
   remove() {},
 };
 const mm = 72 / 25.4;
-const geometrySource = source.slice(source.indexOf('    function mapGeometry('), source.indexOf('    var PREF'));
+const geometrySource = source.slice(source.indexOf('function koreaMapLandGeometry('), source.indexOf('    var PREF'));
 const rendererSource = source.slice(source.indexOf('    function createMap('), source.indexOf('    function clear()'));
 const makesMap = new Function('layer', 'paint', 'worldMapLandGeometry', 'worldMapLand', 'worldMapViewport', 'MM', 'isKorea', 'koreaDetailLand', 'koreaDetailBounds',
   geometrySource + rendererSource + '\nreturn {createMap, mapGeometry};'
