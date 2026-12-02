@@ -8,43 +8,6 @@
     $.evalFile(new File(dir + "/world-map/world-land.jsxinc"));
     var isKorea = $.global.worldMapPreset === "korea";
     if (isKorea) $.evalFile(new File(dir + "/world-map/korea-detail.jsxinc"));
-function koreaMapLandGeometry(worldMapLand, koreaDetailLand, koreaDetailBounds, view) {
-        var right = view.left + view.width / view.scale;
-        var bottom = view.top + view.height / view.scale;
-        var detailLeft = Math.max(view.left, koreaDetailBounds[0]), detailRight = Math.min(right, koreaDetailBounds[2]);
-        var detailTop = Math.max(view.top, koreaDetailBounds[1]), detailBottom = Math.min(bottom, koreaDetailBounds[3]);
-        if (detailLeft >= detailRight || detailTop >= detailBottom) {
-            return worldMapLandGeometry(worldMapLand, view, true);
-        }
-        if (detailLeft === view.left && detailTop === view.top && detailRight === right && detailBottom === bottom) {
-            return worldMapLandGeometry(koreaDetailLand, view, true);
-        }
-        var result = [];
-        function append(land, left, top, edge, base) {
-            if (left >= edge || top >= base) return;
-            var x = (left - view.left) * view.scale, y = (top - view.top) * view.scale;
-            var part = worldMapLandGeometry(land, {
-                left: left, top: top, scale: view.scale,
-                width: (edge - left) * view.scale, height: (base - top) * view.scale
-            }, true);
-            for (var i = 0; i < part.length; i++) {
-                var polygon = part[i];
-                for (var j = 0; j < polygon.length; j++) {
-                    var ring = polygon[j];
-                    for (var k = 0; k < ring.length; k++) {
-                        ring[k][0] += x; ring[k][1] += y;
-                    }
-                }
-                result.push(polygon);
-            }
-        }
-        append(koreaDetailLand, detailLeft, detailTop, detailRight, detailBottom);
-        append(worldMapLand, view.left, view.top, right, detailTop);
-        append(worldMapLand, view.left, detailBottom, right, bottom);
-        append(worldMapLand, view.left, detailTop, detailLeft, detailBottom);
-        append(worldMapLand, detailRight, detailTop, right, detailBottom);
-        return result;
-    }
 // Map annotations use [longitude, latitude] or a named anchor.
 function mapOverlayData(input, view) {
     var output = [], features = input && input.features;
@@ -55,6 +18,7 @@ function mapOverlayData(input, view) {
         if (!(co instanceof Array) || co.length !== 2 || typeof co[0] !== "number" || typeof co[1] !== "number" ||
                 Math.abs(co[0]) > 180 || Math.abs(co[1]) > 90 || !isFinite(co[0]) || !isFinite(co[1]))
             throw new Error("경도·위도 좌표 또는 좌표 이름을 확인하세요.");
+        if (view.projection === "laea") return koreaMapPoint(view, co[0], co[1]);
         var lon = co[0] + 360 * Math.round((view.longitude - co[0]) / 360);
         return [(lon - view.left) * view.scale, (-co[1] - view.top) * view.scale];
     }
@@ -131,6 +95,13 @@ function mapLabelBox(x, y, width, height, angle, pad) {
         return isKorea ? koreaMapLandGeometry(worldMapLand, koreaDetailLand, koreaDetailBounds, view)
                        : worldMapLandGeometry(worldMapLand, view, true);
     }
+    // 한반도 지도는 국토지리정보원 주변도와 같은 투영(LAEA)으로, 세계지도는 위경도 그대로 그린다.
+    function viewport(options, width, height) {
+        return isKorea ? koreaMapViewport(options, width, height) : worldMapViewport(options, width, height);
+    }
+    function panView(view, dx, dy) {
+        return isKorea ? koreaMapPan(view, dx, dy) : worldMapPan(view, dx, dy);
+    }
     var PREF = isKorea ? "KoreaMap/settings" : "WorldMap/settings", MM = 72 / 25.4;
     var defaults = isKorea ? { width: 65, height: 58, zoom: 21, longitude: 127.7, latitude: 37.3 } : null;
     var initial = worldMapOptions(defaults);
@@ -166,7 +137,7 @@ function mapLabelBox(x, y, width, height, angle, pad) {
     function createMap(options, x, y, data) {
         var w = options.width * MM, h = options.height * MM;
         var left = x - w / 2, top = y + h / 2;
-        var view = worldMapViewport(options, w, h);
+        var view = viewport(options, w, h);
         var geometry = mapGeometry(view), overlays = mapOverlayData(data, view);
         var g = layer.groupItems.add();
         try {
@@ -420,7 +391,7 @@ function mapLabelBox(x, y, width, height, angle, pad) {
         var gray = g.newBrush(g.BrushType.SOLID_COLOR, [0.81,0.81,0.81,1]);
         var edge = g.newPen(g.PenType.SOLID_COLOR,[0.45,0.45,0.45,1],1);
         g.newPath(); g.rectPath(box.x,box.y,box.w,box.h); g.fillPath(white); g.strokePath(edge);
-        var poly = mapGeometry(worldMapViewport(settings, box.w, box.h));
+        var poly = mapGeometry(viewport(settings, box.w, box.h));
         g.newPath();
         for (var i = 0; i < poly.length; i++) {
             for (var j = 0; j < poly[i].length; j++) {
@@ -435,10 +406,10 @@ function mapLabelBox(x, y, width, height, angle, pad) {
     map.addEventListener("mousedown", function (e) {
         var box = viewBox();
         if (e.clientX < box.x || e.clientX > box.x+box.w || e.clientY < box.y || e.clientY > box.y+box.h) return;
-        drag = { x: e.clientX, y: e.clientY, view: worldMapViewport(settings, box.w, box.h) };
+        drag = { x: e.clientX, y: e.clientY, view: viewport(settings, box.w, box.h) };
     });
     function pan(e) {
-        var p = worldMapPan(drag.view, e.clientX - drag.x, e.clientY - drag.y);
+        var p = panView(drag.view, e.clientX - drag.x, e.clientY - drag.y);
         settings.longitude = Math.round(p.longitude * 10) / 10;
         settings.latitude = Math.round(p.latitude * 10) / 10;
         controls.longitude(settings.longitude); controls.latitude(settings.latitude); redrawMap();

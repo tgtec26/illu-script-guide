@@ -2,7 +2,10 @@ Natural Earth 1:50m Land v5.1.2 · public domain.
 https://www.naturalearthdata.com/about/terms-of-use/
 https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_land.geojson
 
-Korea detail preset: Magnific Asia Map Outline Isolated #430002611, georeferenced regional vectors.
-https://www.magnific.com/kr/free-vector/asia-map-outline-isolated_430002611.htm
-Primorye, Sakhalin, Japanese shoreline, and northern coverage: Natural Earth 1:10m Land v5.1.1.
-https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/
+Korea detail preset (korea-detail.jsxinc): 국토지리정보원 국토정보플랫폼 소축척지도 내려받기 > 디지털소축척 > 대한민국주변도 2025 (GeoPackage 주변도.gpkg, 해안선 레이어, LAEA 중심 38N 127.5E WGS84). 출처표시: 국토교통부 국토지리정보원.
+https://map.ngii.go.kr/mi/dwldSvc/mapDwldSvcForm.do
+이용 조건: 공공데이터포털 '국토지리정보원_대한민국 주변도' 항목에 공공누리 제1유형(출처표시)으로 표기. https://www.data.go.kr/data/15104044/fileData.do
+해안선 레이어를 위경도로 되돌려 105-155E, 25-52N으로 자르고 면으로 만들었다: python3 tools/build-korea-detail.py <주변도.gpkg> <korea-detail.jsxinc> <korea-detail.json>
+이 해안선은 Natural Earth 1:10m Land와 같다(정렬 없이 비교한 최근접 거리 중앙값 0.06 km, 2026-12-02 확인).
+이 범위 밖과 상세 범위를 벗어나는 넓은 크롭에는 위의 Natural Earth 1:50m Land를 쓴다.
+(이전 자료 Magnific Asia Map Outline #430002611은 위치가 5-27 km 어긋나 있어 2026-12-02에 교체했다.)

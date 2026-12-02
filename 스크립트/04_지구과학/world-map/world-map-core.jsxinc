@@ -1,4 +1,4 @@
-// Geometry shared with sci-illu-web/src/generators/world-map.js.
+// Geometry shared with sci-illu-web/src/generators/world-map.js (한반도 주변 지도의 LAEA 투영 포함).
 var WORLD_MAP_DEFAULTS = { width: 100, height: 65, zoom: 1, longitude: 0, latitude: 0 };
 var WORLD_MAP_RANGES = { width: [10, 300], height: [10, 300], zoom: [1, 24], longitude: [-180, 180], latitude: [-90, 90] };
 
@@ -75,4 +75,119 @@ function worldMapLandGeometry(land, view, clip) {
         }
     }
     return output;
+}
+
+// ---- 한반도 주변 지도: 국토지리정보원 대한민국주변도와 같은 투영 ----
+// 람베르트 정적도법(LAEA), WGS84 타원체, 중심 38°N 127.5°E. 길이는 위도 1° = 111194.93 m로 맞춘다.
+// 줌·너비·높이의 뜻은 세계지도와 같다: 화면 단위/위도 1° = 너비/360 × 줌.
+var KOREA_MAP_METERS_PER_DEGREE = 111194.93;
+var koreaMapLaea = (function () {
+    var RAD = Math.PI / 180, a = 6378137, e2 = 0.00669437999014132, e = Math.sqrt(e2);
+    function q(phi) {
+        var s = Math.sin(phi), es = e * s;
+        return (1 - e2) * (s / (1 - es * es) - Math.log((1 - es) / (1 + es)) / (2 * e));
+    }
+    var lon0 = 127.5, phi0 = 38 * RAD;
+    var qp = q(Math.PI / 2), beta0 = Math.asin(q(phi0) / qp);
+    var rq = a * Math.sqrt(qp / 2);
+    var d = a * Math.cos(phi0) / (Math.sqrt(1 - e2 * Math.sin(phi0) * Math.sin(phi0)) * rq * Math.cos(beta0));
+    var sb0 = Math.sin(beta0), cb0 = Math.cos(beta0);
+    var e4 = e2 * e2, e6 = e4 * e2;
+    var c2 = e2 / 3 + 31 * e4 / 180 + 517 * e6 / 5040, c4 = 23 * e4 / 360 + 251 * e6 / 3780, c6 = 761 * e6 / 45360;
+    function clamp(v) { return Math.max(-1, Math.min(1, v)); }
+    return {
+        radius: 2 * rq,
+        forward: function (lon, lat) {
+            var dl = (lon - lon0) * RAD, beta = Math.asin(clamp(q(lat * RAD) / qp));
+            var sb = Math.sin(beta), cb = Math.cos(beta), cl = Math.cos(dl);
+            var k = Math.max(1 + sb0 * sb + cb0 * cb * cl, 1e-12), b = rq * Math.sqrt(2 / k);
+            return [b * d * cb * Math.sin(dl), b / d * (cb0 * sb - sb0 * cb * cl)];
+        },
+        // 원판(반지름 2·rq) 밖이면 null
+        inverse: function (x, y) {
+            var rho = Math.sqrt(x * x / (d * d) + d * d * y * y);
+            if (rho > 2 * rq) return null;
+            if (rho < 1e-9) return [lon0, 38];
+            var ce = 2 * Math.asin(Math.min(1, rho / (2 * rq))), sc = Math.sin(ce), cc = Math.cos(ce);
+            var beta = Math.asin(clamp(cc * sb0 + d * y * sc * cb0 / rho));
+            var lon = lon0 + Math.atan2(x * sc, d * rho * cb0 * cc - d * d * y * sb0 * sc) / RAD;
+            var phi = beta + c2 * Math.sin(2 * beta) + c4 * Math.sin(4 * beta) + c6 * Math.sin(6 * beta);
+            return [((lon + 180) % 360 + 360) % 360 - 180, phi / RAD];
+        }
+    };
+})();
+
+function koreaMapProject(lon, lat) { return koreaMapLaea.forward(lon, lat); }
+function koreaMapUnproject(x, y) { return koreaMapLaea.inverse(x, y); }
+
+// 경도·위도 -> 크롭 안의 화면 좌표(왼쪽 위가 원점, y 아래쪽 +)
+function koreaMapPoint(view, lon, lat) {
+    var p = koreaMapProject(lon, lat);
+    return [view.width / 2 + (p[0] - view.cx) * view.perMetre, view.height / 2 - (p[1] - view.cy) * view.perMetre];
+}
+
+function koreaMapViewport(options, width, height) {
+    var p = worldMapOptions(options);
+    var scale = width / 360 * p.zoom, center = koreaMapProject(p.longitude, p.latitude);
+    return { projection: "laea", width: width, height: height, scale: scale, perMetre: scale / KOREA_MAP_METERS_PER_DEGREE,
+        longitude: p.longitude, latitude: p.latitude, cx: center[0], cy: center[1] };
+}
+
+function koreaMapPan(view, dx, dy) {
+    var c = koreaMapUnproject(view.cx - dx / view.perMetre, view.cy + dy / view.perMetre);
+    return c ? { longitude: c[0], latitude: Math.max(-90, Math.min(90, c[1])) } : { longitude: view.longitude, latitude: view.latitude };
+}
+
+// 크롭이 덮는 경도·위도 범위 [서, 남, 동, 북] (여유 0.3°). 지구 전체를 덮으면 null.
+function koreaMapViewBounds(view) {
+    var lo = Infinity, hi = -Infinity, la0 = Infinity, la1 = -Infinity, steps = 24, i, j, t, sx, sy, p, lon;
+    for (i = 0; i <= steps; i++) {
+        t = i / steps;
+        for (j = 0; j < 4; j++) {
+            sx = j === 0 ? t * view.width : j === 1 ? view.width : j === 2 ? (1 - t) * view.width : 0;
+            sy = j === 0 ? 0 : j === 1 ? t * view.height : j === 2 ? view.height : (1 - t) * view.height;
+            p = koreaMapUnproject(view.cx + (sx - view.width / 2) / view.perMetre, view.cy - (sy - view.height / 2) / view.perMetre);
+            if (!p) return null;
+            lon = view.longitude + ((p[0] - view.longitude + 540) % 360 + 360) % 360 - 180;
+            lo = Math.min(lo, lon); hi = Math.max(hi, lon); la0 = Math.min(la0, p[1]); la1 = Math.max(la1, p[1]);
+        }
+    }
+    return [lo - 0.3, la0 - 0.3, hi + 0.3, la1 + 0.3];
+}
+
+// land: [[bounds, rings]...], 점은 [경도, -위도, ...] 평탄 배열, bounds = [서, -북, 동, -남].
+function koreaMapProjectLand(land, view, box) {
+    var output = [], i, j, k, w, hit, bounds, rings, polygon, r, points;
+    for (i = 0; i < land.length; i++) {
+        bounds = land[i][0]; rings = land[i][1];
+        if (box) {
+            hit = false;
+            for (w = -1; w <= 1; w++) if (bounds[2] + w * 360 > box[0] && bounds[0] + w * 360 < box[2]) hit = true;
+            if (!hit || -bounds[1] <= box[1] || -bounds[3] >= box[3]) continue;
+        }
+        polygon = [];
+        for (j = 0; j < rings.length; j++) {
+            r = rings[j]; points = [];
+            for (k = 0; k < r.length; k += 2) points.push(koreaMapPoint(view, r[k], -r[k + 1]));
+            points = worldMapCut(points, 0, 0, true);
+            points = worldMapCut(points, 0, view.width, false);
+            points = worldMapCut(points, 1, 0, true);
+            points = worldMapCut(points, 1, view.height, false);
+            if (points.length < 3) {
+                if (j === 0) break;
+                continue;
+            }
+            polygon.push(points);
+        }
+        if (polygon.length) output.push(polygon);
+    }
+    return output;
+}
+
+// 크롭 전체가 상세 자료의 범위 안이면 상세 자료만, 아니면 세계 자료만 쓴다(접합부가 생기지 않는다).
+function koreaMapLandGeometry(worldLand, detailLand, detailBounds, view) {
+    var box = koreaMapViewBounds(view);
+    var inside = box && box[0] >= detailBounds[0] && box[2] <= detailBounds[2] &&
+        box[1] >= -detailBounds[3] && box[3] <= -detailBounds[1];
+    return koreaMapProjectLand(inside ? detailLand : worldLand, view, box);
 }
