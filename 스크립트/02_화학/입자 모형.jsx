@@ -1,4 +1,5 @@
-// 입력창 사이 탭 이동 (00_세팅/ui_tab_helper.jsxinc). 파일이 없어도 스크립트는 동작한다
+﻿// 입력창 사이 탭 이동 (00_세팅/ui_tab_helper.jsxinc). 파일이 없어도 스크립트는 동작한다
+if ($.global.particleModelExport !== true) {
 try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세팅/ui_tab_helper.jsxinc")); } catch (e) {}
 // 마지막 실행 스크립트 기록 → 12_기타/마지막 실행 반복.jsx(F4)가 다시 실행
 try {
@@ -8,6 +9,7 @@ try {
     __memo.write($.fileName);
     __memo.close();
 } catch (e) {}
+}
 
 // 입자 모형: 원자·분자·이온 결합 모형 생성기를 한 창의 탭으로 묶었다.
 // 옵션(핵 전하량·전자 기호·껍질 선·3D 조명)과 크기(1껍질 지름·핵·전자·글자)는 세 탭이 같이 쓴다.
@@ -67,6 +69,16 @@ try {
 
     var sliderSyncers = []; // 값 변경(복원 등) 후 라벨 텍스트를 다시 맞추는 함수 목록
     var engines = [makeAtomEngine(), makeMoleculeEngine(), makeIonicEngine()];
+    // JSX 호출용. 로컬 원자 좌표는 pt이며, bonds의 a/b는 atoms의 인덱스다.
+    // 예: {atoms:[{el:"F", x:0, y:0, lonePairs:3}, …], bonds:[{a:0, b:1, order:1}, …]}.
+    // 옵션 중심점이 지정되면 문서 선택 항목이나 가이드 원을 건드리지 않는다.
+    if ($.global.particleModelExport === true) {
+        $.global.particleModelGenerator = {
+            molecule: engines[1].drawConfigured,
+            ion: engines[0].drawConfigured
+        };
+        return;
+    }
     var tabIndex = 0;
     var engine = engines[0];
 
@@ -559,6 +571,11 @@ try {
             selectedCount: function() { return countChecked(checkBoxes); },
             maxShells: maxShells,
             draw: drawWith,
+            drawConfigured: function (ion, options, target) {
+                return drawAtomModel(String(ion.atomicNumber), String(ion.charge), false, false, true, false,
+                    false, true, false, true, options.outerMM, options.nucMM, options.elecMM,
+                    0, options.ionFontPt, target, false, options);
+            },
             // 전체 크기 연동: 이온 전하 글자도 같은 비율로
             scaleWith: function(r) { scaleSlider(sldIonFont, r); },
             saveFields: saveFields,
@@ -655,7 +672,7 @@ try {
 
         // 3. 핵심 그리기 로직
         // 3. 핵심 그리기 로직 (추가된 파라미터 적용)
-        function drawAtomModel(atomicNumbersStr, ionChargeStr, showNucleusTextStr, optHorizontalFirst, optRotateShell2, optRotateShell3, optShowMinus, optLit3DNucleus, optLit3DElectron, optShellLine, outerMM, nucMM, elecMM, fontPt, ionFontPt, targetLayer, consumeGuide) {
+        function drawAtomModel(atomicNumbersStr, ionChargeStr, showNucleusTextStr, optHorizontalFirst, optRotateShell2, optRotateShell3, optShowMinus, optLit3DNucleus, optLit3DElectron, optShellLine, outerMM, nucMM, elecMM, fontPt, ionFontPt, targetLayer, consumeGuide, options) {
             if (app.documents.length === 0) return [];
 
             var atomStrings = atomicNumbersStr.split(",");
@@ -671,13 +688,14 @@ try {
 
             var doc = app.activeDocument;
             var layer = targetLayer ? targetLayer : doc.activeLayer;
-            var centerPoint = (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
+            var centerPoint = options && options.center ? options.center :
+                (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
             var startCx = centerPoint[0];
             var cy = centerPoint[1];
 
             // 선택된 정원(원)이 있으면 그 "중심"으로 모형을 옮기고 원은 삭제한다.
             // 크기는 이미 전체 크기(mm) 슬라이더에 원 지름이 반영돼 있으므로 별도 확대/축소는 하지 않는다.
-            var g = detectGuideCircle();
+            var g = options ? null : detectGuideCircle();
             var guide = g ? g.item : null, guideCx = g ? g.cx : 0, guideCy = g ? g.cy : 0;
 
             // scale: 도형 전반(껍질·간격·괄호)에 곱하는 무차원 배율. 핵/전자/글자는 절대값을 그대로 사용.
@@ -828,8 +846,10 @@ try {
                         var ex = cx + shellR * Math.cos(rad);
                         var ey = cy + shellR * Math.sin(rad);
                         var electron = atomGroup.pathItems.ellipse(ey + eDia/2, ex - eDia/2, eDia, eDia);
+                        electron.name = "껍질 " + s + " 전자";
                         electron.filled = true; electron.stroked = false;
-                        applySphereFill(electron, ex, ey, eDia, optLit3DElectron, colorBlack); // 전자 플랫은 K100
+                        applySphereFill(electron, ex, ey, eDia, optLit3DElectron,
+                            options && options.electronGray ? getCMYK(0, 0, 0, options.electronGray) : colorBlack); // 전자 플랫은 K100
                         if (optShowMinus) {
                             // - 기호는 전자 지름에 비례 (기존 1.5mm 전자 기준 폭 1.2mm, 높이 0.2mm)
                             var mW = eDia * 0.8, mH = eDia * (0.2/1.5);
@@ -845,14 +865,22 @@ try {
                     var brR = (shellsNeeded > 0) ? shellD[shellsNeeded-1]/2 : nDia/2;
                     var gap = 2 * MM * scale;
                     var brW = 2 * MM * scale;
-                    var drawBracket = function(isL, center_x, center_y, brRadius) {
+                    var bracket = options && options.bracket;
+                    var halfHeight = bracket ? bracket.halfHeight : brR;
+                    if (bracket) brW = bracket.arm;
+                    var drawBracket = function(isL, center_x, center_y) {
                         var path = atomGroup.pathItems.add();
+                        path.name = "이온 괄호";
                         var m = isL ? -1 : 1;
-                        var bx = center_x + (brRadius + gap) * m;
-                        path.setEntirePath([[bx - brW*m, center_y + brRadius], [bx, center_y + brRadius], [bx, center_y - brRadius], [bx - brW*m, center_y - brRadius]]);
-                        path.filled = false; path.stroked = true; path.strokeWidth = 0.3 * scale; path.strokeColor = getCMYK(0,0,0,100);
+                        var halfWidth = bracket ? bracket.halfWidth : brR + gap;
+                        var bx = center_x + halfWidth * m;
+                        path.setEntirePath([[bx - brW*m, center_y + halfHeight], [bx, center_y + halfHeight], [bx, center_y - halfHeight], [bx - brW*m, center_y - halfHeight]]);
+                        path.filled = false; path.stroked = true;
+                        path.strokeWidth = bracket ? bracket.strokeWidth : 0.3 * scale;
+                        path.strokeColor = getCMYK(0,0,0,100);
                     };
-                    drawBracket(true, cx, cy, brR); drawBracket(false, cx, cy, brR);
+                    drawBracket(true, cx, cy); drawBracket(false, cx, cy);
+                    if (options && options.omitChargeText) continue;
 
                     var lbl = atomGroup.textFrames.add();
                     var absC = Math.abs(ionCharge);
@@ -941,6 +969,7 @@ try {
             label: "분자",
             emptyMessage: "분자를 선택하세요.",
             fieldCount: 2,
+            drawConfigured: function (mol, options, target) { return drawMolecules([mol], options, target, false); },
             addRows: addRows,
             selectedCount: function() { return countChecked(checkBoxes); },
             maxShells: maxShells,
@@ -1011,11 +1040,12 @@ try {
             var doc = app.activeDocument;
             var layer = targetLayer ? targetLayer : doc.activeLayer;
             var vc = (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
-            var startCx = vc[0], baseCy = vc[1];
+            var startCx = o.center ? o.center[0] : vc[0];
+            var baseCy = o.center ? o.center[1] : vc[1];
 
             // 선택된 정원(원)이 있으면 첫 분자의 중심 원자를 그 중심으로 옮기고 원은 삭제.
             // 크기는 전체 크기(mm) 슬라이더에 원 지름이 이미 반영돼 있으므로 이동만 한다.
-            var g = detectGuideCircle();
+            var g = o.center ? null : detectGuideCircle();
             var guide = g ? g.item : null, guideCx = g ? g.cx : 0, guideCy = g ? g.cy : 0;
 
             function getCMYK(c, m, y, k) {
@@ -1075,16 +1105,47 @@ try {
                 function outerR(el) { return shellRatio[ELEM[el].shells - 1] / 2 * MM * scale; }
 
                 // 원자 배치(로컬 좌표, pt): 중심 원자 원점, 말단 원자는 angle 방향으로 껍질이 겹치는 거리에
-                var atoms = [ { el: mol.center.el, x: 0, y: 0, r: outerR(mol.center.el), lonePairs: mol.center.lonePairs, bondDirs: [] } ];
-                var bonds = [];
-                for (var t2 = 0; t2 < mol.terminals.length; t2++) {
-                    var tm = mol.terminals[t2];
-                    var rT = outerR(tm.el), rC = atoms[0].r;
-                    var d = (rC + rT) * (1 - o.overlapPct / 100); // 겹침 %만큼 중심 거리 축소
-                    var rad = tm.angle * Math.PI / 180;
-                    atoms.push({ el: tm.el, x: d * Math.cos(rad), y: d * Math.sin(rad), r: rT, lonePairs: tm.lonePairs, bondDirs: [tm.angle + 180] });
-                    atoms[0].bondDirs.push(tm.angle);
-                    bonds.push({ a: 0, b: atoms.length - 1, order: tm.order, angle: tm.angle, d: d });
+                var atoms = [], bonds = [];
+                function addAtom(el, x, y, lonePairs) {
+                    if (!ELEM[el] || !isFinite(x) || !isFinite(y) ||
+                        Math.floor(lonePairs) !== lonePairs || lonePairs < 0 || lonePairs > 4) {
+                        throw Error("유효한 원소, 위치와 비공유 전자쌍 수가 필요합니다.");
+                    }
+                    atoms.push({ el: el, x: x, y: y, r: outerR(el), lonePairs: lonePairs, bondDirs: [] });
+                }
+                function addBond(a, b, order) {
+                    var A = atoms[a], B = atoms[b];
+                    if (!A || !B || a === b || Math.floor(order) !== order || order < 1 || order > 3) {
+                        throw Error("결합에는 서로 다른 원자 두 개와 1~3의 결합 차수가 필요합니다.");
+                    }
+                    var dx = B.x - A.x, dy = B.y - A.y;
+                    var distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance <= Math.abs(A.r - B.r) || distance >= A.r + B.r) {
+                        throw Error("공유 결합하는 최외각 껍질은 두 점에서 만나야 합니다.");
+                    }
+                    var direction = Math.atan2(dy, dx) * 180 / Math.PI;
+                    A.bondDirs.push(direction);
+                    B.bondDirs.push(direction + 180);
+                    bonds.push({ a: a, b: b, order: order, angle: direction, d: distance });
+                }
+                if (mol.atoms) {
+                    for (var i = 0; i < mol.atoms.length; i++) {
+                        var atom = mol.atoms[i];
+                        addAtom(atom.el, atom.x, atom.y, atom.lonePairs);
+                    }
+                    for (var j = 0; j < mol.bonds.length; j++) {
+                        var bond = mol.bonds[j];
+                        addBond(bond.a, bond.b, bond.order);
+                    }
+                } else {
+                    addAtom(mol.center.el, 0, 0, mol.center.lonePairs);
+                    for (var t2 = 0; t2 < mol.terminals.length; t2++) {
+                        var tm = mol.terminals[t2];
+                        var d = (outerR(tm.el) + atoms[0].r) * (1 - o.overlapPct / 100);
+                        var rad = tm.angle * Math.PI / 180;
+                        addAtom(tm.el, d * Math.cos(rad), d * Math.sin(rad), tm.lonePairs);
+                        addBond(0, atoms.length - 1, tm.order);
+                    }
                 }
 
                 // 가로 배치: 분자별 로컬 x 범위로 좌우 나란히
@@ -1103,11 +1164,14 @@ try {
                 grp.name = "Mol_" + mol.key;
                 if (!masterGroup) created.push(grp);
 
+                var electronRole = "안쪽 껍질 전자";
                 // 전자 1개 그리기
                 function drawElectron(exx, eyy) {
                     var el = grp.pathItems.ellipse(eyy + eDia/2, exx - eDia/2, eDia, eDia);
+                    el.name = electronRole;
                     el.filled = true; el.stroked = false;
-                    applySphereFill(el, exx, eyy, eDia, o.lit3DElectron, colorBlack); // 전자 플랫은 K100
+                    applySphereFill(el, exx, eyy, eDia, o.lit3DElectron,
+                        o.electronGray ? getCMYK(0, 0, 0, o.electronGray) : colorBlack); // 전자 플랫은 K100
                     if (o.showMinus) {
                         var mW = eDia * 0.8, mH = eDia * (0.2/1.5);
                         var minus = grp.pathItems.rectangle(eyy + mH/2, exx - mW/2, mW, mH);
@@ -1162,6 +1226,7 @@ try {
 
                     // 안쪽 껍질 전자(최외각 제외): 1번 껍질 2개, 2번 껍질 8개
                     var S2 = ELEM[A2.el].shells;
+                    electronRole = "안쪽 껍질 전자";
                     for (var s2 = 1; s2 < S2; s2++) {
                         var rr = shellRatio[s2-1] / 2 * MM * scale;
                         var angs = (s2 === 1) ? innerAngles1 : innerAngles2;
@@ -1174,6 +1239,7 @@ try {
                     // 비공유 전자: 공유(최외각) 껍질은 22.5° 회전 그리드 자리를 쓴다.
                     // 각 자리의 "모든 결합 방향과의 최소 각거리"가 큰 자리부터 비공유 전자 수만큼 채움.
                     var loneN = A2.lonePairs * 2;
+                    electronRole = "비공유 전자";
                     if (loneN > 0) {
                         var grid = (S2 === 1) ? innerAngles1
                             : [22.5, 67.5, 112.5, 157.5, -157.5, -112.5, -67.5, -22.5];
@@ -1200,6 +1266,7 @@ try {
                 //             결합 축을 기준으로 대칭 배치.
                 for (var b = 0; b < bonds.length; b++) {
                     var B = bonds[b];
+                    electronRole = "결합 " + (b + 1) + " 공유 전자";
                     var A0 = atoms[B.a], A1 = atoms[B.b];
                     function clampCos(c) { return c > 1 ? 1 : (c < -1 ? -1 : c); }
                     var phiA = Math.acos(clampCos((B.d*B.d + A0.r*A0.r - A1.r*A1.r) / (2 * B.d * A0.r))); // 중심 원자에서 본 교차점 각(라디안)
@@ -1219,8 +1286,13 @@ try {
                         var arcGap = eDia * 1.2;
                         var stepA = (B.order === 2) ? arcGap / 2 / A0.r : arcGap / A0.r;
                         var stepB = (B.order === 2) ? arcGap / 2 / A1.r : arcGap / A1.r;
-                        stepA = Math.min(stepA, 0.8 * phiA);
-                        stepB = Math.min(stepB, 0.8 * phiB);
+                        if (o.bondArcFraction > 0 && o.bondArcFraction < 1) {
+                            stepA = phiA * o.bondArcFraction;
+                            stepB = phiB * o.bondArcFraction;
+                        } else {
+                            stepA = Math.min(stepA, 0.8 * phiA);
+                            stepB = Math.min(stepB, 0.8 * phiB);
+                        }
                         var pts = (B.order === 2)
                             ? [ptOnA(stepA), ptOnA(-stepA), ptOnB(stepB), ptOnB(-stepB)]
                             : [ptOnA(stepA), ptOnA(0), ptOnA(-stepA), ptOnB(stepB), ptOnB(0), ptOnB(-stepB)];
