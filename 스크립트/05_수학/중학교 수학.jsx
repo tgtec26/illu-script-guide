@@ -4713,10 +4713,30 @@ var SCRIPT_KEY = "MiddleMath";
             }
 
             // 축 범례 배치 규칙(웹 generators/axis-legend.js와 같다). 사각형은 [왼쪽, 아래, 오른쪽, 위], y 위쪽 +
-            // 세로 범례의 줄: 글자 하나씩(공백도 한 줄)
+            // 세로 범례의 줄: 글자 하나씩(공백도 한 줄). 괄호(사용자 확정 2026-12-08): 한글 없는 단위 괄호 "(℃)"·"(km)"는
+            // 좌우 괄호째 가로 한 줄, 한글이 든 괄호 "(상댓값)"은 글자를 쌓고 괄호를 세로쓰기 괄호 ︵ ︶(위아래)로 바꾼다
             function legendRows(text) {
-                var rows = [], str = String(text);
-                for (var i = 0; i < str.length; i++) rows.push(str.charAt(i));
+                var rows = [], s = String(text);
+                for (var i = 0; i < s.length; i++) {
+                    var c = s.charAt(i);
+                    if (c === "(" || c === "\uFF08") {
+                        var close = -1;
+                        for (var k = i + 1; k < s.length; k++) {
+                            if (s.charAt(k) === ")" || s.charAt(k) === "\uFF09") { close = k; break; }
+                        }
+                        if (close > 0) {
+                            var inner = s.substring(i + 1, close);
+                            if (/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/.test(inner)) {
+                                rows.push("\uFE35");
+                                for (var j = 0; j < inner.length; j++) rows.push(inner.charAt(j));
+                                rows.push("\uFE36");
+                            } else rows.push(s.substring(i, close + 1));
+                            i = close;
+                            continue;
+                        }
+                    }
+                    rows.push(c);
+                }
                 return rows;
             }
 
@@ -4752,13 +4772,20 @@ var SCRIPT_KEY = "MiddleMath";
 
             // 쌓은 글자는 줄바꿈이 끼어 이웃 글자가 사라지므로, 원래 글자(legend.text)의 이웃으로 서체를 다시 정한다
             // (따로 떨어진 소문자 한 글자(x)만 이탤릭, (cm)의 c·m은 똑바로)
+            // 쌓은 줄(legendRows)마다 서체를 다시 준다. 여러 글자 줄은 괄호 단위라 똑바로, 세로쓰기 괄호 ︵ ︶는 한글 서체(Spoqa에 글리프가 있다)
             function applyStackedFonts(frame, original) {
-                for (var i = 0; i < original.length; i++) {
-                    var ch = original.charAt(i), code = original.charCodeAt(i);
-                    if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) continue;
-                    var attributes = frame.textRange.characters[2 * i].characterAttributes;
-                    if (/[a-z]/.test(ch) && !/[A-Za-z]/.test(original.charAt(i - 1)) && !/[A-Za-z]/.test(original.charAt(i + 1))) attributes.textFont = italicFont;
-                    else if (code <= 126) attributes.textFont = engFont;
+                var rows = legendRows(original), pos = 0;
+                for (var r = 0; r < rows.length; r++) {
+                    var row = rows[r];
+                    for (var i = 0; i < row.length; i++) {
+                        var ch = row.charAt(i), code = row.charCodeAt(i);
+                        var attributes = frame.textRange.characters[pos + i].characterAttributes;
+                        if (code >= 0xFE30 && code <= 0xFE4F) { attributes.textFont = korFont; attributes.baselineShift = 0; continue; }
+                        if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) continue;
+                        if (row.length === 1 && /[a-z]/.test(ch) && !/^[A-Za-z]$/.test(rows[r - 1] || "") && !/^[A-Za-z]$/.test(rows[r + 1] || "")) attributes.textFont = italicFont;
+                        else if (code <= 126) attributes.textFont = engFont;
+                    }
+                    pos += row.length + 1;
                 }
             }
 
@@ -10337,10 +10364,30 @@ var SCRIPT_KEY = "MiddleMath";
             }
 
             // 축 범례 배치 규칙(웹 generators/axis-legend.js와 같다). 사각형은 [왼쪽, 아래, 오른쪽, 위], y 위쪽 +
-            // 세로 범례의 줄: 글자 하나씩(공백도 한 줄)
+            // 세로 범례의 줄: 글자 하나씩(공백도 한 줄). 괄호(사용자 확정 2026-12-08): 한글 없는 단위 괄호 "(℃)"·"(km)"는
+            // 좌우 괄호째 가로 한 줄, 한글이 든 괄호 "(상댓값)"은 글자를 쌓고 괄호를 세로쓰기 괄호 ︵ ︶(위아래)로 바꾼다
             function legendRows(text) {
-                var rows = [], str = String(text);
-                for (var i = 0; i < str.length; i++) rows.push(str.charAt(i));
+                var rows = [], s = String(text);
+                for (var i = 0; i < s.length; i++) {
+                    var c = s.charAt(i);
+                    if (c === "(" || c === "\uFF08") {
+                        var close = -1;
+                        for (var k = i + 1; k < s.length; k++) {
+                            if (s.charAt(k) === ")" || s.charAt(k) === "\uFF09") { close = k; break; }
+                        }
+                        if (close > 0) {
+                            var inner = s.substring(i + 1, close);
+                            if (/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/.test(inner)) {
+                                rows.push("\uFE35");
+                                for (var j = 0; j < inner.length; j++) rows.push(inner.charAt(j));
+                                rows.push("\uFE36");
+                            } else rows.push(s.substring(i, close + 1));
+                            i = close;
+                            continue;
+                        }
+                    }
+                    rows.push(c);
+                }
                 return rows;
             }
 
@@ -10382,11 +10429,11 @@ var SCRIPT_KEY = "MiddleMath";
                 var inUnit = false;   // y(m)처럼 괄호 안은 단위라 기울이지 않는다
                 for (var i = 0; i < text.length; i++) {
                     var code = text.charCodeAt(i);
-                    if (code === 40) inUnit = true;
-                    else if (code === 41) inUnit = false;
+                    if (code === 40 || code === 0xFE35) inUnit = true;
+                    else if (code === 41 || code === 0xFE36) inUnit = false;
                     var character = frame.textRange.characters[i];
                     var attributes = character.characterAttributes;
-                    if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
+                    if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160 || (code >= 0xFE30 && code <= 0xFE4F)) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
                     } else if (code > 126) {

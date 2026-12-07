@@ -101,6 +101,11 @@ assert.ok(!run({ xName: "", yName: "" }).some((c) => c.k === "axisLegendX" || c.
 const gap = 2.83;
 assert.deepStrictEqual(f.legendRows("압력"), ["압", "력"]);
 assert.deepStrictEqual(f.legendRows("절대 온도"), ["절", "대", " ", "온", "도"]);
+// 괄호(사용자 확정 2026-12-08): 한글 없는 단위는 좌우 괄호째 한 줄, 한글이 든 괄호는 세로쓰기 괄호 ︵ ︶로 쌓는다
+assert.deepStrictEqual(f.legendRows("온도(℃)"), ["온", "도", "(℃)"]);
+assert.deepStrictEqual(f.legendRows("에너지(kJ/mol)"), ["에", "너", "지", "(kJ/mol)"]);
+assert.deepStrictEqual(f.legendRows("상대량(상댓값)"), ["상", "대", "량", "\uFE35", "상", "댓", "값", "\uFE36"]);
+assert.deepStrictEqual(f.legendRows("온도(℃"), ["온", "도", "(", "℃"]);
 assert.strictEqual(f.legendTop(0, 40, 60, 6, gap, []), -gap);
 assert.strictEqual(f.legendTop(0, 40, 60, 6, gap, [[10, -8, 20, -2]]), -gap);
 assert.strictEqual(f.legendTop(0, 40, 60, 6, gap, [[50, -9, 56, -3]]), -9 - gap);

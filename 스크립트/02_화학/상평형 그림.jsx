@@ -620,10 +620,30 @@ try {
     }
 
     // 축 범례 배치 규칙(웹 generators/axis-legend.js와 같다). 사각형은 [왼쪽, 아래, 오른쪽, 위], y 위쪽 +
-    // 세로 범례의 줄: 글자 하나씩(공백도 한 줄)
+    // 세로 범례의 줄: 글자 하나씩(공백도 한 줄). 괄호(사용자 확정 2026-12-08): 한글 없는 단위 괄호 "(℃)"·"(km)"는
+    // 좌우 괄호째 가로 한 줄, 한글이 든 괄호 "(상댓값)"은 글자를 쌓고 괄호를 세로쓰기 괄호 ︵ ︶(위아래)로 바꾼다
     function legendRows(text) {
         var rows = [], s = String(text);
-        for (var i = 0; i < s.length; i++) rows.push(s.charAt(i));
+        for (var i = 0; i < s.length; i++) {
+            var c = s.charAt(i);
+            if (c === "(" || c === "\uFF08") {
+                var close = -1;
+                for (var k = i + 1; k < s.length; k++) {
+                    if (s.charAt(k) === ")" || s.charAt(k) === "\uFF09") { close = k; break; }
+                }
+                if (close > 0) {
+                    var inner = s.substring(i + 1, close);
+                    if (/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/.test(inner)) {
+                        rows.push("\uFE35");
+                        for (var j = 0; j < inner.length; j++) rows.push(inner.charAt(j));
+                        rows.push("\uFE36");
+                    } else rows.push(s.substring(i, close + 1));
+                    i = close;
+                    continue;
+                }
+            }
+            rows.push(c);
+        }
         return rows;
     }
 
@@ -699,7 +719,7 @@ try {
         for (var i = 0; i < text.length; i++) {
             var code = text.charCodeAt(i);
             var attributes = range.characters[i].characterAttributes;
-            if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32) {
+            if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || (code >= 0xFE30 && code <= 0xFE4F)) {
                 attributes.textFont = FORM_KOR_FONT;
                 attributes.baselineShift = 0;
             } else if (code > 126 && "°±·˘".indexOf(text.charAt(i)) < 0) {

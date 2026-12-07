@@ -1310,6 +1310,10 @@
           "minimum": 5,
           "maximum": 14
         },
+        "gridGuides": {
+          "type": "boolean",
+          "default": false
+        },
         "headShape": {
           "type": "number",
           "default": 3
