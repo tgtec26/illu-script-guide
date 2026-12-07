@@ -17,7 +17,7 @@ try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세�
 // 대지마다 새 문서를 만들어 그 대지에 걸친 개체만 레이어째 복제한 뒤 저장한다
 // (원본 개체는 바꾸지 않지만, 복제하려고 임시 레이어를 만들었다 지우므로 원본 문서에 저장 안 됨 표시가 붙는다).
 // AI·PDF·SVG는 대지 크기로, PNG는 대지 없이 작업물 경계로 자른다(대지 밖으로 나간 부분도 잘리지 않는다, 배경 투명).
-// 숨긴 레이어·개체는 빼고, 개체가 하나도 없는 대지는 건너뛴다.
+// 숨긴 레이어·개체와 클리핑 마스크로 가려진 부분만 대지에 걸친 개체는 빼고, 개체가 하나도 없는 대지는 건너뛴다.
 (function () {
     var PREF_KEY = "ArtboardExport/settings";
     var FORMATS = [
@@ -75,6 +75,38 @@ try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세�
         return b[0] < r[2] && b[2] > r[0] && b[1] > r[3] && b[3] < r[1];
     }
 
+    // 클리핑 패스면 true. 복합 패스는 첫 패스의 clipping을 본다
+    function isClipPath(item) {
+        try {
+            if (item.typename === "PathItem") return item.clipping;
+            if (item.typename === "CompoundPathItem") return item.pathItems.length > 0 && item.pathItems[0].clipping;
+        } catch (clipError) {}
+        return false;
+    }
+
+    // 개체가 대지(r)에 실제로 보이는지. 그룹의 visibleBounds는 클리핑 마스크로 가려진 부분까지 넣어 재므로
+    // 대지 경계에 걸친 그룹만 안을 열어, 클리핑 그룹은 클립 패스와 겹치는 범위로 좁혀 자식마다 다시 본다
+    function hitsArtboard(item, b, r) {
+        if (!intersects(b, r)) return false;
+        if (item.typename !== "GroupItem") return true;
+        if (b[0] >= r[0] && b[2] <= r[2] && b[1] <= r[1] && b[3] >= r[3]) return true;   // 대지 안에 다 들어간다
+        var items = item.pageItems, n = items.length, i, child;
+        if (item.clipped) {
+            var clip = null;
+            for (i = 0; i < n; i++) if (isClipPath(items[i])) { clip = items[i]; break; }
+            if (clip === null) return true;   // 글자 클리핑 등은 그대로 둔다
+            var cb = clip.geometricBounds;
+            if (!intersects(cb, r)) return false;
+            r = [Math.max(r[0], cb[0]), Math.min(r[1], cb[1]), Math.min(r[2], cb[2]), Math.max(r[3], cb[3])];
+        }
+        for (i = 0; i < n; i++) {
+            child = items[i];
+            if (child.hidden || isClipPath(child)) continue;
+            if (hitsArtboard(child, child.visibleBounds, r)) return true;
+        }
+        return false;
+    }
+
     // 일러에 묻는 호출은 느리다. 단계별 걸린 시간을 재어 마지막 알림에 함께 보여 준다
     var times = { scan: 0, newDoc: 0, copy: 0, png: 0, save: 0, close: 0, items: 0 };
     function now() { return new Date().getTime(); }
@@ -103,7 +135,7 @@ try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세�
         var node = { layer: scanned.layer, items: [], subs: [] };
         var i;
         for (i = 0; i < scanned.entries.length; i++) {
-            if (intersects(scanned.entries[i].bounds, rect)) node.items.push(scanned.entries[i]);
+            if (hitsArtboard(scanned.entries[i].item, scanned.entries[i].bounds, rect)) node.items.push(scanned.entries[i]);
         }
         for (i = 0; i < scanned.subs.length; i++) {
             var sub = pickNode(scanned.subs[i], rect);
@@ -325,7 +357,7 @@ try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세�
         for (j = 0; j < sel.length; j++) {
             try { bounds = sel[j].visibleBounds; } catch (boundsError) { continue; }   // 글자 편집 중의 선택 등
             for (i = 0; i < count; i++) {
-                if (intersects(bounds, doc.artboards[i].artboardRect)) { initial[i] = true; anyPicked = true; }
+                if (hitsArtboard(sel[j], bounds, doc.artboards[i].artboardRect)) { initial[i] = true; anyPicked = true; }
             }
         }
         if (!anyPicked) initial[doc.artboards.getActiveArtboardIndex()] = true;
