@@ -180,9 +180,11 @@ const near = (a, b, msg, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${msg}
 }
 // 저장 태그: 수평면 도르래 탭은 항목이 바뀌어 v2, 다른 탭은 그대로 v1
 assert.ok(source.includes('prefKey: "MechanicsDevice/horizontalPulley", version: "v3"'), "수평면 도르래 탭 저장 태그");
-for (const tab of ["inclinePulley", "twoInclines", "blocksAB"]) {
+for (const tab of ["inclinePulley", "blocksAB"]) {
   assert.ok(source.includes(`prefKey: "MechanicsDevice/${tab}", version: "v2"`), `${tab} 탭 저장 태그`);
 }
+// 두 빗면 탭은 '오른쪽 실'(ropeBLine)이 늘어 v3
+assert.ok(source.includes('prefKey: "MechanicsDevice/twoInclines", version: "v3"'), "twoInclines 탭 저장 태그");
 assert.ok(source.includes('spec.version || "v1"'), "탭별 저장 태그");
 console.log("mechanics device checks passed");
 
@@ -224,6 +226,13 @@ console.log("mechanics device checks passed");
   near(slope(ropes[1]), -Math.tan(tB), "오른쪽 실은 오른쪽 빗면과 나란함");
   const arc = calls.filter((x) => x.k === "arc")[0];
   near(arc.a[3], Math.PI / 2 - tB, "호 시작"); near(arc.a[4], Math.PI / 2 + tA, "호 끝");
+  // 오른쪽 실을 끄면 왼쪽 실만 남고 도르래 위 호도 없다(웹 이슈 #6·#7)
+  assert.strictEqual(o.ropeBLine, true);
+  const off = record({ ...o, ropeBLine: false, angleMark: false }, scenes.drawTwoIncline);
+  const offRopes = off.filter((x) => x.k === "line" && x.a[2] === 0.4);
+  assert.strictEqual(offRopes.length, 1, "오른쪽 실 없음");
+  near(slope(offRopes[0]), Math.tan(tA), "남은 실은 왼쪽 실");
+  assert.strictEqual(off.filter((x) => x.k === "arc").length, 0, "도르래 위 호 없음");
 }
 
 // 물체 A·B: 실은 두 물체 사이 가운데 높이, 힘 화살표는 A의 왼쪽 면 가운데에서 끝나고 간격 0이면 실이 없다

@@ -8920,6 +8920,10 @@
           "minimum": 6,
           "maximum": 80
         },
+        "ropeBLine": {
+          "type": "boolean",
+          "default": true
+        },
         "slopeLen": {
           "type": "number",
           "default": 60,

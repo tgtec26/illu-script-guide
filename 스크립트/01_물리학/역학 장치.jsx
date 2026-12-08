@@ -266,7 +266,7 @@ if (!($.global && $.global.illuPulleyJob)) try {
     // ==== 두 빗면 탭 ====
     function makeTwoInclineEngine() {
         return makeFormEngine({
-            label: "두 빗면", name: "TwoInclines", prefKey: "MechanicsDevice/twoInclines", version: "v2",
+            label: "두 빗면", name: "TwoInclines", prefKey: "MechanicsDevice/twoInclines", version: "v3",
             controls: [
                 {panel: "물체"},
                 {key: "textA", label: "왼쪽 물체 글자", text: true, value: "A"},
@@ -281,6 +281,7 @@ if (!($.global && $.global.illuPulleyJob)) try {
                 {key: "slopeLen", label: "왼쪽 빗면 길이", unit: "mm", min: 30, max: 120, step: 0.5, value: 60},
                 {key: "ropeA", label: "왼쪽 물체~도르래", unit: "mm", min: 6, max: 80, step: 0.5, value: 24},
                 {key: "ropeB", label: "오른쪽 물체~도르래", unit: "mm", min: 6, max: 80, step: 0.5, value: 12},
+                {key: "ropeBLine", check: "오른쪽 실", value: true},
                 {key: "groundSide", label: "바닥 양쪽 여유", unit: "mm", min: 0, max: 40, step: 0.5, value: 8},
                 {key: "pulleyR", label: "도르래 반지름", unit: "mm", min: 1.5, max: 6, step: 0.1, value: 3.6},
                 {key: "pulleyArm", check: "도르래 받침대", value: true},
@@ -333,8 +334,11 @@ if (!($.global && $.global.illuPulleyJob)) try {
         t.pulley(C[0], C[1], R, o.pulleyArm ? [C[0], C[1] - Math.max(o.armLen * m, py + 0.5 * m)] : null, wObj, wGuide);
         // 실: 각 물체 옆면 가운데 → 빗면과 나란히 도르래 둘레의 접점 → 도르래 위 호
         t.line(W(ua, bh / 2), TA, wRope);
-        t.line(V(db, bh / 2), TB, wRope);
-        t.arc(C[0], C[1], R, Math.PI / 2 - tB, Math.PI / 2 + tA, wRope);
+        // 오른쪽 실을 끄면 오른쪽 실과 도르래 위 호를 그리지 않는다(웹 이슈 #6·#7)
+        if (o.ropeBLine) {
+            t.line(V(db, bh / 2), TB, wRope);
+            t.arc(C[0], C[1], R, Math.PI / 2 - tB, Math.PI / 2 + tA, wRope);
+        }
         // 빗면 각도: 아래 두 끝의 호와 글자(글자 윤곽 가운데를 호의 이등분선에 놓는다)
         if (o.angleMark) {
             var tr = (o.arcR + 3.2) * m;
