@@ -454,6 +454,95 @@
         }
       }
     },
+    "celestial-sphere": {
+      "schemaVersion": 1,
+      "toolId": "celestial-sphere",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "dec": {
+          "type": "number",
+          "default": 0,
+          "minimum": -23.5,
+          "maximum": 23.5
+        },
+        "font": {
+          "type": "number",
+          "default": 8,
+          "minimum": 5,
+          "maximum": 14
+        },
+        "headShape": {
+          "type": "number",
+          "default": 3
+        },
+        "headSize": {
+          "type": "number",
+          "default": 100,
+          "minimum": 30,
+          "maximum": 300
+        },
+        "lat": {
+          "type": "number",
+          "default": 37.5,
+          "minimum": 0,
+          "maximum": 90
+        },
+        "radius": {
+          "type": "number",
+          "default": 30,
+          "minimum": 15,
+          "maximum": 60
+        },
+        "shade": {
+          "type": "boolean",
+          "default": true
+        },
+        "showAngles": {
+          "type": "boolean",
+          "default": true
+        },
+        "showNames": {
+          "type": "boolean",
+          "default": true
+        },
+        "showObserver": {
+          "type": "boolean",
+          "default": true
+        },
+        "showPath": {
+          "type": "boolean",
+          "default": true
+        },
+        "showSun": {
+          "type": "boolean",
+          "default": true
+        },
+        "textA": {
+          "type": "string",
+          "default": "A"
+        },
+        "textB": {
+          "type": "string",
+          "default": "B"
+        },
+        "wBody": {
+          "type": "number",
+          "default": 0.6,
+          "minimum": 0.1,
+          "maximum": 3
+        },
+        "wRope": {
+          "type": "number",
+          "default": 0.4,
+          "minimum": 0.1,
+          "maximum": 2
+        }
+      }
+    },
     "central-dogma": {
       "schemaVersion": 1,
       "toolId": "central-dogma",
