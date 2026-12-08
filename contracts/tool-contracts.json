@@ -8856,12 +8856,6 @@
           "minimum": 3,
           "maximum": 20
         },
-        "armLen": {
-          "type": "number",
-          "default": 9,
-          "minimum": 3,
-          "maximum": 25
-        },
         "blockAK": {
           "type": "number",
           "default": 0,

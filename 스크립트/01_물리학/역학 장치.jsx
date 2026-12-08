@@ -266,7 +266,7 @@ if (!($.global && $.global.illuPulleyJob)) try {
     // ==== 두 빗면 탭 ====
     function makeTwoInclineEngine() {
         return makeFormEngine({
-            label: "두 빗면", name: "TwoInclines", prefKey: "MechanicsDevice/twoInclines", version: "v3",
+            label: "두 빗면", name: "TwoInclines", prefKey: "MechanicsDevice/twoInclines", version: "v4",
             controls: [
                 {panel: "물체"},
                 {key: "textA", label: "왼쪽 물체 글자", text: true, value: "A"},
@@ -285,7 +285,6 @@ if (!($.global && $.global.illuPulleyJob)) try {
                 {key: "groundSide", label: "바닥 양쪽 여유", unit: "mm", min: 0, max: 40, step: 0.5, value: 8},
                 {key: "pulleyR", label: "도르래 반지름", unit: "mm", min: 1.5, max: 6, step: 0.1, value: 3.6},
                 {key: "pulleyArm", check: "도르래 받침대", value: true},
-                {key: "armLen", label: "받침대 길이", unit: "mm", min: 3, max: 25, step: 0.5, value: 9},
                 {panel: "각도 표시"},
                 {key: "angleMark", check: "각도 표시", value: true},
                 {key: "textAngleA", label: "왼쪽 각도 글자", text: true, value: "θ1"},
@@ -299,7 +298,7 @@ if (!($.global && $.global.illuPulleyJob)) try {
     }
 
     // 좌표는 pt(y 위쪽 +), 바닥이 y=0, 왼쪽 빗면 아래 끝이 원점. 왼쪽 빗면은 오른쪽 위로 올라가고 오른쪽 빗면은 오른쪽 아래로 내려간다.
-    // 도르래 가운데는 두 실이 각 물체 옆면 가운데 높이로 빗면과 나란히 들어오도록 정한다(두 실선까지의 거리가 모두 반지름). 받침대는 수직으로 몸통 안에 박힌다.
+    // 도르래 가운데는 두 실이 각 물체 옆면 가운데 높이로 빗면과 나란히 들어오도록 정한다(두 실선까지의 거리가 모두 반지름). 받침대 볼트는 꼭대기 모서리 안쪽(두 빗면에서 같은 깊이)에 박힌다.
     function drawTwoIncline(t, o) {
         var m = t.mm, wBody = o.wBody, wObj = o.wObj, wRope = o.wRope, wGuide = o.wGuide, size = o.font;
         var tA = o.angleA * Math.PI / 180, tB = o.angleB * Math.PI / 180;
@@ -330,8 +329,10 @@ if (!($.global && $.global.illuPulleyJob)) try {
         t.path([b0, b1, b2, b3], true, o.blockBK, 100, wObj);
         var bc = V(db + bw / 2, bh / 2);
         if (o.textB !== "") t.text(o.textB, bc[0], bc[1], size, "center");
-        // 도르래와 받침대(수직으로 armLen, 꼭대기 아래로 박힘)
-        t.pulley(C[0], C[1], R, o.pulleyArm ? [C[0], C[1] - Math.max(o.armLen * m, py + 0.5 * m)] : null, wObj, wGuide);
+        // 도르래와 받침대: 볼트는 꼭대기 모서리 안쪽, 두 빗면에서 똑같이 2.2mm 들어간 자리(모서리의 이등분선 위, 웹과 같다)
+        var inX = -(nA[0] + nB[0]), inY = -(nA[1] + nB[1]), inLen = Math.sqrt(inX * inX + inY * inY);
+        var boltD = 2.2 * m / Math.sin((Math.PI - tA - tB) / 2);
+        t.pulley(C[0], C[1], R, o.pulleyArm ? [apex[0] + inX / inLen * boltD, apex[1] + inY / inLen * boltD] : null, wObj, wGuide);
         // 실: 각 물체 옆면 가운데 → 빗면과 나란히 도르래 둘레의 접점 → 도르래 위 호
         t.line(W(ua, bh / 2), TA, wRope);
         // 오른쪽 실을 끄면 오른쪽 실과 도르래 위 호를 그리지 않는다(웹 이슈 #6·#7)

@@ -183,8 +183,8 @@ assert.ok(source.includes('prefKey: "MechanicsDevice/horizontalPulley", version:
 for (const tab of ["inclinePulley", "blocksAB"]) {
   assert.ok(source.includes(`prefKey: "MechanicsDevice/${tab}", version: "v2"`), `${tab} 탭 저장 태그`);
 }
-// 두 빗면 탭은 '오른쪽 실'(ropeBLine)이 늘어 v3
-assert.ok(source.includes('prefKey: "MechanicsDevice/twoInclines", version: "v3"'), "twoInclines 탭 저장 태그");
+// 두 빗면 탭은 '오른쪽 실'(ropeBLine)이 늘고 '받침대 길이'(armLen)가 빠져 v4
+assert.ok(source.includes('prefKey: "MechanicsDevice/twoInclines", version: "v4"'), "twoInclines 탭 저장 태그");
 assert.ok(source.includes('spec.version || "v1"'), "탭별 저장 태그");
 console.log("mechanics device checks passed");
 
@@ -233,6 +233,12 @@ console.log("mechanics device checks passed");
   assert.strictEqual(offRopes.length, 1, "오른쪽 실 없음");
   near(slope(offRopes[0]), Math.tan(tA), "남은 실은 왼쪽 실");
   assert.strictEqual(off.filter((x) => x.k === "arc").length, 0, "도르래 위 호 없음");
+  // 받침대 볼트는 꼭대기 모서리 안쪽, 두 빗면에서 똑같이 2.2mm 들어간 자리
+  const mount = calls.find((x) => x.k === "pulley").a[3];
+  const H = 60 * Math.sin(tA), apex = [60 * Math.cos(tA), H];
+  const dA = -(mount[0] - apex[0]) * Math.sin(tA) + (mount[1] - apex[1]) * Math.cos(tA);   // 왼쪽 빗면 위쪽 +
+  const dBv = (mount[0] - apex[0]) * Math.sin(tB) + (mount[1] - apex[1]) * Math.cos(tB);   // 오른쪽 빗면 위쪽 +
+  near(dA, -2.2, "볼트는 왼쪽 빗면 안쪽 2.2"); near(dBv, -2.2, "볼트는 오른쪽 빗면 안쪽 2.2");
 }
 
 // 물체 A·B: 실은 두 물체 사이 가운데 높이, 힘 화살표는 A의 왼쪽 면 가운데에서 끝나고 간격 0이면 실이 없다
