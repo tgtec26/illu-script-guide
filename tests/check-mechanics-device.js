@@ -239,6 +239,13 @@ console.log("mechanics device checks passed");
   const dA = -(mount[0] - apex[0]) * Math.sin(tA) + (mount[1] - apex[1]) * Math.cos(tA);   // 왼쪽 빗면 위쪽 +
   const dBv = (mount[0] - apex[0]) * Math.sin(tB) + (mount[1] - apex[1]) * Math.cos(tB);   // 오른쪽 빗면 위쪽 +
   near(dA, -2.2, "볼트는 왼쪽 빗면 안쪽 2.2"); near(dBv, -2.2, "볼트는 오른쪽 빗면 안쪽 2.2");
+  // 받침대를 꺼도 도르래 가운데 → 꼭대기 모서리 막대가 남는다
+  const bare = record({ ...o, pulleyArm: false }, scenes.drawTwoIncline);
+  const [bx, by] = bare.find((x) => x.k === "pulley").a;
+  const rod = bare.find((x) => x.k === "line" && Math.abs(x.a[0][0] - bx) < 1e-9 && Math.abs(x.a[0][1] - by) < 1e-9);
+  assert.ok(rod, "고정 막대");
+  near(rod.a[1][0], apex[0], "막대 끝 x는 꼭대기"); near(rod.a[1][1], apex[1], "막대 끝 y는 꼭대기");
+  assert.strictEqual(bare.find((x) => x.k === "pulley").a[3], null, "받침대 없음");
 }
 
 // 물체 A·B: 실은 두 물체 사이 가운데 높이, 힘 화살표는 A의 왼쪽 면 가운데에서 끝나고 간격 0이면 실이 없다

@@ -332,6 +332,8 @@ if (!($.global && $.global.illuPulleyJob)) try {
         // 도르래와 받침대: 볼트는 꼭대기 모서리 안쪽, 두 빗면에서 똑같이 2.2mm 들어간 자리(모서리의 이등분선 위, 웹과 같다)
         var inX = -(nA[0] + nB[0]), inY = -(nA[1] + nB[1]), inLen = Math.sqrt(inX * inX + inY * inY);
         var boltD = 2.2 * m / Math.sin((Math.PI - tA - tB) / 2);
+        // 받침대를 끄면 도르래가 떠 보이지 않게 도르래 가운데와 꼭대기 모서리를 가는 막대(물체 선 두께)로 잇는다(웹과 같다). 도르래가 안쪽을 덮는다
+        if (!o.pulleyArm) t.line(C, apex, wObj);
         t.pulley(C[0], C[1], R, o.pulleyArm ? [apex[0] + inX / inLen * boltD, apex[1] + inY / inLen * boltD] : null, wObj, wGuide);
         // 실: 각 물체 옆면 가운데 → 빗면과 나란히 도르래 둘레의 접점 → 도르래 위 호
         t.line(W(ua, bh / 2), TA, wRope);
