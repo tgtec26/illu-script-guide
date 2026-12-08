@@ -129,7 +129,7 @@ select,input,button{font:inherit;background:#2b2b2b;color:#eee;border:1px solid 
 table{border-collapse:collapse;margin:6px 0 14px}
 td,th{border:.4px solid #777;padding:3px 8px;text-align:left;vertical-align:middle}
 th{background:#1f5f69;color:#fff;border-color:#1f5f69;font-weight:600}
-.t{width:230px}.n{width:70px}.c{background:#5c5330}.d{color:#a0a0a0}
+.t{width:230px}.n{width:70px}#q{width:130px}.c{background:#5c5330}.d{color:#a0a0a0}
 .w{background:#4d4631;border:1px solid #8c7b3c;padding:8px 12px;margin:10px 0;max-width:900px}
 .r{background:#4d3535;border-color:#8c5555}
 code{background:#2b2b2b;padding:0 4px;border-radius:3px}
@@ -143,7 +143,7 @@ button{padding:5px 14px;margin-right:8px;background:#5a5a5a;cursor:pointer}butto
 <div class="w r"><b>저장은 이 컴퓨터에만 반영됩니다. 공유 게시를 누르면 GitHub에 올라갑니다</b> (<code>git pull</code> 뒤). 되돌리려면 이 화면에서 다시 고치거나 <code>git revert</code> 하세요.</div>
 <div class="w">제목·단추 글자를 바꿔도 스크립트가 글자로 항목을 구분하는 경우엔 동작이 달라질 수 있습니다. 슬라이더는 범위만 바뀌고, 입력칸이 받는 값의 한계(스크립트 안의 상수)는 그대로입니다.
 기본값은 R 단추를 눌렀을 때 되돌아가는 값입니다(비우면 원래대로). 일러에서 대화상자를 처음 열어 보면 그 창이 이 목록에 나타납니다.</div>
-<select id="dlg"></select> <button id="save">저장</button><button id="clear">이 대화상자 되돌리기</button><button id="publish">공유 게시</button><span id="msg"></span><pre id="preview"></pre>
+<input id="q" type="search" placeholder="스크립트 검색" aria-label="스크립트 검색" autocomplete="off"> <select id="dlg"></select> <button id="save">저장</button><button id="clear">이 대화상자 되돌리기</button><button id="publish">공유 게시</button><span id="msg"></span><pre id="preview"></pre>
 <div id="who" class="d" style="margin:8px 0 2px"></div>
 <div id="body"></div>
 <div><button id="save2">저장</button><button id="clear2">이 대화상자 되돌리기</button><span id="msg2"></span></div>
@@ -152,13 +152,21 @@ let data = null, cur = null;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 async function load() {
   data = await (await fetch("/api")).json();
+  if (!data.dialogs.length) { document.getElementById("body").textContent = "목록이 없습니다. 일러에서 대화상자를 한 번 열었다 닫은 뒤 새로고침하세요."; return; }
+  if (cur && data.dialogs.some((d) => d.dialog === cur.dialog)) show(cur.dialog); else cur = null;
+  fill();
+}
+// 검색어가 들어간 대화상자만 목록에 남긴다 (띄어쓰기·대소문자 무시). 보고 있던 창이 목록에 남으면 그대로 두고, 빠지면 첫 결과를 연다
+const norm = (s) => s.toLowerCase().replace(/\\s/g, "");
+function fill() {
   const sel = document.getElementById("dlg");
-  const prev = sel.value;
+  const q = norm(document.getElementById("q").value);
+  const list = data.dialogs.filter((d) => norm(label(d)).includes(q));
+  sel.style.minWidth = sel.offsetWidth + "px"; // 결과가 줄어도 목록 칸이 좁아져 단추가 밀리지 않게
   sel.textContent = "";
-  for (const d of data.dialogs) { const o = document.createElement("option"); o.value = d.dialog; o.textContent = label(d); sel.appendChild(o); }
-  if (prev && data.dialogs.some((d) => d.dialog === prev)) sel.value = prev;
-  if (!data.dialogs.length) document.getElementById("body").textContent = "목록이 없습니다. 일러에서 대화상자를 한 번 열었다 닫은 뒤 새로고침하세요.";
-  else show(sel.value);
+  for (const d of list) { const o = document.createElement("option"); o.value = d.dialog; o.textContent = label(d); sel.appendChild(o); }
+  if (!list.length) { sel.add(new Option("검색 결과 없음", "")); return; }
+  if (list.includes(cur)) sel.value = cur.dialog; else show(sel.value);
 }
 // 목록에는 "스크립트 이름  (창 제목)"으로 보인다 (스크립트 메뉴에서 보이는 이름으로 찾기 쉽게)
 function label(d) {
@@ -210,6 +218,7 @@ async function post(rows) {
   await load();
 }
 document.getElementById("dlg").onchange = (e) => show(e.target.value);
+document.getElementById("q").oninput = fill;
 for (const id of ["save", "save2"]) document.getElementById(id).onclick = () => post(collect());
 for (const id of ["clear", "clear2"]) document.getElementById(id).onclick = () => post([]);
 document.getElementById("publish").onclick = async () => {
