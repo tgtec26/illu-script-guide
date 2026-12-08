@@ -36,7 +36,8 @@ try {
     var options = readSettings();
     // 저장된 값을 덮기 전의 값이 R 버튼의 초기값이다
     var DEFAULTS = defaultOptions();
-    var lineColor = makeBlackColor(doc);
+    var lineColor = makeKColor(doc, 100);
+    var whiteColor = makeKColor(doc, 0);
     for (var i = 0; i < targets.length; i++) {
         var bounds = getTargetBounds(targets[i]);
         if (bounds) entries.push({ item: targets[i], bounds: bounds, hidden: targets[i].hidden });
@@ -53,6 +54,20 @@ try {
     addRow(boxPanel, "좌우 여백", "paddingX", 0, 50, "mm", false);
     addRow(boxPanel, "상하 여백", "paddingY", 0, 50, "mm", false);
     addRow(boxPanel, "코너 라운딩", "radius", 0, 50, "mm", false);
+    var fillRow = boxPanel.add("group");
+    var fillCaption = fillRow.add("statictext", undefined, "내부:");
+    fillCaption.preferredSize.width = 85;
+    var fillNone = fillRow.add("radiobutton", undefined, "투명");
+    var fillWhite = fillRow.add("radiobutton", undefined, "흰색");
+    fillNone.value = options.fill !== "white";
+    fillWhite.value = options.fill === "white";
+    fillNone.onClick = fillWhite.onClick = function() {
+        options.fill = fillWhite.value ? "white" : "none";
+        try {
+            for (var p = 0; p < previews.length; p++) paintFill(previews[p].path);
+            app.redraw();
+        } catch (e) { clearPreview(); status.text = "미리보기를 갱신하지 못했습니다: " + e; }
+    };
     var tailPanel = win.add("panel", undefined, "꼬리");
     tailPanel.alignChildren = "fill";
     var directionRow = tailPanel.add("group");
@@ -221,7 +236,7 @@ try {
                 record.path = path;
                 writeBubblePath(record, 0, 0);
                 path.closed = true;
-                path.filled = false;
+                paintFill(path);
                 path.stroked = true;
                 path.strokeColor = lineColor;
                 path.strokeWidth = 0.3;
@@ -238,6 +253,12 @@ try {
             status.text = "미리보기를 만들지 못했습니다: " + e;
             return false;
         }
+    }
+
+    // 내부: 투명(채움 없음) 또는 흰색(K0)
+    function paintFill(path) {
+        path.filled = options.fill === "white";
+        if (path.filled) path.fillColor = whiteColor;
     }
 
     function clearPreview() {
@@ -261,14 +282,15 @@ try {
 
     function defaultOptions() {
         return { paddingX: 2, paddingY: 1.5, radius: 1.5, tailPosition: "bottom",
-            tailOffset: 68, flip: false, offsetX: 0, offsetY: 0, preview: true, tailBend: 100, tailSize: 100 };
+            tailOffset: 68, flip: false, offsetX: 0, offsetY: 0, preview: true, tailBend: 100, tailSize: 100,
+            fill: "none" };
     }
 
     function readSettings() {
         var result = defaultOptions();
         try {
             var p = app.preferences.getStringPreference(PREF_KEY).split("|");
-            if (p[0] !== "v4" || p.length !== 12) return result;
+            if (p[0] !== "v5" || p.length !== 13) return result;
             var keys = ["paddingX", "paddingY", "radius", "tailOffset", "offsetX", "offsetY", "tailBend", "tailSize"];
             var indices = [1, 2, 3, 5, 7, 8, 10, 11];
             var mins = [0, 0, 0, 0, -100, -100, 0, 20];
@@ -278,21 +300,23 @@ try {
                 var value = Number(raw);
                 if (!/\S/.test(raw) || !isFinite(value) || value < mins[i] || value > maxs[i]) return result;
             }
-            if (!/^(left|bottom|right|top)$/.test(p[4]) || !/^[01]$/.test(p[6]) || !/^[01]$/.test(p[9])) return result;
+            if (!/^(left|bottom|right|top)$/.test(p[4]) || !/^[01]$/.test(p[6]) || !/^[01]$/.test(p[9]) ||
+                !/^(none|white)$/.test(p[12])) return result;
             for (var j = 0; j < keys.length; j++) result[keys[j]] = Number(p[indices[j]]);
             result.tailPosition = p[4];
             result.flip = p[6] === "1";
             result.preview = p[9] === "1";
+            result.fill = p[12];
         } catch (e) {}
         return result;
     }
 
     function saveSettings() {
         try {
-            app.preferences.setStringPreference(PREF_KEY, ["v4", options.paddingX, options.paddingY,
+            app.preferences.setStringPreference(PREF_KEY, ["v5", options.paddingX, options.paddingY,
                 options.radius, options.tailPosition, options.tailOffset, options.flip ? 1 : 0,
                 options.offsetX, options.offsetY, options.preview ? 1 : 0, options.tailBend,
-                options.tailSize].join("|"));
+                options.tailSize, options.fill].join("|"));
         } catch (e) {}
     }
 
@@ -484,19 +508,21 @@ try {
         return [left, top, right, bottom];
     }
 
-    function makeBlackColor(documentRef) {
+    // K값(0~100)의 색. K100은 검정, K0은 흰색
+    function makeKColor(documentRef, k) {
         var color;
         if (documentRef.documentColorSpace === DocumentColorSpace.CMYK) {
             color = new CMYKColor();
             color.cyan = 0;
             color.magenta = 0;
             color.yellow = 0;
-            color.black = 100;
+            color.black = k;
         } else {
+            var level = Math.round(255 * (1 - k / 100));
             color = new RGBColor();
-            color.red = 0;
-            color.green = 0;
-            color.blue = 0;
+            color.red = level;
+            color.green = level;
+            color.blue = level;
         }
         return color;
     }
