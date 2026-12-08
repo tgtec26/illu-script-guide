@@ -9667,6 +9667,125 @@
         }
       }
     },
+    "ocean-layers": {
+      "schemaVersion": 1,
+      "toolId": "ocean-layers",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "arrows": {
+          "type": "boolean",
+          "default": true
+        },
+        "deep": {
+          "type": "number",
+          "default": 4,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "depthMax": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 500,
+          "maximum": 3000
+        },
+        "depthStep": {
+          "type": "number",
+          "default": 0
+        },
+        "font": {
+          "type": "number",
+          "default": 8,
+          "minimum": 5,
+          "maximum": 20
+        },
+        "headShape": {
+          "type": "number",
+          "default": 3
+        },
+        "headSize": {
+          "type": "number",
+          "default": 100,
+          "minimum": 30,
+          "maximum": 300
+        },
+        "height": {
+          "type": "number",
+          "default": 60,
+          "minimum": 40,
+          "maximum": 200
+        },
+        "mixA": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "mixB": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "names": {
+          "type": "boolean",
+          "default": true
+        },
+        "shade": {
+          "type": "boolean",
+          "default": true
+        },
+        "showB": {
+          "type": "boolean",
+          "default": true
+        },
+        "surfA": {
+          "type": "number",
+          "default": 25,
+          "minimum": 0,
+          "maximum": 30
+        },
+        "surfB": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "maximum": 30
+        },
+        "textA": {
+          "type": "string",
+          "default": "A"
+        },
+        "textB": {
+          "type": "string",
+          "default": "B"
+        },
+        "thermoA": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 50,
+          "maximum": 3000
+        },
+        "thermoB": {
+          "type": "number",
+          "default": 800,
+          "minimum": 50,
+          "maximum": 3000
+        },
+        "tickIn": {
+          "type": "number",
+          "default": 0
+        },
+        "width": {
+          "type": "number",
+          "default": 60,
+          "minimum": 30,
+          "maximum": 150
+        }
+      }
+    },
     "orbital-boxes": {
       "schemaVersion": 1,
       "toolId": "orbital-boxes",

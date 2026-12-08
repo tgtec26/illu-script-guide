@@ -10,8 +10,8 @@ try {
     __memo.close();
 } catch (e) {}
 
-// 날씨: 기권(높이에 따른 기온)·기압과 바람(고기압·저기압)·해륙풍과 계절풍을 한 창의 탭으로 묶었다.
-// 세 탭 모두 선택 없이 화면 가운데에 그린다. 탭마다 옵션을 따로 저장한다.
+// 날씨: 기권(높이에 따른 기온)·기압과 바람(고기압·저기압)·해륙풍과 계절풍·해수(수심에 따른 수온)를 한 창의 탭으로 묶었다.
+// 네 탭 모두 선택 없이 화면 가운데에 그린다. 탭마다 옵션을 따로 저장한다.
 
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -47,7 +47,7 @@ try {
     };
     var BRACE_PT = 0.5;
 
-    runFormHost("날씨", [makeAtmosphereEngine(), makePressureEngine(), makeBreezeEngine()], "Weather/tab");
+    runFormHost("날씨", [makeAtmosphereEngine(), makePressureEngine(), makeBreezeEngine(), makeOceanEngine()], "Weather/tab");
 
     // ==== 기권 ====
     // 높이에 따른 기온 그래프와 네 층. 경계는 교과서 값(11·50·80km), 기온 축은 −100~20°C.
@@ -222,6 +222,127 @@ try {
                 head.name = "화살촉";
             }
         }
+    }
+
+    // ==== 해수 ====
+    // 수심에 따른 수온 그래프와 혼합층·수온 약층·심해층(웹 ocean-layers와 같은 의미). 수온 축은 위쪽 가로(0~30°C), 수심 축은 아래로 자란다.
+    // 곡선 A(실선)의 혼합층 깊이·수온 약층 바닥에 층 경계 파선을 긋고 층 이름을 쓴다. 곡선 B(파선)는 다른 해역을 비교할 때 켠다.
+    function makeOceanEngine() {
+        return makeFormEngine({
+            label: "해수", name: "OceanLayers", prefKey: "ObjectOceanLayers/settings",
+            controls: [
+                {panel: "그래프"},
+                {key: "width", label: "너비", unit: "mm", min: 30, max: 150, step: 1, value: 60},
+                {key: "height", label: "높이", unit: "mm", min: 40, max: 200, step: 1, value: 60},
+                {key: "depthMax", label: "최대 수심", unit: "m", min: 500, max: 3000, step: 100, value: 1500},
+                {key: "depthStep", label: "수심 눈금", items: ["500 m", "250 m"], value: 0},
+                {key: "tickIn", label: "눈금 방향", items: ["바깥", "안쪽"], value: 0},
+                {key: "deep", label: "심해 수온", unit: "°C", min: 0, max: 10, step: 0.5, value: 4},
+                {panel: "곡선 A (실선)"},
+                {key: "textA", label: "A 이름", text: true, value: "A"},
+                {key: "surfA", label: "A 표층 수온", unit: "°C", min: 0, max: 30, step: 0.5, value: 25},
+                {key: "mixA", label: "A 혼합층", unit: "m", min: 0, max: 1000, step: 10, value: 100},
+                {key: "thermoA", label: "A 약층 바닥", unit: "m", min: 50, max: 3000, step: 10, value: 1000},
+                {panel: "곡선 B (파선)"},
+                {key: "showB", check: "곡선 B", value: true},
+                {key: "textB", label: "B 이름", text: true, value: "B"},
+                {key: "surfB", label: "B 표층 수온", unit: "°C", min: 0, max: 30, step: 0.5, value: 15},
+                {key: "mixB", label: "B 혼합층", unit: "m", min: 0, max: 1000, step: 10, value: 300},
+                {key: "thermoB", label: "B 약층 바닥", unit: "m", min: 50, max: 3000, step: 10, value: 800},
+                {panel: "표시"},
+                {key: "names", check: "층 이름", value: true},
+                {key: "shade", check: "층 음영", value: true},
+                {key: "arrows", check: "축 화살표", value: true},
+                {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 20, step: 0.5, value: 8},
+                {panel: "화살촉"},
+                {key: "headShape", label: "축 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
+                {key: "headScale", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
+            ],
+            draw: drawOcean
+        });
+    }
+
+    // [수온 °C, 수심 m] 꺾은선. 혼합층은 표층 수온 그대로, 수온 약층은 (1 − s)²로 심해 수온까지(위가 가파르다), 그 아래는 심해 수온. 최대 수심에서 자른다
+    function oceanProfile(surf, mix, thermo, deep, max) {
+        var top = Math.min(mix, max), bottom = Math.max(thermo, top);
+        var list = [[surf, 0], [surf, top]], N = 16, s;
+        for (var i = 1; i <= N; i++) {
+            var z = top + (bottom - top) * i / N;
+            if (z > max) {
+                s = (max - top) / ((bottom - top) || 1);
+                list.push([deep + (surf - deep) * (1 - s) * (1 - s), max]);
+                return list;
+            }
+            s = i / N;
+            list.push([deep + (surf - deep) * (1 - s) * (1 - s), z]);
+        }
+        if (bottom < max) list.push([deep, max]);
+        return list;
+    }
+
+    // 층마다 [위, 아래] 수심(m): 곡선 A의 혼합층 깊이와 수온 약층 바닥, 맨 아래는 최대 수심
+    function oceanSpans(o) {
+        var a = Math.min(o.mixA, o.depthMax), b = Math.min(Math.max(o.thermoA, o.mixA), o.depthMax);
+        return [[0, a], [a, b], [b, o.depthMax]];
+    }
+
+    function drawOcean(t, o) {
+        var mm = t.mm;
+        var W = o.width * mm, H = o.height * mm, F = o.font;
+        var AXIS_PT = 0.4, GRAPH_PT = 0.8, TICK = 1 * mm, ARROW_MARGIN = 3 * mm, TEMP_MAX = 30;
+        var NAMES = ["혼합층", "수온 약층", "심해층"];
+        function X(temp) { return temp / TEMP_MAX * W; }
+        function Y(depth) { return -depth / o.depthMax * H; }
+        var spans = oceanSpans(o), i;
+
+        for (i = 0; i < spans.length; i++) {
+            var top = spans[i][0], bottom = spans[i][1];
+            if (bottom - top <= 0) continue;
+            if (o.shade) t.rect(0, Y(top), W, Y(bottom), i % 2 === 0 ? 15 : 5, null, 0);
+            // 혼합층에는 곡선이 오른쪽(따뜻한 쪽)에 있어 이름을 왼쪽에, 수온 약층·심해층은 오른쪽에 쓴다
+            if (o.names) t.text(NAMES[i], i === 0 ? 1.5 * mm : W - 1.5 * mm, Y((top + bottom) / 2), F, i === 0 ? "left" : "right");
+        }
+        for (var j = 0; j < 2; j++) {
+            var d = spans[j][1];
+            if (d > 0 && d < o.depthMax) t.line([0, Y(d)], [W, Y(d)], 0.3, 100, [2, 1.5]);
+        }
+
+        // 눈금: 바깥이면 축 밖으로(수온은 위, 수심은 왼쪽), 안쪽이면 그래프 안으로 1mm
+        var out = o.tickIn ? -1 : 1;
+        var labelGap = (o.tickIn ? 1 : 2) * mm;
+        var step = o.depthStep ? 250 : 500;
+        for (var dd = 0; dd <= o.depthMax + 1e-9; dd += step) {
+            t.line([0, Y(dd)], [-out * TICK, Y(dd)], AXIS_PT);
+            t.text(String(dd), -labelGap, Y(dd), F, "right");
+        }
+        var numberY = labelGap - 0.5 * mm + F * 0.5;
+        for (var temp = 0; temp <= TEMP_MAX; temp += 5) {
+            t.line([X(temp), 0], [X(temp), out * TICK], AXIS_PT);
+            t.text(String(temp), X(temp), numberY, F);
+        }
+
+        // 곡선 B(파선)를 먼저, A(실선)를 위에. 이름은 수온 약층 위쪽 1/4 지점 옆: A는 오른쪽 1.5mm·글자 반 높이 아래, B는 왼쪽 1.5mm·글자 반 높이 위
+        function curve(surf, mix, thermo, name, dashes, left) {
+            var pts = oceanProfile(surf, mix, thermo, o.deep, o.depthMax), line = [];
+            for (var p = 0; p < pts.length; p++) line.push([X(pts[p][0]), Y(pts[p][1])]);
+            t.path(line, false, null, 100, GRAPH_PT, dashes);
+            if (name === "") return;
+            var ctop = Math.min(mix, o.depthMax), cbottom = Math.min(Math.max(thermo, mix), o.depthMax), z = ctop + (cbottom - ctop) / 4;
+            var s = (z - ctop) / ((Math.max(thermo, mix) - ctop) || 1);
+            var x = X(o.deep + (surf - o.deep) * (1 - s) * (1 - s));
+            if (left) t.text(name, x - 1.5 * mm, Y(z) + F * 0.5, F, "right");
+            else t.text(name, x + 1.5 * mm, Y(z) - F * 0.5, F, "left");
+        }
+        if (o.showB) curve(o.surfB, o.mixB, o.thermoB, o.textB, [3, 2], true);
+        curve(o.surfA, o.mixA, o.thermoA, o.textA);
+
+        // 축은 한 패스(수온 축 끝 → 원점 → 수심 축 끝). 화살촉은 직접 그린 도형으로 단다
+        var axis = t.path([[W + ARROW_MARGIN, 0], [0, 0], [0, -H - ARROW_MARGIN]], false, null, 100, AXIS_PT);
+        if (o.arrows) setStrokeArrowheads([axis], headKindOf(o.headShape), headKindOf(o.headShape), AXIS_PT, o.headScale);
+
+        // 축 범례(웹과 같은 자리): 수온은 축 위 숫자 위에서 오른쪽 끝을 화살촉 끝에, 수심은 축 왼쪽 1mm에 쌓은 글자 가운데를 축 가운데에
+        t.text("수온(°C)", W + ARROW_MARGIN, numberY + F + 1 * mm, F, "right");
+        t.axisLegendY("수심(m)", F, 0, -H / 2, "center");
     }
 
     // ==== 기압과 바람 ====
