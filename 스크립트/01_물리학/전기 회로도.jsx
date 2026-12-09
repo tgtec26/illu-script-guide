@@ -65,6 +65,8 @@ var CFG = {
   meterUnderlineGap: 0.4 * PX_PER_MM // 글자 하단과 밑줄 사이 간격
 };
 
+var DIODE_HALF = 1.2 * PX_PER_MM;   // 다이오드 삼각형 폭 2.4mm의 절반(삼각형 밑변에서 막대까지)
+
 var SYMBOL_OPTIONS = [
   { value: 'none', label: '없음 (도선만)' },
   { value: 'resistor', label: '저항' },
@@ -75,7 +77,14 @@ var SYMBOL_OPTIONS = [
   { value: 'inductor', label: '인덕터(코일)' },
   { value: 'capacitor', label: '축전기' },
   { value: 'ammeter', label: '전류계 (A)' },
-  { value: 'voltmeter', label: '전압계 (V)' }
+  { value: 'voltmeter', label: '전압계 (V)' },
+  // 웹에서 새로 만든 기호(가이드 전기 회로도.jsx에는 아직 없음): 학평 물리 반도체·소자 문항용
+  { value: 'diode', label: '다이오드' },
+  { value: 'led', label: '발광 다이오드 (LED)' },
+  { value: 'rheostat', label: '가변 저항' },
+  { value: 'lamp', label: '전구' },
+  { value: 'npn', label: 'npn 트랜지스터 (밑에 베이스)' },
+  { value: 'pnp', label: 'pnp 트랜지스터 (밑에 베이스)' }
 ];
 
 // 코일 전체 폭의 절반 — 원본 coilHalfWidth
@@ -96,6 +105,12 @@ function halfGapFor(key) {
     case 'capacitor': return CFG.capHalfGap;
     case 'ammeter':
     case 'voltmeter': return CFG.meterRadius;
+    case 'diode':
+    case 'led': return DIODE_HALF;
+    case 'rheostat': return CFG.resistorHalf;
+    case 'lamp': return CFG.meterRadius;
+    case 'npn':
+    case 'pnp': return CFG.meterRadius;
     default: return 0;
   }
 }
@@ -211,6 +226,65 @@ function meterPrims(letter, fontSize) {
   ];
 }
 
+// 다이오드: 삼각형(밑변이 왼쪽)과 오른쪽 막대. 전류는 삼각형이 향하는 오른쪽으로 흐른다
+function diodePrims() {
+  var h = DIODE_HALF, s = CFG.resistorStroke;
+  return [
+    { type: 'line', points: [-h, -h, -h, h, h, 0, -h, -h], strokeWidth: s, lineJoin: 'miter' },
+    { type: 'line', points: [h, -h, h, h], strokeWidth: s }
+  ];
+}
+
+// LED: 다이오드에 빛이 나가는 작은 화살표 둘
+function ledPrims() {
+  var out = diodePrims(), k = PX_PER_MM, s = CFG.coilStroke;
+  var shifts = [-0.2, 0.9];
+  for (var i = 0; i < shifts.length; i++) {
+    var dx = shifts[i];
+    var x0 = dx * k, y0 = -1.8 * k, x1 = x0 + 1.1 * k, y1 = y0 - 1.1 * k;
+    out.push({ type: 'line', points: [x0, y0, x1, y1], strokeWidth: s });
+    out.push({ type: 'line', points: [x1 - 0.55 * k, y1, x1, y1, x1, y1 + 0.55 * k], strokeWidth: s, lineJoin: 'miter' });
+  }
+  return out;
+}
+
+// 가변 저항: 저항에 비스듬한 화살표를 가로지른다
+function rheostatPrims() {
+  var out = resistorPrims(), k = PX_PER_MM, s = CFG.coilStroke;
+  out.push({ type: 'line', points: [-1.6 * k, 1.9 * k, 1.8 * k, -1.9 * k], strokeWidth: s });
+  out.push({ type: 'line', points: [1.8 * k - 0.15 * k, -1.9 * k + 0.9 * k, 1.8 * k, -1.9 * k, 1.8 * k - 0.9 * k, -1.9 * k + 0.1 * k], strokeWidth: s, lineJoin: 'miter' });
+  return out;
+}
+
+// 전구: 원 안의 엑스
+function lampPrims() {
+  var r = CFG.meterRadius, d = r * Math.SQRT1_2, s = CFG.meterStroke;
+  return [
+    { type: 'circle', x: 0, y: 0, r: r, strokeWidth: s },
+    { type: 'line', points: [-d, -d, d, d], strokeWidth: s },
+    { type: 'line', points: [-d, d, d, -d], strokeWidth: s }
+  ];
+}
+
+// 트랜지스터: 도선 방향이 컬렉터(왼쪽)-이미터(오른쪽)이고 베이스 도선은 위(화면)로 나온다. 이미터 화살표: npn은 밖으로, pnp는 베이스 쪽으로
+function transistorPrims(isNpn) {
+  var k = PX_PER_MM, r = CFG.meterRadius, s = CFG.resistorStroke, thin = CFG.meterStroke, by = -0.7 * k;
+  var out = [
+    { type: 'circle', x: 0, y: -0.2 * k, r: r, strokeWidth: thin },
+    { type: 'line', points: [-1.0 * k, by, 1.0 * k, by], strokeWidth: s * 2 },
+    { type: 'line', points: [0, by, 0, -r - 1.2 * k], strokeWidth: s },
+    { type: 'line', points: [-0.5 * k, by, -1.2 * k, 0, -r, 0], strokeWidth: s },
+    { type: 'line', points: [0.5 * k, by, 1.2 * k, 0, r, 0], strokeWidth: s }
+  ];
+  // 이미터 대각선 P0(막대 쪽)→P1(도선 쪽) 위의 화살촉: npn은 P1 쪽을 향해 끝에 가깝게, pnp는 P0(베이스) 쪽을 향해 막대 가까이에 놓는다
+  var p0 = [0.5 * k, by], p1 = [1.2 * k, 0], dl = Math.sqrt(Math.pow(p1[0] - p0[0], 2) + Math.pow(p1[1] - p0[1], 2));
+  var ux = (p1[0] - p0[0]) / dl, uy = (p1[1] - p0[1]) / dl, dir = isNpn ? 1 : -1, f = isNpn ? 0.9 : 0.3;
+  var tip = [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f];
+  var back = [tip[0] - dir * ux * 0.6 * k, tip[1] - dir * uy * 0.6 * k], nx = -uy * 0.3 * k, ny = ux * 0.3 * k;
+  out.push({ type: 'line', points: [back[0] + nx, back[1] + ny, tip[0], tip[1], back[0] - nx, back[1] - ny], strokeWidth: s, lineJoin: 'miter' });
+  return out;
+}
+
 // key에 해당하는 기호 프리미티브 배열 (수평 기준, (0,0) 중심)
 function symbolPrimitives(key) {
   switch (key) {
@@ -223,6 +297,12 @@ function symbolPrimitives(key) {
     case 'capacitor': return capacitorPrims();
     case 'ammeter': return meterPrims('A');
     case 'voltmeter': return meterPrims('V');
+    case 'diode': return diodePrims();
+    case 'led': return ledPrims();
+    case 'rheostat': return rheostatPrims();
+    case 'lamp': return lampPrims();
+    case 'npn': return transistorPrims(true);
+    case 'pnp': return transistorPrims(false);
     default: return [];
   }
 }
@@ -371,6 +451,50 @@ function generateCircuit(o) {
 }
 
     // END CIRCUIT CORE
+
+    // Fixed-layout jobs can specify the full coil span and the number of visible loops.
+    // Coordinates use the same units as the other circuit symbols.
+    function windingPrimitives(winding) {
+        var turns = winding.turns;
+        var span = winding.span;
+        var left = winding.leftRadius;
+        var right = winding.rightRadius;
+        if (!(turns >= 1 && turns <= 60 && turns === Math.floor(turns) &&
+              span > 0 && left > 0 && right > 0 && isFinite(span + left + right))) {
+            throw Error("코일의 감은 수와 길이·반지름을 확인하세요.");
+        }
+        var pitch = span / (turns + 1.5);
+        var data = ["M", -span / 2, 0];
+        function curve(x1, y1, x2, y2, x, y) {
+            data.push("C", x1 * pitch - span / 2, y1,
+                x2 * pitch - span / 2, y2, x * pitch - span / 2, y);
+        }
+        curve(0, -.55 * right, .38, -right, .80, -right);
+        for (var i = 0; i < turns; i++) {
+            curve(i + 1.20, -right, i + 1.52, -.55 * right, i + 1.52, 0);
+            curve(i + 1.52, .57 * left, i + 1.39, left, i + 1.28, left);
+            curve(i + 1.17, left, i + 1.02, .57 * left, i + 1.02, 0);
+            curve(i + 1.02, -.55 * right, i + 1.41, -right, i + 1.80, -right);
+        }
+        curve(turns + 1.19, -right, turns + 1.5, -.54 * right, turns + 1.5, 0);
+        return [{type: "path", data: data.join(" "), strokeWidth: CFG.coilStroke}];
+    }
+
+    // The plate faces the tube center and meets its lead at the arc midpoint.
+    function photoelectricPlatePrimitives(radius, halfAngle) {
+        if (!(radius > 0 && isFinite(radius) && halfAngle > 0 && halfAngle <= 90)) {
+            throw Error("광전관 금속판의 반지름과 각도를 확인하세요.");
+        }
+        var angle = halfAngle * Math.PI / 180;
+        var handle = 4 * radius * Math.tan(angle / 4) / 3;
+        var x = radius * Math.cos(angle), y = radius * Math.sin(angle);
+        var data = ["M", x, -y,
+            "C", x + handle * Math.sin(angle), -y + handle * Math.cos(angle),
+            radius, -handle, radius, 0,
+            "C", radius, handle, x + handle * Math.sin(angle), y - handle * Math.cos(angle), x, y];
+        return [{type: "path", data: data.join(" "), strokeWidth: CFG.capStroke}];
+    }
+
     elements = circuitElements(o);
     // A fixed-layout diagram can supply its own routes while using these same symbols and renderer.
     var job = $.global && $.global.illuCircuitJob;
@@ -496,20 +620,51 @@ function generateCircuit(o) {
         for(i=0;i<g.wires.length;i++)path(g.wires[i],g.wireWidth || 1,null,false);
         for(i=0;i<g.dots.length;i++)circle(g.dots[i][0],g.dots[i][1],2,0,"#000000");
         for(i=0;i<g.symbols.length;i++){
-            var e=g.symbols[i],rot=e.key==="ammeter"||e.key==="voltmeter"?0:e.rot,rad=rot*Math.PI/180,ca=Math.cos(rad)*e.scale,sa=Math.sin(rad)*e.scale;
-            function xy(x,y){return [e.x+x*ca-y*sa,e.y+x*sa+y*ca];}
-            var prim=symbolPrimitives(e.key);
-            if(e.key==="selector")prim=selectorSwitchPrimitives(e.leverLength,e.contactX,e.contactOffset,e.radius);
-            else if(e.fontSize&&(e.key==="voltmeter"||e.key==="ammeter"))prim=meterPrims(e.key==="voltmeter"?"V":"A",e.fontSize/e.scale);
+            var e=g.symbols[i], meter=e.key==="ammeter"||e.key==="voltmeter"||e.key==="galvanometer"||e.key==="ammeterAC";
+            var rot=meter?0:e.rot, rad=rot*Math.PI/180, ca=Math.cos(rad), sa=Math.sin(rad);
+            var weight=e.strokeScale||e.scale;
+            var longitudinal=e.scale, transverse=(e.transverseScale||e.scale)*(e.flip? -1:1);
+            function xy(x,y){x*=longitudinal;y*=transverse;return [e.x+x*ca-y*sa,e.y+x*sa+y*ca];}
+            var prim;
+            if (e.key === "photoelectricPlate") {
+                prim = photoelectricPlatePrimitives(e.radius, e.halfAngle);
+            } else if (e.key === "inductor" && e.winding) {
+                prim = windingPrimitives(e.winding);
+            } else if (e.key === "selector") {
+                prim = selectorSwitchPrimitives(e.leverLength, e.contactX, e.contactOffset, e.radius);
+            } else {
+                prim = symbolPrimitives(e.key);
+            }
+            if(meter){
+                var letter="A";
+                if(e.key==="voltmeter")letter="V";
+                if(e.key==="galvanometer")letter="G";
+                prim=meterPrims(letter,e.fontSize?e.fontSize/e.scale:undefined);
+                if(e.key==="galvanometer"&&!e.underlined)prim.pop();
+                if(e.key==="ammeterAC"){
+                    var mark=acPrims()[1];
+                    mark.offsetY=prim[2].points[1];
+                    mark.factor=.42;
+                    prim[2]=mark;
+                }
+            }
+            if((e.key==="switchOpen"||e.key==="switchClosed")&&e.switchAngle){
+                var h=CFG.switchHalf, alpha=e.switchAngle*Math.PI/180;
+                var length=e.leverLength||2*h+PX_PER_PT;
+                prim[0].points=[-h,0,-h+length*Math.cos(alpha),-length*Math.sin(alpha)];
+            }
+            function pathXY(x,y,primitive){
+                return xy(x*(primitive.factor||1),y*(primitive.factor||1)+(primitive.offsetY||0));
+            }
             for(j=0;j<prim.length;j++){var p=prim[j],pt;
-                if(p.type==="line"){var ps=[];for(var k=0;k<p.points.length;k+=2){pt=xy(p.points[k],p.points[k+1]);ps.push(pt[0],pt[1]);}var line=path(ps,p.strokeWidth*e.scale,null,false);if(p.lineJoin==="round")line.strokeJoin=StrokeJoin.ROUNDENDJOIN;}
-                else if(p.type==="circle"){pt=xy(p.x,p.y);circle(pt[0],pt[1],p.r*e.scale,p.strokeWidth*e.scale,p.fill);}
+                if(p.type==="line"){var ps=[];for(var k=0;k<p.points.length;k+=2){pt=xy(p.points[k],p.points[k+1]);ps.push(pt[0],pt[1]);}var line=path(ps,p.strokeWidth*weight,null,false);if(p.lineJoin==="round")line.strokeJoin=StrokeJoin.ROUNDENDJOIN;}
+                else if(p.type==="circle"){pt=xy(p.x,p.y);circle(pt[0],pt[1],p.r*e.scale,p.strokeWidth*weight,p.fill);}
                 else if(p.type==="text"){pt=xy(p.x+p.width/2,p.y+p.height/2);text(p.text,pt[0],pt[1],p.fontSize*e.scale);}
                 else if(p.type==="path"){
                     var tokens=p.data.match(/[MC]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi),idx=0,pp=group.pathItems.add(),last=null;
-                    while(idx<tokens.length){var cmd=tokens[idx++];if(cmd==="M"){pt=xy(Number(tokens[idx++]),Number(tokens[idx++]));last=pp.pathPoints.add();last.anchor=[pt[0]*UNIT,-pt[1]*UNIT];last.leftDirection=last.anchor;last.rightDirection=last.anchor;}
-                        else if(cmd==="C"){var c1=xy(Number(tokens[idx++]),Number(tokens[idx++])),c2=xy(Number(tokens[idx++]),Number(tokens[idx++])),endP=xy(Number(tokens[idx++]),Number(tokens[idx++]));last.rightDirection=[c1[0]*UNIT,-c1[1]*UNIT];last=pp.pathPoints.add();last.anchor=[endP[0]*UNIT,-endP[1]*UNIT];last.leftDirection=[c2[0]*UNIT,-c2[1]*UNIT];last.rightDirection=last.anchor;}}
-                    pp.filled=false;pp.stroked=true;pp.strokeColor=gray(100);pp.strokeWidth=p.strokeWidth*e.scale*UNIT;
+                    while(idx<tokens.length){var cmd=tokens[idx++];if(cmd==="M"){pt=pathXY(Number(tokens[idx++]),Number(tokens[idx++]),p);last=pp.pathPoints.add();last.anchor=[pt[0]*UNIT,-pt[1]*UNIT];last.leftDirection=last.anchor;last.rightDirection=last.anchor;}
+                        else if(cmd==="C"){var c1=pathXY(Number(tokens[idx++]),Number(tokens[idx++]),p),c2=pathXY(Number(tokens[idx++]),Number(tokens[idx++]),p),endP=pathXY(Number(tokens[idx++]),Number(tokens[idx++]),p);last.rightDirection=[c1[0]*UNIT,-c1[1]*UNIT];last=pp.pathPoints.add();last.anchor=[endP[0]*UNIT,-endP[1]*UNIT];last.leftDirection=[c2[0]*UNIT,-c2[1]*UNIT];last.rightDirection=last.anchor;}}
+                    pp.filled=false;pp.stroked=true;pp.strokeColor=gray(100);pp.strokeWidth=p.strokeWidth*weight*UNIT;
                 }
             }
         }
