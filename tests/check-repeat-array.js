@@ -1,4 +1,4 @@
-// 반복 배열.jsx (옛 인지질 2중층.jsx): 배치 계산 함수를 잘라 가짜 값으로 좌표를 검사한다.
+// 반복 배열.jsx (옛 인지질 2중층.jsx + 옛 원형 배열.jsx를 탭으로 묶음): 배치 계산 함수를 잘라 가짜 값으로 좌표를 검사한다.
 // 옛 check-script-safety.js의 인지질 2중층 검사를 옮기고 새 옵션(이중 방식·정렬·개수·등비) 검사를 더했다.
 const fs = require("fs");
 const path = require("path");
@@ -57,6 +57,17 @@ const near = (actual, expected, label, tolerance = 0.000001) =>
 for (const token of [
   'var PREF_KEY = "ObjectPhospholipidBilayer/settings"',  // 옛 이름의 키를 그대로 둔다(저장 옵션 보존 규칙)
   'new Window("dialog", "반복 배열")',
+  // 탭 묶음: 선 따라(옛 인지질 2중층) · 원형(옛 원형 배열). 마지막 탭만 새 키에, 탭별 옵션은 원래 키에 둔다
+  'var TAB_PREF_KEY = "RepeatArray/tab"',
+  "var engines = [makeLineEngine(), makeCircleEngine()];",
+  'var api = {label: "선 따라"',
+  'var api = {label: "원형"',
+  'var PREF_KEY = "ObjectCircularAlignment/settings"',
+  'if (p[0] !== "v1" || p.length < 5) return settings;',
+  "if (selectedItems.length !== 2) {",
+  "var picked = pickLineAndUnit(selectedItems);",
+  "if (!engine.commit()) return;",
+  "smallItem.remove();",
   'footer.add("checkbox", undefined, "미리보기")',
   'addRadioRow(arrangePanel, "배열", ["단일", "이중"]',
   'addRadioRow(arrangePanel, "이중", ["마주보게", "단순"]',
@@ -93,9 +104,16 @@ assert.ok(/if\s*\(path\.closed\s*&&\s*points\.length\s*>\s*2\)/.test(source), "c
   const guard = lineOf(/app\.documents\.length\s*={2,3}\s*0/);
   const activeDoc = lineOf(/app\.activeDocument/);
   assert.ok(guard > 0 && guard < activeDoc, "app.documents.length guard must run before app.activeDocument");
-  const show = lineOf(/var\s+result\s*=\s*dlg\.show\(\)/);
-  const save = lineOf(/^\s*saveSettings\(\);/);
-  assert.ok(show > 0 && save > show, "preferences must be saved on confirm only");
+  // 저장은 확인(commit) 안에서만 한다: 탭마다 saveSettings를 부르는 곳은 하나이고, 그 줄을 감싼 함수가 api.commit이다
+  const saves = lines.map((line, index) => (/^\s*saveSettings\((settings)?\);/.test(line) ? index : -1)).filter((index) => index >= 0);
+  assert.strictEqual(saves.length, 2, "each tab must save its options in exactly one place");
+  for (const index of saves) {
+    let owner = index;
+    while (owner >= 0 && !/function\s*\w*\s*\(/.test(lines[owner])) owner--;
+    assert.ok(/api\.commit = function\(\)/.test(lines[owner]), "preferences must be saved on confirm only");
+  }
+  const commit = lineOf(/if \(!engine\.commit\(\)\) return;/);
+  assert.ok(/setStringPreference\(TAB_PREF_KEY/.test(lines[commit]), "the last tab must be saved right after a successful commit");
   // 저장 필드 수(16)와 읽기 검사가 맞아야 복원된다
   const parts = source.slice(source.indexOf('var parts = ["v6",'), source.indexOf("];", source.indexOf('var parts = ["v6",')));
   assert.strictEqual(parts.split(",").length, 16, "saved field count must match the v6 reader");
@@ -405,6 +423,47 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
     near(outer.measure, 2 * h + MM, "double above: the outer row is measured at its far edge");
     near(innerRow.measure, 0, "double above: the inner row is measured at its edge on the line");
   }
+}
+
+// --- 원형 탭(옛 원형 배열.jsx): 큰 개체의 외곽 타원 위에 같은 각도로 놓는다 --------------------
+{
+  const make = (radiusX, radiusY) => {
+    const moves = [];
+    const smallItem = {
+      duplicate() {
+        const copy = {geometricBounds: [100, 52, 104, 48], rotated: null};  // 중심 (102, 50)
+        copy.translate = (dx, dy) => { copy.center = [102 + dx, 50 + dy]; };
+        copy.rotate = (degrees) => { copy.rotated = degrees; };
+        moves.push(copy);
+        return copy;
+      },
+    };
+    const doc = {suspendRedraw() {}, resumeRedraw() {}};
+    const arrange = new Function("smallItem", "doc", "lRadiusX", "lRadiusY", "largeCenterX", "largeCenterY", "Transformation",
+      `${extractFunction("arrangeCopies")}\nreturn arrangeCopies;`)(smallItem, doc, radiusX, radiusY, 10, 20, {CENTER: 0});
+    return {arrange, moves};
+  };
+  let circle = make(30, 30);
+  let created = circle.arrange(4, 0, 0);
+  assert.strictEqual(created.length, 4, "원형: 개수만큼 복제한다");
+  [[40, 20], [10, 50], [-20, 20], [10, -10]].forEach((expected, index) => {
+    near(created[index].center[0], expected[0], `원형 4개: ${index}번째 x`);
+    near(created[index].center[1], expected[1], `원형 4개: ${index}번째 y`);
+    assert.strictEqual(created[index].rotated, null, "원형: 회전 0이면 복제본을 돌리지 않는다");
+  });
+  // 지름 조절: 중심에서의 거리에 더한다(+ 바깥쪽)
+  created = make(30, 30).arrange(2, 5, 0);
+  near(created[0].center[0], 45, "원형: 지름 조절 +5 → 반지름 35");
+  near(created[1].center[0], -25, "원형: 2개는 180도 간격");
+  // 회전: 배치 각도와 복제본을 같은 각도로 돌린다
+  created = make(30, 30).arrange(4, 0, 90);
+  near(created[0].center[0], 10, "원형: 회전 90도 → 첫째가 위로");
+  near(created[0].center[1], 50, "원형: 회전 90도 → 첫째가 위로");
+  assert.strictEqual(created[0].rotated, 90, "원형: 회전을 주면 복제본도 같은 각도로 돈다");
+  // 타원: 같은 각도의 타원 위 점
+  created = make(40, 20).arrange(4, 0, 0);
+  near(created[0].center[0], 50, "타원: 0도는 긴 반지름");
+  near(created[1].center[1], 40, "타원: 90도는 짧은 반지름");
 }
 
 console.log("check-repeat-array: ok");

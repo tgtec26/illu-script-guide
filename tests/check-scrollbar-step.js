@@ -451,9 +451,9 @@ function near(actual, expected, message) { assert.ok(Math.abs(actual - expected)
   assert.strictEqual(r.controls.input.text, "0.2");
 }
 
-// 5) 칸 수로 움직이는 스크롤바 (값 = 칸 × 단위): 원형 배열의 중심 이동. 칸 단계 1 → 0.2면 0.05mm 단위가 0.01mm가 된다
+// 5) 칸 수로 움직이는 스크롤바 (값 = 칸 × 단위): 반복 배열 '원형' 탭(옛 원형 배열)의 중심 이동. 칸 단계 1 → 0.2면 0.05mm 단위가 0.01mm가 된다
 {
-  const src = fs.readFileSync(path.join(root, "06_도형", "원형 배열.jsx"), "utf8");
+  const src = fs.readFileSync(path.join(root, "06_도형", "반복 배열.jsx"), "utf8");
   const body = ["offsetToStep", "stepToOffset", "formatOffset", "barStep"].map(function(n) { return extractFunction(src, n); }).join("\n");
   const make = function(bar) {
     return new Function("offsetStepMm", "offsetControl", body + " return {toStep: offsetToStep, text: function(step) { return formatOffset(stepToOffset(step)); }, format: formatOffset};")(0.05, bar);

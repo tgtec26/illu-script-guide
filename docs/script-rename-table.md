@@ -13,7 +13,7 @@
 | 01_도형 | Object_BohrQuantumOrbit.jsx | 보어 궤도.jsx |
 | 01_도형 | Object_Cell.jsx | 세포.jsx |
 | 01_도형 | Object_CellDivision.jsx | 세포분열.jsx |
-| 01_도형 | Object_CircularAlignment.jsx | 원형 배열.jsx |
+| 01_도형 | Object_CircularAlignment.jsx | 원형 배열.jsx → 06_도형/반복 배열.jsx의 '원형' 탭 (2026-12-09) |
 | 01_도형 | Object_Circulation.jsx | 순환·배설.jsx |
 | 01_도형 | Object_ClassificationTree.jsx | 분류 계통도.jsx |
 | 01_도형 | Object_Cloud.jsx | 구름.jsx |
