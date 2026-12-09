@@ -250,11 +250,12 @@
         list.textContent = "";
         favBox.textContent = "";
         $("pick").title = "스크립트 폴더 지정" + (S.root ? "\n" + S.root : "");
-        var q = S.query.trim().toLowerCase();
+        // macOS(HFS+)는 한글 파일 이름을 자모 분리형(NFD)으로 돌려주므로 양쪽을 조합형(NFC)으로 맞춰 비교한다
+        var q = S.query.trim().toLowerCase().normalize("NFC");
 
         if (q) {
             var hits = S.scripts.filter(function (it) {
-                return (it.title + " " + it.dir).toLowerCase().indexOf(q) >= 0;
+                return (it.title + " " + it.dir).toLowerCase().normalize("NFC").indexOf(q) >= 0;
             });
             if (!hits.length) { emptyMessage(list, "검색 결과가 없습니다."); return; }
             hits.forEach(function (it) { list.appendChild(makeRow(it, true, 0)); });
