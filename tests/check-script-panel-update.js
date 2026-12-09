@@ -16,9 +16,11 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
     function matchesProcess(command) {
         return cp.spawnSync('/usr/bin/grep', ['-qE', processPattern], {input: command + '\n'}).status === 0;
     }
+    if (process.platform !== 'win32') { // /usr/bin/grep is not there on Windows
     assert(matchesProcess('/Applications/Adobe Illustrator 2026/Adobe Illustrator.app/Contents/MacOS/Adobe Illustrator'));
     assert(!matchesProcess('/Applications/Adobe Illustrator 2026/Adobe Illustrator.app/Contents/MacOS/IllustratorDiagnosys.app/Contents/MacOS/IllustratorDiagnosys'));
     assert(!matchesProcess('/Applications/Adobe Illustrator 2026/Adobe Illustrator.app/Contents/MacOS/CEPHtmlEngine/CEPHtmlEngine.app/Contents/MacOS/CEPHtmlEngine'));
+    }
     const panelSource = fs.readFileSync(path.join(__dirname, '../tools/script-panel/main.js'), 'utf8');
     assert(panelSource.includes('host("spQuitForUpdate")'), 'scheduled update must request a normal Illustrator quit');
     const remote = path.join(base,'remote.git'), local = path.join(base,'local with spaces'), peer = path.join(base,'peer');
@@ -28,7 +30,8 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
     fs.mkdirSync(path.join(local,'tools','script-panel'),{recursive:true});
     fs.writeFileSync(path.join(local,'setup-windows.ps1'),'# fixture');
     fs.writeFileSync(path.join(local,'setup-mac.command'),'# fixture');
-    fs.copyFileSync(path.join(__dirname,'../tools/script-panel/update-after-close.ps1'),path.join(local,'tools','script-panel','update-after-close.ps1'));
+    // The fixture's worker is a harmless probe: it only records, a little later, that it ran and with what.
+    fs.writeFileSync(path.join(local,'tools','script-panel','update-after-close.ps1'),'param([string]$RepoDir,[string]$JobFile,[string]$Branch)\nStart-Sleep -Seconds 2\n[IO.File]::WriteAllText("$JobFile.launched","$RepoDir|$Branch")\n');
     git(local,'add','.'); commit(local,'first'); git(local,'push','-u','origin','main');
     git(base,'clone','-b','main',remote,peer);
     const updater = createUpdater(path.join(local,'tools','script-panel'),path.join(base,'state'));
@@ -43,21 +46,15 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
     commit(peer,'remote'); git(peer,'push');
     state = await updater.check(local); assert.equal(state.kind,'behind'); assert.equal(state.behind,1); assert.equal(state.canUpdate,true);
     if (process.platform === 'win32') {
-    // The launcher is mocked: no installed app or real updater is started.
-    const realSpawn = cp.spawn;
-    let launchArgs;
-    cp.spawn = function(file,args,options) {
-        launchArgs = {file,args,options};
-        const child = new (require('events').EventEmitter)(); child.unref = function(){};
-        process.nextTick(()=>child.emit('spawn')); return child;
-    };
-    try {
-        const job = await updater.schedule(local); assert.equal(job.state,'waiting');
-        assert(launchArgs.options.detached); assert(launchArgs.options.windowsHide);
-        assert(launchArgs.args.includes('-File')); assert(launchArgs.args.includes(local));
-        await assert.rejects(updater.schedule(local));
-        assert.equal(updater.readJob().state,'waiting');
-    } finally { cp.spawn=realSpawn; }
+    // Real launch of the probe worker, from a process that exits at once: the worker must still run
+    // (the panel dies with Illustrator) and get its arguments intact. No installed app or real updater is started.
+    const launcher = 'require(process.argv[1]).createUpdater(process.argv[2],process.argv[3]).schedule(process.argv[4]).then(function(){process.exit(0);},function(e){console.error(e);process.exit(1);});';
+    cp.execFileSync(process.execPath,['-e',launcher,require.resolve('../tools/script-panel/updater'),path.join(local,'tools','script-panel'),path.join(base,'state'),local],{stdio:'pipe'});
+    const marker = path.join(base,'state','result.json.launched');
+    for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise(r=>setTimeout(r,200));
+    assert.equal(fs.readFileSync(marker,'utf8'),fs.realpathSync(local) + '|main');
+    await assert.rejects(updater.schedule(local));
+    assert.equal(updater.readJob().state,'waiting');
     }
     // Untracked files do not block a fast-forward; git pull --ff-only refuses on a name clash.
     fs.writeFileSync(path.join(local,'unsaved.txt'),'keep');

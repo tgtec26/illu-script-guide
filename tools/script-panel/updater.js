@@ -52,6 +52,20 @@ function createUpdater(panelDir, stateDir) {
         });
     }
     function quote(s) { return "'" + s.replace(/'/g,"'\\''") + "'"; }
+    function winQuote(s) { return '"' + s.replace(/(\\*)"/g,'$1$1\\"').replace(/(\\+)$/,'$1$1') + '"'; }
+    // Windows: a detached child has no console, and PowerShell then exits without running the script.
+    // A non-detached child is killed with the panel (libuv job object), but what that child starts is not.
+    // So a short-lived PowerShell starts the worker; the command text is fixed and the values go by environment.
+    function launchWindows(powershell, args) {
+        return new Promise(function(resolve,reject) {
+            var env = Object.assign({}, process.env, {ILLU_UPDATE_PS:powershell, ILLU_UPDATE_ARGS:args.map(winQuote).join(' ')});
+            cp.execFile(powershell, ['-NoProfile','-NonInteractive','-Command','Start-Process -WindowStyle Hidden -FilePath $env:ILLU_UPDATE_PS -ArgumentList $env:ILLU_UPDATE_ARGS'],
+                {env:env, timeout:20000, windowsHide:true}, function(err, out, stderr) {
+                    if (err) { reject(new Error((stderr || err.message).trim())); return; }
+                    resolve();
+                });
+        });
+    }
     async function schedule(root) {
         if (scheduling) throw new Error('이미 업데이트를 준비하고 있습니다.');
         scheduling = true;
@@ -76,7 +90,7 @@ function createUpdater(panelDir, stateDir) {
                 var worker = path.join(work,'update.ps1');
                 fs.copyFileSync(path.join(panelDir,'update-after-close.ps1'),worker);
                 var powershell = path.join(process.env.SystemRoot || 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-                await launch(powershell,['-NoProfile','-ExecutionPolicy','Bypass','-File',worker,'-RepoDir',repo,'-JobFile',jobFile,'-Branch',state.branch]);
+                await launchWindows(powershell,['-NoProfile','-ExecutionPolicy','Bypass','-File',worker,'-RepoDir',repo,'-JobFile',jobFile,'-Branch',state.branch]);
             } else {
                 var runner = path.join(work,'update.command');
                 fs.copyFileSync(path.join(panelDir,'update-after-close.command'),path.join(work,'worker.sh'));
