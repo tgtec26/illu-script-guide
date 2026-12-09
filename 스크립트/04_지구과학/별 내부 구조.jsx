@@ -26,12 +26,18 @@ try {
         return;
     }
 
+    var doc = app.activeDocument;
+    var job = $.global && $.global.illuStarCutawayJob;
+    if (job) {
+        $.global.illuStarCutawayResult = drawProjectedOctant(job.target, job.spec);
+        return;
+    }
+
     var PREF_KEY = "ObjectStarInterior/settings";
     var FRAME_KEY = PREF_KEY + "/frame";
     var DEFAULT_FRAME_MM = {w: 50, h: 50};   // 선택이 없고 기억한 틀도 없을 때의 원 지름
     var MM_TO_PT = 2.834645669;
 
-    var doc = app.activeDocument;
     // 원을 선택하면 그 크기·가운데를 쓴다. 선택이 없으면 지난번 지름으로 대지 가운데에 만든다
     var source = null;
     var diameter, centerX, centerY;
@@ -189,6 +195,58 @@ try {
     // -------------------------------------------------------
     // 시점 좌표계: x 오른쪽, y 위, z 시청자 쪽. 좌표는 구 중심 기준, 그릴 때 centerX/Y를 더한다.
     // 쐐기: 세로축(회전 후) 둘레의 방위각이 (회전-절단/2, 회전+절단/2)인 영역을 제거.
+    // 시험지 사분면 절개도용 직교 투영. 세 절단면이 하나의 중심과 같은 껍질 반경을 공유한다.
+    function drawProjectedOctant(target, spec) {
+        var group = target.groupItems.add();
+        group.name = "별 내부 구조 · 세 절단면";
+        centerX = spec.center[0];
+        centerY = spec.center[1];
+
+        var black = makeGray(100);
+        var center = [0, 0];
+        var facePairs = [[0, 1], [1, 2], [2, 0]];
+        function scale(a, s) { return [a[0] * s, a[1] * s]; }
+        function edge(points, name) {
+            var mark = buildPath(group, points);
+            mark.closed = false;
+            mark.name = name;
+            strokeOnly(mark, black);
+            mark.strokeWidth = spec.stroke;
+        }
+
+        var body = buildPath(group, closedEllipsePts([spec.radius, 0], [0, spec.radius]));
+        body.name = "별의 구형 표면";
+        stylePath(body, black, makeGray(spec.grays[0]));
+        if (spec.noOutlines) body.stroked = false;
+        else body.strokeWidth = spec.stroke;
+        var layer, faceIndex, pair, a, b;
+        for (layer = 0; layer < spec.radii.length; layer++) {
+            for (faceIndex = 0; faceIndex < facePairs.length; faceIndex++) {
+                pair = facePairs[faceIndex];
+                a = scale(spec.axes[pair[0]], spec.radii[layer]);
+                b = scale(spec.axes[pair[1]], spec.radii[layer]);
+                var points = joinLoop([segPts(center, a), paramArc(center, a, b, 0, Math.PI / 2), segPts(b, center)]);
+                var face = buildPath(group, points);
+                face.name = "절단면 껍질 " + (layer + 1);
+                fillOnly(face, makeGray(spec.faceGrays ? spec.faceGrays[layer][faceIndex] : spec.grays[layer]));
+            }
+        }
+        if (spec.noOutlines) return group;
+        for (layer = 0; layer < spec.radii.length; layer++) {
+            for (faceIndex = 0; faceIndex < facePairs.length; faceIndex++) {
+                pair = facePairs[faceIndex];
+                if (layer === 0 && pair[0] === 0 && pair[1] === 1) continue;
+                a = scale(spec.axes[pair[0]], spec.radii[layer]);
+                b = scale(spec.axes[pair[1]], spec.radii[layer]);
+                edge(paramArc(center, a, b, 0, Math.PI / 2), "껍질 " + (layer + 1) + "의 경계");
+            }
+        }
+        for (var axisIndex = 0; axisIndex < spec.axes.length; axisIndex++) {
+            edge(segPts(center, spec.axes[axisIndex]), "절단면의 방사 경계");
+        }
+        return group;
+    }
+
     function drawStar() {
         var group = doc.activeLayer.groupItems.add();
         var black = makeGray(100);
