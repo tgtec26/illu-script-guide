@@ -38,7 +38,7 @@ const names = [
   "clampValue", "buildPathMetrics", "getFrameAtLength", "unitAngleDegrees", "offsetPolylineLengths",
   "centerDistanceAt", "unitTangentAt", "sampleDistances", "scaleSeries", "sumWidths", "chainLength",
   "stackPositions", "layoutBySpacing", "layoutByCount", "isRingLike", "getUpSideSign", "getRows",
-  "withMiddle", "getMeasureLine", "getBendDeadzone", "offsetSample", "stepBend",
+  "withMiddle", "getMeasureLine", "getBendDeadzone", "offsetSample", "stepBend", "endGapOf",
 ];
 // 대화상자 상태(옵션 변수)를 cfg로 넣어 함수들을 만든다
 function load(cfg = {}) {
@@ -66,6 +66,13 @@ for (const token of [
   'addRadioRow(sizePanel, "변화", ["없음", "등비"]',
   'if (flip) copy.resize(100, -100)',
   'copy.rotate(angle, true, true, true, true, Transformation.CENTER)',
+  // 양 끝이 맞닿은 열린 선은 닫힌 선처럼 한 바퀴로 놓는다
+  "var endsMeet = !linePath.closed && endGapOf(linePath) < unitWidth;",
+  "var loop = linePath.closed || endsMeet;",
+  "var pathMetrics = buildPathMetrics(linePath, SAMPLES_PER_SEGMENT, endsMeet);",
+  "var ringLike = isRingLike(loop, pathMetrics.samples);",
+  "layout = layoutBySpacing(total, unitWidth, spacingMm * MM, loop, ratio, MAX_PER_ROW);",
+  "layout = layoutByCount(total, unitWidth, countValue, loop, ratio);",
   "if (keepLine) linePath.hidden = lineWasHidden;",
   "else linePath.remove();",
   "unitItem.remove()",
@@ -248,10 +255,10 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
   assert.strictEqual(g.getUpSideSign(false, metrics.samples), 1, "a left-to-right line points up with its left normal");
   assert.strictEqual(g.getUpSideSign(false, reversed.samples), -1, "a right-to-left line points up with its right normal");
 
-  const circle = (clockwise) => {
+  const circlePoints = (clockwise) => {
     const points = [[10, 0], [0, 10], [-10, 0], [0, -10]];
     if (clockwise) points.reverse();
-    const pathPoints = points.map((anchor, index) => {
+    return points.map((anchor, index) => {
       const next = points[(index + 1) % 4];
       const previous = points[(index + 3) % 4];
       // 원에 접하는 손잡이: 이웃 앵커 방향으로 KAPPA × 반지름
@@ -262,8 +269,8 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
         leftDirection: [anchor[0] - tangent[0] * 10 * KAPPA, anchor[1] - tangent[1] * 10 * KAPPA],
       };
     });
-    return g.buildPathMetrics({closed: true, pathPoints}, 60);
   };
+  const circle = (clockwise) => g.buildPathMetrics({closed: true, pathPoints: circlePoints(clockwise)}, 60);
   const ccw = circle(false);
   const cw = circle(true);
   near(ccw.totalLength, Math.PI * 20, "circle perimeter", 0.05);
@@ -291,6 +298,52 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
       near(ring.totalLength - distances[distances.length - 1] + distances[0], step,
         `${name} circle, offset ${base}: gap across the seam`, 0.01);
     }
+  }
+  // 양 끝이 맞닿은 열린 선(가위로 자른 원: 마지막 앵커가 첫 앵커와 같은 점)은 닫힌 선과 똑같이 놓인다
+  for (const clockwise of [false, true]) {
+    const points = circlePoints(clockwise);
+    const cut = {closed: false, pathPoints: points.concat([points[0]])};
+    near(g.endGapOf(cut), 0, "a cut circle: its two ends are the same point");
+    const closedRing = clockwise ? cw : ccw;
+    const openRing = g.buildPathMetrics(cut, 60, true);
+    assert.strictEqual(openRing.closed, true, "a cut circle: the seam direction is taken as on a closed line");
+    near(openRing.totalLength, closedRing.totalLength, "a cut circle: same length as the closed circle");
+    for (const base of [0, 2, -2]) {
+      const openLengths = g.offsetPolylineLengths(openRing, base, base, 0);
+      const closedLengths = g.offsetPolylineLengths(closedRing, base, base, 0);
+      const total = openLengths[openLengths.length - 1];
+      near(total, closedLengths[closedLengths.length - 1], `a cut circle, offset ${base}: same parallel length`);
+      const layout = g.layoutBySpacing(total, 2, 0.5, true, 1, 300);
+      const distances = layout.positions.map((position) => g.centerDistanceAt(openRing, openLengths, position));
+      const step = openRing.totalLength / distances.length;
+      near(distances[1] - distances[0], step, `a cut circle, offset ${base}: first gap`, 0.01);
+      near(openRing.totalLength - distances[distances.length - 1] + distances[0], step,
+        `a cut circle, offset ${base}: gap across the seam`, 0.01);
+    }
+    // 열린 선으로 놓던 때에는 양 끝(같은 점)에 첫째와 마지막이 겹쳤다
+    const asOpen = g.layoutByCount(openRing.totalLength, 2, 12, false, 1);
+    near(asOpen.positions[11] - asOpen.positions[0], openRing.totalLength, "as an open line the first and last unit share one point");
+    const asLoop = g.layoutByCount(openRing.totalLength, 2, 12, true, 1);
+    near(openRing.totalLength - asLoop.positions[11] + asLoop.positions[0], openRing.totalLength / 12,
+      "as a loop the last unit keeps one step from the first");
+  }
+  // 양 끝이 조금 벌어진 열린 고리: 그 틈이 이음매의 방향에 섞이지 않는다(틈이 옆으로 나 있어도 접선은 원의 접선)
+  {
+    const points = circlePoints(false);
+    const gapped = {closed: false, pathPoints: points.concat([{
+      anchor: [10.5, 0], leftDirection: [10.5, -10 * KAPPA], rightDirection: [10.5, 10 * KAPPA],
+    }])};
+    near(g.endGapOf(gapped), 0.5, "a gapped ring: end gap");
+    const ring = g.buildPathMetrics(gapped, 60, true);
+    const lastIndex = ring.samples.length - 1;
+    for (const index of [0, lastIndex]) {
+      const tangent = g.unitTangentAt(ring.samples, index, true);
+      near(tangent.x, 0, `a gapped ring: seam tangent x at sample ${index}`, 0.02);
+      near(tangent.y, 1, `a gapped ring: seam tangent y at sample ${index}`, 0.02);
+    }
+    // 틈을 건너는 차로 방향을 잡으면 접선이 틈 쪽으로 크게 기운다
+    const across = {x: ring.samples[1].x - ring.samples[lastIndex - 1].x, y: ring.samples[1].y - ring.samples[lastIndex - 1].y};
+    assert.ok(Math.abs(across.x) / Math.hypot(across.x, across.y) > 0.5, "the gap would tilt a tangent taken across it");
   }
   // 양 끝이 거의 맞닿은 열린 선은 고리로 본다
   assert.strictEqual(g.isRingLike(false, metrics.samples), false, "a straight line is not a ring");

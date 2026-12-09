@@ -20,6 +20,7 @@ try {
     - 줄 간격: 이중 배열에서 두 줄 사이 빈틈입니다.
     - 배치: 간격(이웃한 단위체 가장자리 사이 빈틈, 0이면 딱 붙음) 또는 개수(등간격.
       열린 선은 양 끝에 첫째와 마지막을 두고, 닫힌 선은 둘레를 같게 나눕니다).
+    - 양 끝이 맞닿은 열린 선(가위로 자른 원처럼 양 끝 사이가 단위체 너비보다 좁은 선)은 닫힌 선으로 봅니다.
     - 크기: 없음 또는 등비(첫째는 원본 크기, 마지막은 "끝 크기"%, 사이는 같은 비율로 변함).
     - 단위체는 원본의 위쪽이 선의 위·바깥을 향하도록 돌립니다.
     - 간격은 배열의 가운데 선(단일은 단위체 중심이 지나는 선, 이중은 두 줄 사이) 위에서 잽니다.
@@ -53,15 +54,6 @@ try {
 
     var linePath = picked.line;
     var unitItem = picked.unit;
-    var pathMetrics = buildPathMetrics(linePath, SAMPLES_PER_SEGMENT);
-    if (pathMetrics.totalLength <= 0) {
-        alert("기준선의 길이가 0입니다. 길이가 있는 패스를 선택해주세요.");
-        return;
-    }
-    var centerLengths = sampleDistances(pathMetrics);
-    var ringLike = isRingLike(linePath.closed, pathMetrics.samples);
-    var upSign = getUpSideSign(ringLike, pathMetrics.samples);
-
     var unitBounds = unitItem.visibleBounds; // [left, top, right, bottom]
     var unitHeight = unitBounds[1] - unitBounds[3];
     var unitWidth = unitBounds[2] - unitBounds[0];
@@ -71,6 +63,19 @@ try {
         alert("단위체의 크기가 0입니다. 가로·세로 크기가 있는 개체를 선택해주세요.");
         return;
     }
+
+    // 양 끝이 맞닿은 열린 선(가위로 자른 원 등)은 닫힌 선처럼 한 바퀴로 놓는다.
+    // 양 끝 사이에 단위체 하나가 못 들어가면 맞닿은 것으로 본다(열린 선으로 놓으면 양 끝의 단위체가 겹친다).
+    var endsMeet = !linePath.closed && endGapOf(linePath) < unitWidth;
+    var loop = linePath.closed || endsMeet;
+    var pathMetrics = buildPathMetrics(linePath, SAMPLES_PER_SEGMENT, endsMeet);
+    if (pathMetrics.totalLength <= 0) {
+        alert("기준선의 길이가 0입니다. 길이가 있는 패스를 선택해주세요.");
+        return;
+    }
+    var centerLengths = sampleDistances(pathMetrics);
+    var ringLike = isRingLike(loop, pathMetrics.samples);
+    var upSign = getUpSideSign(ringLike, pathMetrics.samples);
 
     var rowsMode = "single";        // "single" 한 줄 | "double" 두 줄
     var doubleStyle = "facing";     // "facing" 마주보게 | "plain" 단순
@@ -290,9 +295,9 @@ try {
         var total = lengths[lengths.length - 1];
         var layout;
         if (placeMode === "spacing") {
-            layout = layoutBySpacing(total, unitWidth, spacingMm * MM, linePath.closed, ratio, MAX_PER_ROW);
+            layout = layoutBySpacing(total, unitWidth, spacingMm * MM, loop, ratio, MAX_PER_ROW);
         } else {
-            layout = layoutByCount(total, unitWidth, countValue, linePath.closed, ratio);
+            layout = layoutByCount(total, unitWidth, countValue, loop, ratio);
         }
         var distances = [];
         for (var index = 0; index < layout.positions.length; index++) {
@@ -620,12 +625,13 @@ try {
     // -------------------------------------------------------
     // 경로 계산 (오브젝트 전선.jsx와 같은 방식)
     // -------------------------------------------------------
-    function buildPathMetrics(path, samplesPerSegment) {
+    // endsMeet: 양 끝이 맞닿은 열린 패스. 닫는 구간은 없지만 이음매의 방향은 닫힌 선처럼 잡는다
+    function buildPathMetrics(path, samplesPerSegment, endsMeet) {
         var segments = getCubicSegments(path);
         var samples = [];
         var distance = 0;
         // 닫는 구간까지 샘플에 들어갔는지(getCubicSegments와 같은 조건). 이음매의 방향 계산에 쓴다
-        var closed = path.closed && path.pathPoints.length > 2;
+        var closed = (path.closed && path.pathPoints.length > 2) || endsMeet === true;
         if (segments.length === 0) return {samples: samples, segments: segments, totalLength: distance, closed: closed};
 
         var firstPoint = cubicPoint(segments[0].p0, segments[0].p1, segments[0].p2, segments[0].p3, 0);
@@ -666,6 +672,12 @@ try {
             });
         }
         return segments;
+    }
+
+    // 열린 패스의 첫 앵커와 마지막 앵커 사이 거리
+    function endGapOf(path) {
+        var points = path.pathPoints;
+        return distanceBetween(pointFromArray(points[0].anchor), pointFromArray(points[points.length - 1].anchor));
     }
 
     function pointFromArray(point) {
@@ -732,16 +744,19 @@ try {
         };
     }
 
-    // closed: 닫힌 선은 첫 샘플과 마지막 샘플이 같은 점이라, 이음매에서는 건너편 이웃으로 방향을 잡는다.
+    // closed: 닫힌 선은 첫 샘플과 마지막 샘플이 같은 점이라, 이음매에서는 건너편 걸음까지 더해 방향을 잡는다.
     // 한쪽 이웃만 쓰면 평행 곡선의 굽이가 반만 잡혀, 거리를 준 배열의 첫 단위체가 이음매에서 밀린다.
+    // 두 걸음을 따로 더하므로, 양 끝이 조금 벌어진 열린 선(endsMeet)에서도 그 틈이 방향에 섞이지 않는다.
     function sampleDirection(samples, index, closed) {
         var last = samples.length - 1;
+        if (closed && last >= 2 && (index === 0 || index === last)) {
+            return {
+                x: (samples[1].x - samples[0].x) + (samples[last].x - samples[last - 1].x),
+                y: (samples[1].y - samples[0].y) + (samples[last].y - samples[last - 1].y)
+            };
+        }
         var before = samples[Math.max(0, index - 1)];
         var after = samples[Math.min(last, index + 1)];
-        if (closed && last >= 2) {
-            if (index === 0) before = samples[last - 1];
-            else if (index === last) after = samples[1];
-        }
         return {x: after.x - before.x, y: after.y - before.y};
     }
 
