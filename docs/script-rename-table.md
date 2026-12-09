@@ -51,7 +51,7 @@
 | 01_도형 | Object_PatternFill.jsx | 무늬 채움.jsx |
 | 01_도형 | Object_Pedigree.jsx | 가계도.jsx |
 | 01_도형 | Object_PeriodicTable.jsx | 주기율표.jsx |
-| 01_도형 | Object_PhospholipidBilayer.jsx | 인지질 2중층.jsx |
+| 01_도형 | Object_PhospholipidBilayer.jsx | 인지질 2중층.jsx → 06_도형/반복 배열.jsx (2026-12-09) |
 | 01_도형 | Object_PlateBoundary.jsx | 판의 경계.jsx |
 | 01_도형 | Object_PolymerMaker.jsx | 중합체 만들기.jsx |
 | 01_도형 | Object_PunnettSquare.jsx | 퍼넷 사각형.jsx |

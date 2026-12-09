@@ -1,0 +1,338 @@
+// 반복 배열.jsx (옛 인지질 2중층.jsx): 배치 계산 함수를 잘라 가짜 값으로 좌표를 검사한다.
+// 옛 check-script-safety.js의 인지질 2중층 검사를 옮기고 새 옵션(이중 방식·정렬·개수·등비) 검사를 더했다.
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const root = path.resolve(__dirname, "..");
+const file = "스크립트/06_도형/반복 배열.jsx";
+const source = fs.readFileSync(path.join(root, file), "utf8");
+
+function extractFunction(name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `missing helper: ${name}`);
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (let index = source.indexOf("{", start); index < source.length; index++) {
+    const character = source[index];
+    if (quote !== null) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      continue;
+    }
+    if (character === "{") depth++;
+    if (character === "}" && --depth === 0) return source.slice(start, index + 1);
+  }
+  throw new Error(`unbalanced helper: ${name}`);
+}
+
+const MM = 2.834645669;
+const names = [
+  "getCubicSegments", "pointFromArray", "cubicPoint", "cubicDerivative", "sampleDirection", "distanceBetween",
+  "clampValue", "buildPathMetrics", "getFrameAtLength", "unitAngleDegrees", "offsetPolylineLengths",
+  "centerDistanceAt", "unitTangentAt", "sampleDistances", "scaleSeries", "sumWidths", "chainLength",
+  "stackPositions", "layoutBySpacing", "layoutByCount", "isRingLike", "getUpSideSign", "getRows",
+  "withMiddle", "getMeasureLine", "getBendDeadzone", "offsetSample", "stepBend",
+];
+// 대화상자 상태(옵션 변수)를 cfg로 넣어 함수들을 만든다
+function load(cfg = {}) {
+  const state = Object.assign({
+    rowsMode: "single", doubleStyle: "facing", alignMode: "center", offsetMm: 0, rowGapMm: 0.4,
+    unitHeight: 10, curvatureFixPercent: 100, startRadiusMm: 15,
+  }, cfg);
+  const prefix = `var MM = ${MM};\n` + Object.keys(state).map((key) => `var ${key} = ${JSON.stringify(state[key])};`).join("\n");
+  return new Function(`${prefix}\n${names.map(extractFunction).join("\n")}\nreturn {${names.join(",")}};`)();
+}
+
+const near = (actual, expected, label, tolerance = 0.000001) =>
+  assert.ok(Math.abs(actual - expected) < tolerance, `${label}: expected ${expected}, got ${actual}`);
+
+// --- 정적 검사 -------------------------------------------------------
+for (const token of [
+  'var PREF_KEY = "ObjectPhospholipidBilayer/settings"',  // 옛 이름의 키를 그대로 둔다(저장 옵션 보존 규칙)
+  'new Window("dialog", "반복 배열")',
+  'footer.add("checkbox", undefined, "미리보기")',
+  'addRadioRow(arrangePanel, "배열", ["단일", "이중"]',
+  'addRadioRow(arrangePanel, "이중", ["마주보게", "단순"]',
+  'addRadioRow(arrangePanel, "정렬", ["중심", "위", "아래"]',
+  'addRadioRow(arrangePanel, "기준선", ["유지", "삭제"]',
+  'addRadioRow(placePanel, "방식", ["간격", "개수"]',
+  'addRadioRow(sizePanel, "변화", ["없음", "등비"]',
+  'if (flip) copy.resize(100, -100)',
+  'copy.rotate(angle, true, true, true, true, Transformation.CENTER)',
+  "if (keepLine) linePath.hidden = lineWasHidden;",
+  "else linePath.remove();",
+  "unitItem.remove()",
+  'if (p[0] !== "v6" || p.length !== 16) return;',
+  'var parts = ["v6",',
+  // 일러가 가끔 쓸 수 없는 복사본을 돌려준다(31.1). 임시 그룹에 복제해 쓸 수 있는 것만 옮기고 다시 복제한다
+  "var copy = unitItem.duplicate(scratch, ElementPlacement.PLACEATEND);",
+  "copy.move(group, ElementPlacement.PLACEATEND);",
+  "for (var attempt = 0; attempt < 3; attempt++) {",
+  "try { scratch.remove(); } catch (scratchError) {}",
+]) {
+  assert.ok(source.includes(token), `${file}: missing ${token}`);
+}
+assert.ok(/if\s*\(path\.closed\s*&&\s*points\.length\s*>\s*2\)/.test(source), "closed paths must include the segment back to the first anchor");
+{
+  const lines = source.split(/\r?\n/);
+  const lineOf = (pattern) => lines.findIndex((line) => pattern.test(line)) + 1;
+  const guard = lineOf(/app\.documents\.length\s*={2,3}\s*0/);
+  const activeDoc = lineOf(/app\.activeDocument/);
+  assert.ok(guard > 0 && guard < activeDoc, "app.documents.length guard must run before app.activeDocument");
+  const show = lineOf(/var\s+result\s*=\s*dlg\.show\(\)/);
+  const save = lineOf(/^\s*saveSettings\(\);/);
+  assert.ok(show > 0 && save > show, "preferences must be saved on confirm only");
+  // 저장 필드 수(16)와 읽기 검사가 맞아야 복원된다
+  const parts = source.slice(source.indexOf('var parts = ["v6",'), source.indexOf("];", source.indexOf('var parts = ["v6",')));
+  assert.strictEqual(parts.split(",").length, 16, "saved field count must match the v6 reader");
+}
+
+const g = load();
+
+// --- 경로 계산 (옛 인지질 2중층 검사) -------------------------------------
+const straightPath = {
+  closed: false,
+  pathPoints: [
+    {anchor: [0, 0], rightDirection: [10 / 3, 0]},
+    {anchor: [10, 0], leftDirection: [20 / 3, 0]},
+  ],
+};
+const metrics = g.buildPathMetrics(straightPath, 60);
+const frame = g.getFrameAtLength(metrics, 5);
+near(metrics.totalLength, 10, "straight path length");
+near(frame.nx, 0, "left normal x");
+near(frame.ny, 1, "left normal y");
+near(g.unitAngleDegrees(frame.nx, frame.ny), 0, "upward normal keeps the original heading");
+near(g.unitAngleDegrees(-frame.nx, -frame.ny), 180, "downward normal flips the original heading");
+near(g.unitAngleDegrees(1, 0), -90, "rightward normal turns the unit clockwise");
+near(g.unitAngleDegrees(-1, 0), 90, "leftward normal turns the unit counterclockwise");
+
+const straightOuter = g.offsetPolylineLengths(metrics, 0, 3, 0);
+const straightInner = g.offsetPolylineLengths(metrics, 0, -3, 0);
+near(straightOuter[straightOuter.length - 1], 10, "a straight offset curve keeps the centerline length");
+near(straightInner[straightInner.length - 1], 10, "a straight offset curve keeps the centerline length");
+
+// 반지름 10의 사분원(왼쪽 법선이 원 중심을 향한다)
+const KAPPA = 0.5522847498;
+const arcPath = {
+  closed: false,
+  pathPoints: [
+    {anchor: [10, 0], rightDirection: [10, 10 * KAPPA]},
+    {anchor: [0, 10], leftDirection: [10 * KAPPA, 10]},
+  ],
+};
+const arcMetrics = g.buildPathMetrics(arcPath, 200);
+const towardCenter = g.offsetPolylineLengths(arcMetrics, 0, 3, 0);
+const awayFromCenter = g.offsetPolylineLengths(arcMetrics, 0, -3, 0);
+const innerLength = towardCenter[towardCenter.length - 1];
+const outerLength = awayFromCenter[awayFromCenter.length - 1];
+near(arcMetrics.totalLength, Math.PI * 10 / 2, "quarter arc centerline length", 0.01);
+near(innerLength, Math.PI * 7 / 2, "inner row must follow the radius 7 arc", 0.05);
+near(outerLength, Math.PI * 13 / 2, "outer row must follow the radius 13 arc", 0.05);
+assert.ok(
+  g.layoutBySpacing(outerLength, 2, 0, false, 1, 300).positions.length >
+    g.layoutBySpacing(innerLength, 2, 0, false, 1, 300).positions.length,
+  "the outer row must take more units than the inner one around a bend"
+);
+const folded = g.offsetPolylineLengths(arcMetrics, 0, 12, 0)[arcMetrics.samples.length - 1];
+assert.ok(folded > arcMetrics.totalLength * 0.14 && folded < arcMetrics.totalLength * 0.2,
+  `an offset deeper than the radius must fall back to the minimum step factor, got ${folded}`);
+const damped = g.offsetPolylineLengths(arcMetrics, 0, 3, 0.3);
+const dampedOuter = g.offsetPolylineLengths(arcMetrics, 0, -3, 0.3);
+near(damped[damped.length - 1], arcMetrics.totalLength, "a bend inside the deadzone must measure like a straight run", 0.05);
+near(dampedOuter[dampedOuter.length - 1], arcMetrics.totalLength, "a bend inside the deadzone must measure like a straight run", 0.05);
+const partial = g.offsetPolylineLengths(arcMetrics, 0, 3, 0.1);
+assert.ok(partial[partial.length - 1] > innerLength && partial[partial.length - 1] < arcMetrics.totalLength,
+  "past the deadzone only the excess bend may be corrected");
+near(g.centerDistanceAt(arcMetrics, awayFromCenter, 0), 0, "offset start maps back to the path start");
+near(g.centerDistanceAt(arcMetrics, awayFromCenter, outerLength), arcMetrics.totalLength, "offset end maps back to the path end");
+near(g.centerDistanceAt(arcMetrics, awayFromCenter, outerLength / 2), arcMetrics.totalLength / 2,
+  "a constant-radius arc must map the halfway point back to the halfway point", 0.02);
+// 가운데 선(base)까지는 그대로 따르고, 그 너머 보정 몫에만 데드존이 걸린다
+{
+  const atBase = g.offsetPolylineLengths(arcMetrics, 3, 3, 0);
+  near(atBase[atBase.length - 1], Math.PI * 7 / 2, "measuring on the base curve follows the radius 7 arc", 0.05);
+  const deeperDamped = g.offsetPolylineLengths(arcMetrics, 3, 5, 10);
+  near(deeperDamped[deeperDamped.length - 1], Math.PI * 7 / 2, "a damped correction falls back to the base curve, not the line", 0.05);
+  const deeper = g.offsetPolylineLengths(arcMetrics, 3, 5, 0);
+  near(deeper[deeper.length - 1], Math.PI * 5 / 2, "an undamped correction follows the measuring curve", 0.05);
+}
+// 기준선 그대로 잴 때는 샘플 거리표가 곧 중심선 길이다
+const centerLengths = g.sampleDistances(arcMetrics);
+near(g.centerDistanceAt(arcMetrics, centerLengths, 7.5), 7.5, "the centerline table maps lengths to themselves");
+
+// --- 간격 배치: 크기 변화 없음은 옛 인지질 2중층과 같다 ---------------------
+// 폭 2, 빈틈 0 = 옛 중심 간 거리 2
+assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0, 2, 4, 6, 8, 10],
+  "an exact fit must reach both ends of an open path");
+{
+  const leftover = g.layoutBySpacing(10, 2, 1, false, 1, 300).positions;
+  assert.strictEqual(leftover.length, 4, "an open path must hold every whole spacing step");
+  near(leftover[0], 0.5, "leftover length must be split evenly between both ends");
+  near(leftover[3], 9.5, "leftover length must be split evenly between both ends");
+  const ring = g.layoutBySpacing(10, 2, 1, true, 1, 300).positions;
+  assert.strictEqual(ring.length, 3, "a closed path must divide its perimeter into whole steps");
+  near(ring[1], 10 / 3, "closed spacing must stretch to close the seam");
+  near(ring[2], 20 / 3, "closed spacing must stretch to close the seam");
+  assert.strictEqual(g.layoutBySpacing(1000, 0.05, 0.05, false, 1, 300).positions.length, 300,
+    "a too-small spacing must stop at the per-row cap");
+}
+
+// --- 개수 배치(등간격) -------------------------------------------------
+{
+  const open = g.layoutByCount(12, 2, 4, false, 1);
+  assert.deepStrictEqual(open.positions, [0, 4, 8, 12], "count mode puts the first and last unit on the ends of an open path");
+  const one = g.layoutByCount(12, 2, 1, false, 1);
+  assert.deepStrictEqual(one.positions, [6], "a single unit sits in the middle of an open path");
+  const ring = g.layoutByCount(12, 2, 4, true, 1);
+  assert.deepStrictEqual(ring.positions, [0, 3, 6, 9], "count mode divides a closed path evenly");
+}
+
+// --- 등비 크기 ---------------------------------------------------------
+{
+  const scales = g.scaleSeries(5, 0.4);
+  near(scales[0], 1, "the first unit keeps the original size");
+  near(scales[4], 0.4, "the last unit reaches the end size");
+  near(scales[1] / scales[0], scales[3] / scales[2], "sizes change by a constant ratio");
+  assert.deepStrictEqual(g.scaleSeries(3, 1), [1, 1, 1], "no size change keeps every unit at 100%");
+  assert.deepStrictEqual(g.scaleSeries(1, 0.4), [1], "a single unit keeps the original size");
+
+  // 개수 배치: 가장자리 빈틈이 모두 같다
+  const layout = g.layoutByCount(30, 4, 4, false, 0.5);
+  near(layout.positions[0], 0, "geometric count starts on the path start");
+  near(layout.positions[3], 30, "geometric count ends on the path end");
+  const gaps = [];
+  for (let index = 1; index < 4; index++) {
+    gaps.push(layout.positions[index] - layout.positions[index - 1] -
+      (layout.scales[index - 1] + layout.scales[index]) * 4 / 2);
+  }
+  near(gaps[0], gaps[1], "geometric count keeps edge gaps equal");
+  near(gaps[1], gaps[2], "geometric count keeps edge gaps equal");
+
+  // 간격 배치: 줄어드는 단위체는 더 많이 들어가고, 빈틈은 입력값 그대로다
+  const shrinking = g.layoutBySpacing(40, 4, 1, false, 0.5, 300);
+  const constant = g.layoutBySpacing(40, 4, 1, false, 1, 300);
+  assert.ok(shrinking.positions.length > constant.positions.length, "shrinking units must fit more units on the same line");
+  const n = shrinking.positions.length;
+  near(shrinking.scales[n - 1], 0.5, "the last placed unit reaches the end size");
+  near(shrinking.positions[1] - shrinking.positions[0] - (shrinking.scales[0] + shrinking.scales[1]) * 2, 1,
+    "spacing mode keeps the requested edge gap");
+  const span = shrinking.positions[n - 1] - shrinking.positions[0];
+  assert.ok(span <= 40 + 1e-9, "spacing mode must stay on the line");
+  near(shrinking.positions[0], 40 - shrinking.positions[n - 1], "leftover length is split between both ends");
+
+  // 닫힌 선: 한 바퀴가 둘레와 같아진다
+  const ring = g.layoutBySpacing(50, 4, 1, true, 0.5, 300);
+  const count = ring.positions.length;
+  const seam = ring.positions[count - 1] + (ring.scales[count - 1] + ring.scales[0]) * 4 / 2;
+  const firstGap = ring.positions[1] - (ring.scales[0] + ring.scales[1]) * 4 / 2;
+  near(seam + firstGap, 50, "a closed geometric ring must close its seam");
+}
+
+// --- 위·바깥 방향 --------------------------------------------------------
+{
+  const reversed = g.buildPathMetrics({
+    closed: false,
+    pathPoints: [
+      {anchor: [10, 0], rightDirection: [20 / 3, 0]},
+      {anchor: [0, 0], leftDirection: [10 / 3, 0]},
+    ],
+  }, 60);
+  assert.strictEqual(g.getUpSideSign(false, metrics.samples), 1, "a left-to-right line points up with its left normal");
+  assert.strictEqual(g.getUpSideSign(false, reversed.samples), -1, "a right-to-left line points up with its right normal");
+
+  const circle = (clockwise) => {
+    const points = [[10, 0], [0, 10], [-10, 0], [0, -10]];
+    if (clockwise) points.reverse();
+    const pathPoints = points.map((anchor, index) => {
+      const next = points[(index + 1) % 4];
+      const previous = points[(index + 3) % 4];
+      // 원에 접하는 손잡이: 이웃 앵커 방향으로 KAPPA × 반지름
+      const tangent = [(next[0] - previous[0]) / 20, (next[1] - previous[1]) / 20];
+      return {
+        anchor,
+        rightDirection: [anchor[0] + tangent[0] * 10 * KAPPA, anchor[1] + tangent[1] * 10 * KAPPA],
+        leftDirection: [anchor[0] - tangent[0] * 10 * KAPPA, anchor[1] - tangent[1] * 10 * KAPPA],
+      };
+    });
+    return g.buildPathMetrics({closed: true, pathPoints}, 60);
+  };
+  const ccw = circle(false);
+  const cw = circle(true);
+  near(ccw.totalLength, Math.PI * 20, "circle perimeter", 0.05);
+  for (const [name, ring] of [["counterclockwise", ccw], ["clockwise", cw]]) {
+    const sign = g.getUpSideSign(true, ring.samples);
+    const at = g.getFrameAtLength(ring, ring.totalLength / 8);
+    const outward = (at.x * sign * at.nx + at.y * sign * at.ny) > 0;
+    assert.ok(outward, `${name} circle: 위 must point outward`);
+  }
+  // 양 끝이 거의 맞닿은 열린 선은 고리로 본다
+  assert.strictEqual(g.isRingLike(false, metrics.samples), false, "a straight line is not a ring");
+  assert.strictEqual(g.isRingLike(true, metrics.samples), true, "a closed path is a ring");
+}
+
+// --- 줄 구성(정렬·이중 방식·거리) -----------------------------------------
+{
+  const h = 10;
+  const centerOf = (row, scale = 1) => row.k * h * scale + row.base;
+  // 인지질 2중층 = 이중 · 마주보게 · 중심 · 줄 간격 0.4 · 거리 0: 옛 스크립트와 같은 자리·같은 보정선
+  const bilayer = load({rowsMode: "double", doubleStyle: "facing", alignMode: "center", rowGapMm: 0.4, offsetMm: 0, unitHeight: h});
+  const rows = bilayer.getRows();
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].flip, false, "the outer leaflet keeps the original heading");
+  assert.strictEqual(rows[1].flip, true, "the inner leaflet is mirrored");
+  near(centerOf(rows[0]), 0.2 * MM + h / 2, "old bilayer center offset (gap + half height)");
+  near(centerOf(rows[1]), -(0.2 * MM + h / 2), "old bilayer center offset (gap + half height)");
+  for (const [index, sign] of [[0, 1], [1, -1]]) {
+    const line = bilayer.getMeasureLine(rows[index], 1);
+    near(line.base, 0, "old bilayer: both rows share the line as their middle");
+    near(line.measure, sign * (0.2 * MM + h), "old bilayer measured at the head tip");
+  }
+
+  const plain = load({rowsMode: "double", doubleStyle: "plain", unitHeight: h}).getRows();
+  assert.strictEqual(plain[1].flip, false, "plain double rows keep the same heading");
+
+  // 단일: 중심 / 위 / 아래, 거리는 부호대로 민다
+  const single = (alignMode, offsetMm = 0) => load({alignMode, offsetMm, unitHeight: h}).getRows()[0];
+  near(centerOf(single("center")), 0, "single center sits on the line");
+  near(centerOf(single("above")), h / 2, "single above touches the line with its bottom edge");
+  near(centerOf(single("below")), -h / 2, "single below touches the line with its top edge");
+  near(centerOf(single("center", -2)), -2 * MM, "negative distance moves the row down/inward");
+  near(centerOf(single("above", 1), 0.5), h / 4 + MM, "a scaled unit still touches the line, then the distance applies");
+
+  // 이중 위: 아래 줄이 선에 닿고 위 줄은 줄 간격만큼 떨어진다
+  const above = load({rowsMode: "double", alignMode: "above", rowGapMm: 1, unitHeight: h}).getRows();
+  near(centerOf(above[1]), h / 2, "double above: inner row touches the line");
+  near(centerOf(above[0]) - centerOf(above[1]), h + MM, "double above: rows are one height + row gap apart");
+  const below = load({rowsMode: "double", alignMode: "below", rowGapMm: 1, unitHeight: h}).getRows();
+  near(centerOf(below[0]), -h / 2, "double below: outer row touches the line");
+  near(centerOf(below[0]) - centerOf(below[1]), h + MM, "double below: rows are one height + row gap apart");
+
+  // 단일 배열의 가운데 선은 단위체 중심이 지나는 선이다. 보정은 단위체 위쪽 끝으로 옮겨간다
+  {
+    const inside = single("below", -0.5);
+    const zero = load({alignMode: "below", offsetMm: -0.5, unitHeight: h, curvatureFixPercent: 0}).getMeasureLine(inside, 1);
+    near(zero.base, -h / 2 - 0.5 * MM, "a single row measures at its own centers");
+    near(zero.measure, zero.base, "0% correction measures on the middle line");
+    const full = load({alignMode: "below", offsetMm: -0.5, unitHeight: h}).getMeasureLine(inside, 1);
+    near(full.measure, -0.5 * MM, "100% correction measures at the unit top for a single row");
+    // 이중 위: 가운데 선은 두 줄 사이, 보정 100%는 줄마다 가운데에서 먼 끝
+    const twoRows = load({rowsMode: "double", alignMode: "above", rowGapMm: 1, unitHeight: h});
+    const pair = twoRows.getRows();
+    const outer = twoRows.getMeasureLine(pair[0], 1);
+    const innerRow = twoRows.getMeasureLine(pair[1], 1);
+    near(outer.base, h + 0.5 * MM, "double above: the middle line runs between the rows");
+    near(innerRow.base, outer.base, "both rows share one middle line");
+    near(outer.measure, 2 * h + MM, "double above: the outer row is measured at its far edge");
+    near(innerRow.measure, 0, "double above: the inner row is measured at its edge on the line");
+  }
+}
+
+console.log("check-repeat-array: ok");
