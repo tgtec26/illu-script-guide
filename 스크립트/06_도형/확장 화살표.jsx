@@ -495,7 +495,10 @@ try {
 
     function setRowValue(controls, value) {
         var spec = controls.spec;
-        value = Math.round(value / spec.step) * spec.step;
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+        var step = Number(controls.slider.stepdelta);
+        if (!(step > 0)) step = spec.step;
+        value = Math.round(value / step) * step;
         value = clamp(Math.round(value * 1000) / 1000, spec.min, spec.max);
         controls.input.text = formatValue(value);
         try { controls.slider.value = value; } catch (e) {}

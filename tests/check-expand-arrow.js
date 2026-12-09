@@ -52,6 +52,21 @@ const source = fs.readFileSync(scriptPath, "utf8");
   assert.strictEqual(values.fillK, 70);
 }
 
+// 값은 스크롤바의 단계로 맞춘다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 0.5 → 0.1로 줄이면 0.1씩 움직여야 한다.
+{
+  const setRowValue = new Function(`${extractFunction("setRowValue")} ${extractFunction("formatValue")} ${extractFunction("clamp")} return setRowValue;`)();
+  const row = stepdelta => ({spec: {min: 0.5, max: 100, step: 0.5}, input: {text: ""}, slider: {value: 2, stepdelta}});
+  const overridden = row(0.1);
+  assert.strictEqual(setRowValue(overridden, 2.1), 2.1, "덮어쓴 단계 0.1: 화살표 한 번에 2 → 2.1");
+  assert.strictEqual(overridden.input.text, "2.1");
+  assert.strictEqual(overridden.slider.value, 2.1);
+  assert.strictEqual(setRowValue(overridden, 2.34), 2.3, "입력한 값도 덮어쓴 단계로 맞춘다");
+  assert.strictEqual(setRowValue(overridden, 0.2), 0.5, "입력 한계는 스크립트의 최솟값 그대로");
+  assert.strictEqual(setRowValue(overridden, 150), 100, "입력 한계는 스크립트의 최댓값 그대로");
+  assert.strictEqual(setRowValue(row(0.5), 2.1), 2, "덮어쓰지 않으면 예전처럼 0.5 단계");
+  assert.strictEqual(setRowValue(row(undefined), 2.3), 2.5, "스크롤바 단계를 못 읽으면 스크립트의 단계");
+}
+
 function extractFunction(name) {
   const start = source.indexOf(`function ${name}(`);
   assert.ok(start >= 0, `missing helper: ${name}`);
