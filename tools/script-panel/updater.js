@@ -110,6 +110,7 @@ function createUpdater(panelDir, stateDir) {
             scheduling = false;
         }
     }
-    return {check:check,schedule:schedule,readJob:readJob};
+    // The Windows worker asks Illustrator to quit by itself; elsewhere the panel does.
+    return {check:check,schedule:schedule,readJob:readJob,workerQuitsApp:process.platform === 'win32'};
 }
 module.exports = {createUpdater:createUpdater};

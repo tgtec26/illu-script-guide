@@ -15,6 +15,9 @@ function Save-Job($State, $Message) {
 }
 try {
     Save-Job 'waiting' 'Illustrator 종료를 기다리고 있습니다. 저장 확인 창을 확인하세요.'
+    # Ask for a normal quit from outside, as if the user closed the window. app.quit() called from the panel's
+    # own script left Illustrator and the panel waiting on each other when a document had to be saved.
+    Get-Process -Name Illustrator -ErrorAction SilentlyContinue | ForEach-Object { try { [void]$_.CloseMainWindow() } catch {} }
     $Waited = 0
     while (Get-Process -Name Illustrator -ErrorAction SilentlyContinue) {
         if ($Waited -ge 120) { throw 'Illustrator가 종료되지 않아 업데이트를 취소했습니다. 다시 시도하세요.' }

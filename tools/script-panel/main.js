@@ -361,6 +361,9 @@
         updater.schedule(S.root).then(function (job) {
             updateBusy = false;
             updateMessage(job.message, "저장 확인 창을 확인하세요.", false, "attention", true);
+            // Windows: the update worker asks Illustrator to quit. app.quit() inside this panel's own script
+            // call left Illustrator and the panel waiting on each other when a document had to be saved.
+            if (updater.workerQuitsApp) return;
             host("spQuitForUpdate").then(function (result) {
                 if (result && result.indexOf("ERR:") === 0 || result === "EvalScript error.") {
                     updateMessage("Illustrator를 종료하지 못했습니다.", "업데이트는 잠시 후 취소됩니다. " + result, true, "attention", true);

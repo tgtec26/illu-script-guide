@@ -86,7 +86,10 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
         const worker = path.join(base,'worker.ps1');
         let source = fs.readFileSync(path.join(__dirname,'../tools/script-panel/update-after-close.ps1'),'utf8');
         // Never wait on or interact with a real Illustrator process in automated tests.
-        source = source.replace('Get-Process -Name Illustrator','Get-Process -Name IlluFixtureNotRunning');
+        assert(source.includes('CloseMainWindow()'), 'Windows worker must request a normal Illustrator quit');
+        source = source.replace(/-Name Illustrator\b/g,'-Name IlluFixtureNotRunning');
+        // Outside comments and messages, nothing may still name the real process.
+        assert(!/Illustrator/.test(source.replace(/#.*$/gm,'').replace(/'[^']*'/g,'')), 'test worker must not reach a real Illustrator process');
         fs.writeFileSync(worker,source);
         const jobFile = path.join(base,'job.json');
         function runWorker(expected, branch='main') {
