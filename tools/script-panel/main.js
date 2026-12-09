@@ -25,14 +25,49 @@
         return t.firstChild;
     }
 
+    // 설정은 사용자 폴더의 파일에 둔다. 패널의 localStorage는 임시 폴더(cep_cache) 안에 있고 폴더 이름에
+    // 일러 버전이 들어 있어, 임시 파일 정리나 일러 업데이트 때 즐겨찾기·폴더 지정이 사라진다.
+    // Node를 쓸 수 없으면 예전처럼 localStorage만 쓴다.
+    var nodeFs = null, settingsFile = null;
+    try {
+        nodeFs = window.cep_node.require("fs");
+        var settingsDir = window.cep_node.require("path").join(window.cep_node.require("os").homedir(), ".illu-script-updater");
+        nodeFs.mkdirSync(settingsDir, { recursive: true });
+        settingsFile = window.cep_node.require("path").join(settingsDir, "panel-settings.json");
+    } catch (e) { settingsFile = null; }
+    function readSettings() {
+        try {
+            var all = JSON.parse(nodeFs.readFileSync(settingsFile, "utf8"));
+            return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+        } catch (e) { return {}; }
+    }
+    function writeSetting(key, value) {
+        if (!settingsFile) return;
+        try {
+            // 다른 일러 창의 패널이 쓴 값을 덮지 않도록 매번 다시 읽어 이 항목만 바꾸고, 통째로 바꿔치기한다
+            var all = readSettings();
+            all[key] = value;
+            var tmp = settingsFile + "." + Date.now() + ".tmp";
+            nodeFs.writeFileSync(tmp, JSON.stringify(all));
+            nodeFs.renameSync(tmp, settingsFile);
+        } catch (e) {}
+    }
     function load(key, fallback) {
+        if (settingsFile) {
+            var all = readSettings();
+            if (Object.prototype.hasOwnProperty.call(all, key)) return all[key];
+        }
         try {
             var v = localStorage.getItem("sp." + key);
-            return v === null ? fallback : JSON.parse(v);
+            if (v === null) return fallback;
+            var value = JSON.parse(v);
+            writeSetting(key, value); // 예전 저장소에만 있던 값은 파일로 옮겨 둔다
+            return value;
         } catch (e) { return fallback; }
     }
     function save(key, value) {
         try { localStorage.setItem("sp." + key, JSON.stringify(value)); } catch (e) {}
+        writeSetting(key, value);
     }
 
     // 일러 쪽 함수(host.jsx)를 부르고 결과 문자열을 돌려준다

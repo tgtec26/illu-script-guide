@@ -6,6 +6,8 @@ const path = require('path');
 const vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, '../tools/script-panel/main.js'), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
+// The panel keeps its settings under the home folder; the test gives it a disposable one.
+const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'panel-search-'));
 
 function element() {
     let text = '';
@@ -27,7 +29,7 @@ async function panel(listing) {
         document, localStorage:{getItem(key){ return key === 'sp.root' ? '"/scripts"' : null; }},
         window:{location:{href:'file:///panel/index.html'},
             __adobe_cep__:{evalScript(call, done){ done(call.indexOf('spListScripts(') === 0 ? listing : ''); }},
-            cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : require(name); }}}
+            cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : name === 'os' ? {homedir(){ return home; }} : require(name); }}}
     });
     await settle();
     return elements;
@@ -54,4 +56,4 @@ function search(ui, query) {
     assert.deepEqual(search(ui, '물리학'), ['전기 회로도'], '입력한 한글(NFC)로 NFD 폴더 이름을 찾아야 한다');
     assert.deepEqual(search(ui, '말풍선'.normalize('NFD')), ['말풍선 만들기'], 'NFD 검색어(Finder에서 복사한 이름)로 NFC 파일 이름을 찾아야 한다');
     console.log('PASS: 한글 검색이 NFC/NFD 정규화 형태와 무관하게 동작');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(home, {recursive:true, force:true}));

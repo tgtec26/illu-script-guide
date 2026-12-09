@@ -4,10 +4,17 @@ const path = require('path');
 const vm = require('vm');
 const source = fs.readFileSync(path.join(__dirname, '../tools/script-panel/main.js'), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
+// The panel keeps its settings under the home folder; the tests give it a disposable one.
+const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'panel-ui-'));
+const settingsFile = path.join(home, '.illu-script-updater', 'panel-settings.json');
+// A Windows file URL needs a drive letter, or the panel cannot find its own folder.
+const href = process.platform === 'win32' ? 'file:///C:/panel/index.html' : 'file:///panel/index.html';
 
-async function panel(check, schedule, job) {
+async function panel(check, schedule, job, storage) {
     const elements = {};
     const timers = [];
+    const calls = [];
+    const stored = storage || {'sp.root':'"/scripts"'};
     function element() {
         return {style:{}, hidden:true, disabled:false, firstChild:{},
             appendChild(){}, setAttribute(name, value){ this[name] = value; }};
@@ -17,12 +24,13 @@ async function panel(check, schedule, job) {
     const updater = {check, schedule, readJob(){ return job || null; }};
     vm.runInNewContext(source, {
         setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout(id) { timers[id - 1] = null; },
-        document, localStorage:{getItem(key){ return key === 'sp.root' ? '"/scripts"' : null; }},
-        window:{location:{href:'file:///panel/index.html'},
-            __adobe_cep__:{evalScript(call, done){ done(''); }},
-            cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : require(name); }}}
+        document, localStorage:{getItem(key){ return key in stored ? stored[key] : null; }, setItem(key, value){ stored[key] = value; }},
+        window:{location:{href},
+            __adobe_cep__:{evalScript(call, done){ calls.push(call); done(''); }},
+            cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : name === 'os' ? {homedir(){ return home; }} : require(name); }}}
     });
     await settle();
+    elements.calls = calls;
     elements.runTimers = () => timers.splice(0).forEach(fn => { if (fn) fn(); });
     return elements;
 }
@@ -74,5 +82,14 @@ async function panel(check, schedule, job) {
     failed.updateNow.onclick(); await settle();
     assert.equal(failed.updates.hidden, false, 'Launch errors must be visible after clicking');
     assert(failed.updateText.textContent.includes('Terminal launch failed'));
-    console.log('PASS: error click/retry, recovery, local edits blocked, scheduling notice, launch error');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+
+    // Settings must survive losing localStorage (temp cleanup, a new Illustrator version): they live in a file.
+    const old = await panel(async () => current, async () => {}, null, {'sp.root':'"/scripts"', 'sp.favs':'["/scripts/a.jsx"]'});
+    assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).favs, ['/scripts/a.jsx'], 'Values only in the old storage must move into the file');
+    old.theme.onclick();
+    const wiped = await panel(async () => current, async () => {}, null, {});
+    assert(wiped.calls.includes('spListScripts("/scripts")'), 'Folder must come back from the file');
+    const kept = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+    assert.deepEqual(kept.favs, ['/scripts/a.jsx']); assert.equal(kept.root, '/scripts'); assert.equal(kept.theme, 'light');
+    console.log('PASS: error click/retry, recovery, local edits blocked, scheduling notice, launch error, settings file');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(home, {recursive:true, force:true}));
