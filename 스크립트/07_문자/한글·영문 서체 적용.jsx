@@ -120,6 +120,14 @@ try {
         }
     }
 
+    // 선택 항목에서 텍스트 프레임을 모은다. 그룹은 안쪽까지 들어가 찾는다(도형과 묶인 텍스트, 그룹 안의 그룹)
+    function collectTextFrames(items, frames) {
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].typename === "TextFrame") frames.push(items[i]);
+            else if (items[i].typename === "GroupItem") collectTextFrames(items[i].pageItems, frames);
+        }
+    }
+
     var sel = app.selection;
     try {
         if (sel && sel.typename === "TextRange") {
@@ -127,12 +135,11 @@ try {
             if (sel.characters.length === 0) { alert("드래그로 문자를 선택하고 실행해주세요."); return; }
             applyToChars(sel.characters);
         } else if (sel && sel.length > 0) {
-            // 선택 도구로 텍스트 프레임을 선택한 경우: 선택된 모든 프레임에 적용
-            var found = false;
-            for (var f = 0; f < sel.length; f++) {
-                if (sel[f].typename === "TextFrame") { applyToChars(sel[f].characters); found = true; }
-            }
-            if (!found) { alert("텍스트 프레임을 선택하고 실행해주세요."); }
+            // 선택 도구로 선택한 경우: 선택된 모든 텍스트 프레임에 적용 (그룹 안의 텍스트 포함)
+            var frames = [];
+            collectTextFrames(sel, frames);
+            for (var f = 0; f < frames.length; f++) applyToChars(frames[f].characters);
+            if (frames.length === 0) { alert("텍스트 프레임을 선택하고 실행해주세요."); }
         } else {
             alert("텍스트 프레임을 선택하고 실행해주세요.");
         }

@@ -29,4 +29,23 @@ assert.ok(/\{contents: \["Ⅰ"[^\]]*\], fontSize: 8, fontNames: romanFontCandida
 assert.ok(/\{contents: \["①"[^\]]*\], fontSize: 9, fontNames: \["Batang"\]\}/.test(insert), "텍스트 삽입 uses Batang 9pt for ① like the other circled letters");
 // 원문자·로마 숫자 판별은 한글 판별보다 먼저(㉠은 한글 범위가 아니라 영문 서체로 가던 것을 막는다)
 assert.ok(source.indexOf('if (kind === "circle")') < source.indexOf("var isKorean"), "symbol rules come before the Korean/English split");
+
+// 그룹으로 묶인 텍스트(도형과 묶인 것, 그룹 안의 그룹 포함)에도 적용한다
+const mkFrame = (text) => ({ typename: "TextFrame", characters: text.split("").map((c) => ({ contents: c, characterAttributes: {} })) });
+const run = (selection) => {
+  const alerts = [];
+  const fonts = { length: 0, getByName: (name) => ({ name }) };
+  new Function("app", "textFonts", "alert", "$", source)({ selection }, fonts, (m) => alerts.push(m), { fileName: "" });
+  return alerts;
+};
+const fontOf = (frame, i) => (frame.characters[i].characterAttributes.textFont || {}).name;
+
+const inGroup = mkFrame("가A"), inNested = mkFrame("나"), loose = mkFrame("다");
+const group = { typename: "GroupItem", pageItems: [{ typename: "PathItem" }, inGroup, { typename: "GroupItem", pageItems: [inNested, { typename: "PathItem" }] }] };
+assert.deepStrictEqual(run([group, loose]), [], "a group holding text is not rejected");
+assert.strictEqual(fontOf(inGroup, 0), "SpoqaHanSansNeo-Regular", "text grouped with a shape gets the Korean font");
+assert.strictEqual(fontOf(inGroup, 1), "GSMediumB1", "text grouped with a shape gets the Latin font");
+assert.strictEqual(fontOf(inNested, 0), "SpoqaHanSansNeo-Regular", "text in a nested group is reached");
+assert.strictEqual(fontOf(loose, 0), "SpoqaHanSansNeo-Regular", "plain text frames still work next to a group");
+assert.strictEqual(run([{ typename: "GroupItem", pageItems: [{ typename: "PathItem" }] }]).length, 1, "a group without text still warns");
 console.log("font apply checks passed");
