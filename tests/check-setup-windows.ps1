@@ -4,7 +4,7 @@ $Root = Split-Path $PSScriptRoot -Parent
 $Tokens = $null; $ParseErrors = $null
 $Ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $Root 'setup-windows.ps1'), [ref]$Tokens, [ref]$ParseErrors)
 if ($ParseErrors.Count) { throw ($ParseErrors | Out-String) }
-foreach ($Name in @('Invoke-RepoGit', 'Get-IllustratorSettingsVersion', 'Install-Illustrator')) {
+foreach ($Name in @('Invoke-RepoGit', 'Get-IllustratorSettingsVersion', 'Test-IllustratorInstalled', 'Install-Illustrator')) {
     $Definition = $Ast.Find({param($Node) $Node -is [Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -eq $Name}, $true)
     if (-not $Definition) { throw "Missing function: $Name" }
     Invoke-Expression $Definition.Extent.Text
@@ -60,9 +60,16 @@ try {
     $Failed = $false
     try { Invoke-RepoGit -GitArguments @('-C', (Join-Path $Fixture 'missing'), 'pull', '--ff-only') } catch { $Failed = $true }
     if (-not $Failed) { throw 'Git failure was ignored' }
+    # An uninstalled edition leaves a folder holding only our loaders; it must not count as installed.
+    $Leftover = Get-Item -LiteralPath (Join-Path $Fixture 'Adobe Illustrator (Beta)')
+    if (Test-IllustratorInstalled $Leftover) { throw 'Folder without Illustrator.exe counted as installed' }
+    $ExeDir = Join-Path $Leftover.FullName 'Support Files\Contents\Windows'
+    New-Item -ItemType Directory -Path $ExeDir -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $ExeDir 'Illustrator.exe'), 'fixture')
+    if (-not (Test-IllustratorInstalled $Leftover)) { throw 'Folder with Illustrator.exe not counted as installed' }
     $IllustratorVer = ''
     $RealBeta = Get-Item 'C:\Program Files\Adobe\Adobe Illustrator (Beta)' -ErrorAction SilentlyContinue
-    if ($RealBeta) {
+    if ($RealBeta -and (Test-IllustratorInstalled $RealBeta)) {
         $Version = Get-IllustratorSettingsVersion $RealBeta
         if ($Version -notmatch '^\d+\.\d+\.\d+ Beta$') { throw "Invalid Beta version: $Version" }
         Write-Host "Read-only Beta version check: $Version"

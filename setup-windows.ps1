@@ -136,7 +136,17 @@ function Get-IllustratorSettingsVersion {
     return [string]$VersionInfo.FileMajorPart
 }
 
-$AllDirs = @(Get-IllustratorInstallDirs | Sort-Object -Property FullName -Unique)
+# 지운 판은 로더가 든 Presets 폴더만 남는다. 실행 파일이 없으면 설치된 판이 아니므로 건너뛴다.
+function Test-IllustratorInstalled {
+    param($AppDir)
+    return Test-Path -LiteralPath (Join-Path $AppDir.FullName "Support Files\Contents\Windows\Illustrator.exe")
+}
+
+$AllDirs = @()
+foreach ($Dir in (Get-IllustratorInstallDirs | Sort-Object -Property FullName -Unique)) {
+    if (Test-IllustratorInstalled $Dir) { $AllDirs += $Dir }
+    else { Write-Host "건너뜀 (지워진 판의 남은 폴더): $($Dir.FullName)" }
+}
 if ($IllustratorAppDir) {
     $AllDirs = @(Get-Item -LiteralPath $IllustratorAppDir)
 }
