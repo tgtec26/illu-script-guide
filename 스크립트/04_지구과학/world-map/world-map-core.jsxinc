@@ -144,8 +144,8 @@ function koreaMapViewBounds(view) {
     for (i = 0; i <= steps; i++) {
         t = i / steps;
         for (j = 0; j < 4; j++) {
-            sx = j === 0 ? t * view.width : j === 1 ? view.width : j === 2 ? (1 - t) * view.width : 0;
-            sy = j === 0 ? 0 : j === 1 ? t * view.height : j === 2 ? view.height : (1 - t) * view.height;
+            sx = j === 0 ? t * view.width : (j === 1 ? view.width : (j === 2 ? (1 - t) * view.width : 0));
+            sy = j === 0 ? 0 : (j === 1 ? t * view.height : (j === 2 ? view.height : (1 - t) * view.height));
             p = koreaMapUnproject(view.cx + (sx - view.width / 2) / view.perMetre, view.cy - (sy - view.height / 2) / view.perMetre);
             if (!p) return null;
             lon = view.longitude + ((p[0] - view.longitude + 540) % 360 + 360) % 360 - 180;
