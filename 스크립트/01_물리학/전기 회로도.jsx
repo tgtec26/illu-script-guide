@@ -515,10 +515,17 @@ function generateCircuit(o) {
         var e = r.add("edittext", undefined, String(value)); e.characters = 4;
         var bar = r.add("scrollbar", undefined, value, min, max); bar.preferredSize.width = 118; bar.stepdelta = step; bar.jumpdelta = step * 10;
         var reset = r.add("button", undefined, "R"); reset.preferredSize.width = 34; reset.helpTip = "처음 값으로 되돌리기";
-        function commit(v) { v = parseFloat(v); if (!isFinite(v)) return; v = Math.max(min, Math.min(max, Math.round(v/step)*step)); e.text = String(Math.round(v*100)/100); bar.value = v; setter(v); if (!busy && parent !== position) updatePreview(); }
+        function commit(v) { v = parseFloat(v); if (!isFinite(v)) return; v = Math.max(min, Math.min(max, Math.round(v/barStep(bar, step))*barStep(bar, step))); e.text = String(Math.round(v*100)/100); bar.value = v; setter(v); if (!busy && parent !== position) updatePreview(); }
         e.onChange = function() {commit(e.text);}; bar.onChanging = function() {commit(bar.value);}; reset.onClick = function() {commit(value);};
         return {edit:e, bar:bar, set:function(v) {e.text=String(v);bar.value=v;}};
     }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
     function selectRow(parent, title, items, change) {var r=parent.add("group"); var l=r.add("statictext",undefined,title);l.preferredSize.width=65;var d=r.add("dropdownlist",undefined,items);d.selection=0;d.onChange=function(){if(!busy&&d.selection)change(d.selection.index);};return d;}
     function check(parent, title, value, change) {var c=parent.add("checkbox",undefined,title);c.value=value;c.onClick=function(){change(c.value);if(!busy)updatePreview();};return c;}
     var size = panel("크기");

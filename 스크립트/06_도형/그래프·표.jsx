@@ -421,7 +421,9 @@ function graphBreakMark(value, across, alongX) {
             headScaleReset.helpTip = "처음 값으로 되돌리기";
             function commitHeadScale(value) {
                 if (value === null || !isFinite(value)) value = headScale;
-                value = Math.round(value / 5) * 5;
+                // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                var headStep = barStep(headScaleSlider, 5);
+                value = Math.round(Math.round(value / headStep) * headStep * 1000) / 1000;
                 if (value < HEAD_SCALE_RANGE[0]) value = HEAD_SCALE_RANGE[0];
                 if (value > HEAD_SCALE_RANGE[1]) value = HEAD_SCALE_RANGE[1];
                 headScale = value;
@@ -636,13 +638,15 @@ function graphBreakMark(value, across, alongX) {
                 function current() { return isX ? offsetXmm : offsetYmm; }
                 function commit(value) {
                     if (value === null || !isFinite(value)) return;
-                    value = Math.round(value / OFFSET_STEP_MM) * OFFSET_STEP_MM;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var offsetStep = barStep(controls.slider, OFFSET_STEP_MM);
+                    value = Math.round(value / offsetStep) * offsetStep;
                     if (value < -POSITION_LIMIT_MM) value = -POSITION_LIMIT_MM;
                     if (value > POSITION_LIMIT_MM) value = POSITION_LIMIT_MM;
                     var delta = (value - current()) * mmToPt;
                     if (isX) offsetXmm = value;
                     else offsetYmm = value;
-                    controls.input.text = formatOffset(value);
+                    controls.input.text = formatOffset(value, offsetStep);
                     try { controls.slider.value = value; } catch (e) {}
                     if (delta === 0 || previewGroup === null) return;
                     moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -666,8 +670,9 @@ function graphBreakMark(value, across, alongX) {
                 try { controls.slider.value = value; } catch (e) {}
             }
 
-            function formatOffset(value) {
-                return String(Math.round(value * 10) / 10);
+            function formatOffset(value, step) {
+                var factor = Math.pow(10, stepDecimals(step, 1));
+                return String(Math.round(value * factor) / factor);
             }
 
             function moveItem(item, deltaX, deltaY) {
@@ -956,6 +961,18 @@ function graphBreakMark(value, across, alongX) {
                 if (normalized === "") return null;
                 var value = Number(normalized);
                 return isFinite(value) ? value : null;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
+            }
+
+            // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+            function stepDecimals(step, decimals) {
+                while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                return decimals;
             }
 
             function formatNumber(value) {
@@ -2041,7 +2058,10 @@ function fitLinkedSizes(sizes, flags, required) {
 
                 slider.onChanging = function() {
                     if (field.syncing) return;
-                    var stepped = Math.round(slider.value / field.step) * field.step;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var sliderStep = Number(slider.stepdelta);
+                    if (!(sliderStep > 0)) sliderStep = field.step;
+                    var stepped = Math.round(slider.value / sliderStep) * sliderStep;
                     input.text = formatValue(clampField(field, stepped));
                     commitField(field);
                 };
@@ -2216,7 +2236,9 @@ function fitLinkedSizes(sizes, flags, required) {
                 reset.preferredSize.width = 34;
                 reset.helpTip = "처음 값으로 되돌리기";
                 function apply(value) {
-                    value = Math.round(value / step) * step;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var grid = barStep(slider, step);
+                    value = Math.round(Math.round(value / grid) * grid * 1000) / 1000;
                     if (!isFinite(value) || value < min || value > max) {
                         input.text = String(options[key]);
                         return;
@@ -2278,6 +2300,12 @@ function fitLinkedSizes(sizes, flags, required) {
                     color.red = level; color.green = level; color.blue = level;
                 }
                 return color;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
             }
 
             // Object_Table.jsx와 같은 판정: 곡선 손잡이 없는 닫힌 4점 축 정렬 사각형
@@ -3193,7 +3221,10 @@ function fitLinkedSizes(sizes, flags, required) {
 
                 slider.onChanging = function() {
                     if (field.syncing) return;
-                    input.text = formatValue(clampValue(roundToStep(slider.value, field.step), field.minimum, field.maximum));
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var sliderStep = Number(slider.stepdelta);
+                    if (!(sliderStep > 0)) sliderStep = field.step;
+                    input.text = formatValue(clampValue(roundToStep(slider.value, sliderStep), field.minimum, field.maximum));
                     commitField(field);
                 };
                 input.onChanging = function() { commitField(field); };
@@ -4218,7 +4249,7 @@ function fitLinkedSizes(sizes, flags, required) {
 
             function bindValueRow(controls, getter, setter) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setter(value);
                     controls.input.text = formatNumber(value, controls.decimals);
                     try { controls.slider.value = value; } catch (e) {}
@@ -4236,7 +4267,7 @@ function fitLinkedSizes(sizes, flags, required) {
             // 위치 변경은 도형을 다시 만들지 않고 현재 미리보기 그룹만 이동한다.
             function bindPositionRow(controls, getter, setter) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var previousX = offsetXmm;
                     var previousY = offsetYmm;
                     setter(value);
@@ -4285,6 +4316,16 @@ function fitLinkedSizes(sizes, flags, required) {
             function roundTo(value, step) {
                 if (step <= 0) return value;
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -5291,7 +5332,10 @@ function fitLinkedSizes(sizes, flags, required) {
 
                 slider.onChanging = function() {
                     if (field.syncing) return;
-                    var stepped = Math.round(slider.value / step) * step;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var sliderStep = Number(slider.stepdelta);
+                    if (!(sliderStep > 0)) sliderStep = step;
+                    var stepped = Math.round(slider.value / sliderStep) * sliderStep;
                     input.text = formatValue(clampValue(stepped, field.minimum, field.maximum));
                     commitField(field);
                 };

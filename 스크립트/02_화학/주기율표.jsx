@@ -256,14 +256,20 @@ try {
                 updatePreview(dragging);
             }
         }
-        slider.onChanging = function() { apply(Math.round(slider.value / step) * step, true); };
-        slider.onChange = function() { apply(Math.round(slider.value / step) * step); };
+        slider.onChanging = function() { apply(Math.round(slider.value / barStep(slider, step)) * barStep(slider, step), true); };
+        slider.onChange = function() { apply(Math.round(slider.value / barStep(slider, step)) * barStep(slider, step)); };
         reset.onClick = function() { apply(DEFAULTS[key]); };
         input.onChange = function() {
             if (!/\S/.test(input.text)) { input.text = String(options[key]); return; }
             apply(Number(String(input.text).replace(/,/g, ".")));
         };
         return caption;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
     }
 
     // -------------------------------------------------------

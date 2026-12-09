@@ -251,7 +251,8 @@ try {
         var cancelButton = buttons.add("button", undefined, "취소", {name: "cancel"});
 
         function offsetToStep(value) {
-            return Math.round(value / offsetStepMm);
+            var notch = barStep(offsetControl, 1);
+            return Math.round(value / offsetStepMm / notch) * notch;
         }
 
         function stepToOffset(step) {
@@ -259,7 +260,15 @@ try {
         }
 
         function formatOffset(value) {
-            return (Math.round(value / offsetStepMm) * offsetStepMm).toFixed(2);
+            // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+            var grid = offsetStepMm * barStep(offsetControl, 1);
+            return (Math.round(value / grid) * grid).toFixed(2);
+        }
+
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+        function barStep(bar, step) {
+            var s = bar ? Number(bar.stepdelta) : 0;
+            return s > 0 ? s : step;
         }
 
         function readCount() {

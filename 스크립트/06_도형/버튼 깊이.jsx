@@ -268,13 +268,15 @@ try {
             function current() { return isX ? offsetXmmValue : offsetYmmValue; }
             function commit(value) {
                 if (value === null || isNaN(value)) return;
-                value = Math.round(value / OFFSET_STEP_MM) * OFFSET_STEP_MM;
+                // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                var offsetStep = barStep(controls.slider, OFFSET_STEP_MM);
+                value = Math.round(value / offsetStep) * offsetStep;
                 if (value < -POSITION_LIMIT_MM) value = -POSITION_LIMIT_MM;
                 if (value > POSITION_LIMIT_MM) value = POSITION_LIMIT_MM;
                 if (value === current()) return;
                 if (isX) offsetXmmValue = value;
                 else offsetYmmValue = value;
-                controls.input.text = formatOffset(value);
+                controls.input.text = formatOffset(value, offsetStep);
                 try { controls.slider.value = value; } catch (e) {}
                 onOffsetChange(offsetXmmValue, offsetYmmValue);
             }
@@ -288,18 +290,34 @@ try {
             };
         }
 
-        function formatOffset(value) {
-            return String(Math.round(value * 10) / 10);
+        function formatOffset(value, step) {
+            var factor = Math.pow(10, stepDecimals(step, 1));
+            return String(Math.round(value * factor) / factor);
+        }
+
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+        function barStep(bar, step) {
+            var s = bar ? Number(bar.stepdelta) : 0;
+            return s > 0 ? s : step;
+        }
+
+        // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+        function stepDecimals(step, decimals) {
+            while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+            return decimals;
         }
 
         function formatDepth(value) {
-            value = Math.round(value / depthStepMm) * depthStepMm;
+            // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+            var grid = depthStepMm * barStep(depthControl, 1);
+            value = Math.round(value / grid) * grid;
             value = Math.max(depthStepMm, value);
             return value.toFixed(2);
         }
 
         function depthToStep(value) {
-            return Math.round(value / depthStepMm);
+            var notch = barStep(depthControl, 1);
+            return Math.round(value / depthStepMm / notch) * notch;
         }
 
         function stepToDepth(step) {

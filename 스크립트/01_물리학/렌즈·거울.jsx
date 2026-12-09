@@ -411,10 +411,12 @@ try {
                 reset.helpTip = "처음 값으로 되돌리기";
                 rows[key] = { row: row, set: function(value) {
                     input.text = shown(value);
-                    slider.value = Math.round(value / step);
+                    slider.value = Math.round(value / step / barStep(slider, 1)) * barStep(slider, 1);
                 } };
                 function apply(value, dragging) {
-                    value = Math.round(value / step) * step;   // 스크롤바 드래그는 소수 값을 주므로 단위에 맞춘다 (글자 크기 0.5pt 등)
+                    // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+                    var grid = step * barStep(slider, 1);
+                    value = Math.round(value / grid) * grid;   // 스크롤바 드래그는 소수 값을 주므로 단위에 맞춘다 (글자 크기 0.5pt 등)
                     value = Math.round(value * 100) / 100;
                     if (!isFinite(value) || value < min || value > max) {
                         input.text = shown(options[key]);
@@ -454,6 +456,12 @@ try {
             // 입력창에 보이는 값: 계산으로 나온 값도 소수 둘째 자리까지만
             function shown(value) {
                 return String(Math.round(value * 100) / 100);
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
             }
 
             // -------------------------------------------------------
@@ -1828,7 +1836,7 @@ try {
                 // 값이 바뀌면 상태에 쓰고 미리보기를 다시 그린다
             function bindValueRow(controls, getter, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     controls.input.text = formatNumber(value, controls.decimals);
                     try { controls.slider.value = value; } catch (e) {}
                     if (value === getter()) return;
@@ -1847,7 +1855,7 @@ try {
                 // 위치는 다시 만들지 않고 미리보기 그룹만 옮긴다
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM;
                     setter(value);
                     controls.input.text = formatNumber(value, controls.decimals);
@@ -1879,6 +1887,16 @@ try {
                 function roundTo(value, step) {
                 if (step <= 0) return value;
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
                 function formatNumber(value, decimals) {

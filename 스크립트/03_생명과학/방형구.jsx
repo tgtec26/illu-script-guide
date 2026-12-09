@@ -298,13 +298,15 @@ try {
         function current() { return isX ? offsetXmm : offsetYmm; }
         function commit(value) {
             if (value === null || !isFinite(value)) return;
-            value = Math.round(value / OFFSET_STEP_MM) * OFFSET_STEP_MM;
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+            var offsetStep = barStep(controls.slider, OFFSET_STEP_MM);
+            value = Math.round(value / offsetStep) * offsetStep;
             if (value < -POSITION_LIMIT_MM) value = -POSITION_LIMIT_MM;
             if (value > POSITION_LIMIT_MM) value = POSITION_LIMIT_MM;
             var delta = (value - current()) * MM;
             if (isX) offsetXmm = value;
             else offsetYmm = value;
-            controls.input.text = formatOffset(value);
+            controls.input.text = formatOffset(value, offsetStep);
             try { controls.slider.value = value; } catch (e) {}
             if (delta === 0 || previewGroup === null) return;
             moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -323,15 +325,17 @@ try {
     function bindGapControls(controls) {
         function commit(value) {
             if (value === null || !isFinite(value)) return;
-            value = Math.round(value / GAP_STEP_MM) * GAP_STEP_MM;
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+            var gapStep = barStep(controls.slider, GAP_STEP_MM);
+            value = Math.round(value / gapStep) * gapStep;
             if (value < 0) value = 0;
             if (value > GAP_LIMIT_MM) value = GAP_LIMIT_MM;
             if (value === gapMM) {
-                controls.input.text = formatOffset(value);
+                controls.input.text = formatOffset(value, gapStep);
                 return;
             }
             gapMM = value;
-            controls.input.text = formatOffset(value);
+            controls.input.text = formatOffset(value, gapStep);
             try { controls.slider.value = value; } catch (e) {}
             updatePreview();
         }
@@ -344,8 +348,21 @@ try {
         };
     }
 
-    function formatOffset(value) {
-        return String(Math.round(value * 10) / 10);
+    function formatOffset(value, step) {
+        var factor = Math.pow(10, stepDecimals(step, 1));
+        return String(Math.round(value * factor) / factor);
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
+    // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+    function stepDecimals(step, decimals) {
+        while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        return decimals;
     }
 
     function moveItem(item, deltaX, deltaY) {

@@ -251,7 +251,9 @@ var SCRIPT_KEY = "MiddleMath";
         engine.updatePreview();
     };
     function commitHeadSize(value) {
-        value = Math.min(HEAD_SIZE_RANGE[1], Math.max(HEAD_SIZE_RANGE[0], Math.round(value / 5) * 5));
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+        var headStep = barStep(headSizeBar, 5);
+        value = Math.min(HEAD_SIZE_RANGE[1], Math.max(HEAD_SIZE_RANGE[0], Math.round(Math.round(value / headStep) * headStep * 1000) / 1000));
         headSizeInput.text = String(value);
         try { headSizeBar.value = value; } catch (barError) {}
         if (value === headStyle.size) return;
@@ -259,6 +261,13 @@ var SCRIPT_KEY = "MiddleMath";
         applyHeadStyle();
         engine.updatePreview();
     }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
     headSizeBar.onChanging = function() { commitHeadSize(headSizeBar.value); };
     headSizeBar.onChange = function() { commitHeadSize(headSizeBar.value); };
     headSizeReset.onClick = function() { commitHeadSize(100); };
@@ -1000,7 +1009,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     controls.input.text = formatNumber(value, controls.decimals);
                     try { controls.slider.value = value; } catch (e) {}
                     setter(value);
@@ -1017,7 +1026,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     controls.input.text = formatNumber(value, controls.decimals);
@@ -1048,6 +1057,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -1923,7 +1942,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -1939,7 +1958,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -1969,6 +1988,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -4046,7 +4075,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -4062,7 +4091,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -4092,6 +4121,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -5437,7 +5476,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -5453,7 +5492,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -5483,6 +5522,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -6162,7 +6211,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -6178,7 +6227,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -6208,6 +6257,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -7108,7 +7167,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -7124,7 +7183,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -7154,6 +7213,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -7856,7 +7925,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -7872,7 +7941,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -7902,6 +7971,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -8684,7 +8763,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -8700,7 +8779,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -8730,6 +8809,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -9910,7 +9999,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -9926,7 +10015,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -9956,6 +10045,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -10666,7 +10765,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -10682,7 +10781,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -10712,6 +10811,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {
@@ -11169,7 +11278,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindValueRow(controls, setter, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     setRowValue(controls, value);
                     setter(value);
                     updatePreview();
@@ -11185,7 +11294,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             function bindPositionRow(controls, getter, setter, isX, initial) {
                 function commit(value) {
-                    value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+                    value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
                     var delta = (value - getter()) * MM_TO_PT;
                     setter(value);
                     setRowValue(controls, value);
@@ -11215,6 +11324,16 @@ var SCRIPT_KEY = "MiddleMath";
 
             function roundTo(value, step) {
                 return Math.round(value / step) * step;
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+            function rowStep(controls) {
+                var step = Number(controls.slider.stepdelta), decimals = 0;
+                if (!(step > 0) || step === controls.step) return controls.step;
+                while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                controls.step = step;
+                if (decimals > controls.decimals) controls.decimals = decimals;
+                return step;
             }
 
             function formatNumber(value, decimals) {

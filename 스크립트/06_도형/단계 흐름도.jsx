@@ -284,14 +284,16 @@ try {
         reset.preferredSize.width = RESET_BUTTON_WIDTH;
         reset.helpTip = "처음 값으로 되돌리기";
         function apply(value, dragging) {
-            value = (key === "arrowK") ? Math.round(value / 10) * 10 : Math.round(value * 100) / 100;
+            // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+            var grid = 10 * barStep(slider, 1);
+            value = (key === "arrowK") ? Math.round(value / grid) * grid : Math.round(value * 100) / 100;
             if (!isFinite(value) || value < min || value > max) {
                 input.text = String(options[key]);
                 return;
             }
             var previous = options[key];
             options[key] = value;
-            slider.value = Math.round(value / step);
+            slider.value = Math.round(value / step / barStep(slider, 1)) * barStep(slider, 1);
             input.text = String(value);
             if (value === previous) {
                 if (!dragging && previewPending) updatePreview();
@@ -319,6 +321,12 @@ try {
             apply(Number(input.text));
         };
         return caption;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
     }
 
     // -------------------------------------------------------

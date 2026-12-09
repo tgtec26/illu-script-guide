@@ -149,7 +149,7 @@ try {
     standardColorRadio.onClick = function() { setColorMode("standard"); };
     kColorRadio.onClick = function() { setColorMode("k"); };
     hexColorRadio.onClick = function() { setColorMode("hex"); };
-    kSlider.onChanging = function() { setK(Math.round(kSlider.value / K_STEP) * K_STEP); };
+    kSlider.onChanging = function() { setK(Math.round(kSlider.value / barStep(kSlider, K_STEP)) * barStep(kSlider, K_STEP)); };
     kReset.onClick = function() { setK(DEFAULTS.kValue); kSlider.value = kValue; };
     hexInput.onChange = function() {
         var value = hexInput.text;
@@ -969,11 +969,11 @@ try {
         function current() { return isX ? offsetXmm : offsetYmm; }
         function commit(value) {
             if (value === null || !isFinite(value)) return;
-            value = clamp(roundTo(value, OFFSET_STEP_MM), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
+            value = clamp(roundTo(value, barStep(controls.slider, OFFSET_STEP_MM)), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
             var delta = (value - current()) * MM_TO_PT;
             if (isX) offsetXmm = value;
             else offsetYmm = value;
-            controls.input.text = formatOffset(value);
+            controls.input.text = formatOffset(value, barStep(controls.slider, OFFSET_STEP_MM));
             try { controls.slider.value = value; } catch (e) {}
             if (delta === 0 || previewGroup === null) return;
             moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -988,8 +988,9 @@ try {
         };
     }
 
-    function formatOffset(value) {
-        return String(Math.round(value * 10) / 10);
+    function formatOffset(value, step) {
+        var factor = Math.pow(10, stepDecimals(step, 1));
+        return String(Math.round(value * factor) / factor);
     }
 
     function moveItem(item, deltaX, deltaY) {
@@ -1020,7 +1021,7 @@ try {
 
     function bindNumericControl(control, onValueChanged) {
         function setValue(value, updateInput) {
-            var normalized = clamp(roundTo(value, control.step), control.minimum, control.maximum);
+            var normalized = clamp(roundTo(value, rowStep(control)), control.minimum, control.maximum);
             control.value = normalized;
             control.slider.value = normalized;
             if (updateInput) control.input.text = formatNumber(normalized);
@@ -1055,6 +1056,28 @@ try {
 
     function roundTo(value, step) {
         return Math.round(value / step) * step;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
+    // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+    function stepDecimals(step, decimals) {
+        while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        return decimals;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+    function rowStep(controls) {
+        var step = Number(controls.slider.stepdelta), decimals = 0;
+        if (!(step > 0) || step === controls.step) return controls.step;
+        while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        controls.step = step;
+        if (decimals > controls.decimals) controls.decimals = decimals;
+        return step;
     }
 
     function clamp(value, minimum, maximum) {

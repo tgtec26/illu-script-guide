@@ -358,7 +358,7 @@ try {
             kSlider.preferredSize.width = 120;
             kSlider.stepdelta = K_STEP;
             kSlider.jumpdelta = K_STEP;
-            kSlider.onChanging = function() { setK(Math.round(kSlider.value / K_STEP) * K_STEP); };
+            kSlider.onChanging = function() { setK(Math.round(kSlider.value / barStep(kSlider, K_STEP)) * barStep(kSlider, K_STEP)); };
             var kReset = kRow.add("button", undefined, "R");
             kReset.preferredSize.width = RESET_BUTTON_WIDTH;
             kReset.helpTip = "처음 값으로 되돌리기";
@@ -379,7 +379,7 @@ try {
 
             innerDiameterSlider.onChanging = function() {
                 innerDiameterMm = clamp(
-                    roundTo(innerDiameterSlider.value, DIAMETER_STEP_MM),
+                    roundTo(innerDiameterSlider.value, barStep(innerDiameterSlider, DIAMETER_STEP_MM)),
                     0,
                     maxInnerDiameterMm
                 );
@@ -391,7 +391,7 @@ try {
             innerDiameterInput.onChanging = function() {
                 var value = parseNumber(innerDiameterInput.text);
                 if (value !== null && value >= 0 && value < diameterMm) {
-                    innerDiameterMm = clamp(roundTo(value, DIAMETER_STEP_MM), 0, maxInnerDiameterMm);
+                    innerDiameterMm = clamp(roundTo(value, barStep(innerDiameterSlider, DIAMETER_STEP_MM)), 0, maxInnerDiameterMm);
                     innerDiameterSlider.value = innerDiameterMm;
                     setInnerFaceEnabled(innerDiameterMm > 0);
                     updatePreview();
@@ -402,7 +402,7 @@ try {
             innerDiameterInput.onChange = function() {
                 var value = parseNumber(innerDiameterInput.text);
                 if (value === null || value < 0 || value >= diameterMm) value = innerDiameterMm;
-                innerDiameterMm = clamp(roundTo(value, DIAMETER_STEP_MM), 0, maxInnerDiameterMm);
+                innerDiameterMm = clamp(roundTo(value, barStep(innerDiameterSlider, DIAMETER_STEP_MM)), 0, maxInnerDiameterMm);
                 innerDiameterSlider.value = innerDiameterMm;
                 innerDiameterInput.text = formatNumber(innerDiameterMm, 2);
                 setInnerFaceEnabled(innerDiameterMm > 0);
@@ -434,7 +434,7 @@ try {
             };
 
             heightSlider.onChanging = function() {
-                heightMm = roundTo(heightSlider.value, HEIGHT_STEP_MM);
+                heightMm = roundTo(heightSlider.value, barStep(heightSlider, HEIGHT_STEP_MM));
                 heightInput.text = formatNumber(heightMm, 2);
                 updatePreview();
             };
@@ -443,7 +443,7 @@ try {
             heightInput.onChanging = function() {
                 var value = parseNumber(heightInput.text);
                 if (value !== null && value >= 0) {
-                    heightMm = roundTo(value, HEIGHT_STEP_MM);
+                    heightMm = roundTo(value, barStep(heightSlider, HEIGHT_STEP_MM));
                     heightSlider.value = clamp(heightMm, 0, maxHeightMm);
                     updatePreview();
                 }
@@ -455,7 +455,7 @@ try {
                     heightInput.text = formatNumber(heightMm, 2);
                     return;
                 }
-                heightMm = roundTo(value, HEIGHT_STEP_MM);
+                heightMm = roundTo(value, barStep(heightSlider, HEIGHT_STEP_MM));
                 heightSlider.value = clamp(heightMm, 0, maxHeightMm);
                 heightInput.text = formatNumber(heightMm, 2);
                 updatePreview();
@@ -803,11 +803,11 @@ try {
                 function current() { return isX ? offsetXmm : offsetYmm; }
                 function commit(value) {
                     if (value === null || !isFinite(value)) return;
-                    value = clamp(roundTo(value, OFFSET_STEP_MM), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
+                    value = clamp(roundTo(value, barStep(controls.slider, OFFSET_STEP_MM)), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
                     var delta = (value - current()) * MM_TO_PT;
                     if (isX) offsetXmm = value;
                     else offsetYmm = value;
-                    controls.input.text = formatNumber(value, 1);
+                    controls.input.text = formatNumber(value, stepDecimals(barStep(controls.slider, OFFSET_STEP_MM), 1));
                     try { controls.slider.value = value; } catch (e) {}
                     if (delta === 0 || previewGroup === null) return;
                     moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -1516,6 +1516,18 @@ try {
                 return Math.round(value / step) * step;
             }
 
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
+            }
+
+            // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+            function stepDecimals(step, decimals) {
+                while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                return decimals;
+            }
+
             function formatNumber(value, decimals) {
                 return Number(value).toFixed(decimals);
             }
@@ -1645,7 +1657,7 @@ try {
             kSlider.preferredSize.width = 120;
             kSlider.stepdelta = K_STEP;
             kSlider.jumpdelta = K_STEP;
-            kSlider.onChanging = function() { setK(Math.round(kSlider.value / K_STEP) * K_STEP); };
+            kSlider.onChanging = function() { setK(Math.round(kSlider.value / barStep(kSlider, K_STEP)) * barStep(kSlider, K_STEP)); };
             var kReset = kRow.add("button", undefined, "R");
             kReset.preferredSize.width = RESET_BUTTON_WIDTH;
             kReset.helpTip = "처음 값으로 되돌리기";
@@ -1663,7 +1675,7 @@ try {
             bindOffsetControls(offsetYControls, false);
 
             baseSlider.onChanging = function() {
-                baseDiameterMm = roundTo(baseSlider.value, SIZE_STEP_MM);
+                baseDiameterMm = roundTo(baseSlider.value, barStep(baseSlider, SIZE_STEP_MM));
                 baseInput.text = formatNumber(baseDiameterMm, 2);
                 updateTopDiameterLimit();
                 updatePreview();
@@ -1671,7 +1683,7 @@ try {
             baseInput.onChanging = function() {
                 var value = parseNumber(baseInput.text);
                 if (value !== null && value >= SIZE_STEP_MM && value <= maxBaseDiameterMm) {
-                    baseDiameterMm = roundTo(value, SIZE_STEP_MM);
+                    baseDiameterMm = roundTo(value, barStep(baseSlider, SIZE_STEP_MM));
                     baseSlider.value = baseDiameterMm;
                     updateTopDiameterLimit();
                     updatePreview();
@@ -1680,7 +1692,7 @@ try {
             baseInput.onChange = function() {
                 var value = parseNumber(baseInput.text);
                 if (value === null) value = baseDiameterMm;
-                baseDiameterMm = clamp(roundTo(value, SIZE_STEP_MM), SIZE_STEP_MM, maxBaseDiameterMm);
+                baseDiameterMm = clamp(roundTo(value, barStep(baseSlider, SIZE_STEP_MM)), SIZE_STEP_MM, maxBaseDiameterMm);
                 baseInput.text = formatNumber(baseDiameterMm, 2);
                 baseSlider.value = baseDiameterMm;
                 updateTopDiameterLimit();
@@ -1693,14 +1705,14 @@ try {
             };
 
             topSlider.onChanging = function() {
-                topDiameterMm = roundTo(topSlider.value, SIZE_STEP_MM);
+                topDiameterMm = roundTo(topSlider.value, barStep(topSlider, SIZE_STEP_MM));
                 topInput.text = formatNumber(topDiameterMm, 2);
                 updatePreview();
             };
             topInput.onChanging = function() {
                 var value = parseNumber(topInput.text);
                 if (value !== null && value >= 0 && value <= baseDiameterMm) {
-                    topDiameterMm = roundTo(value, SIZE_STEP_MM);
+                    topDiameterMm = roundTo(value, barStep(topSlider, SIZE_STEP_MM));
                     topSlider.value = topDiameterMm;
                     updatePreview();
                 }
@@ -1708,7 +1720,7 @@ try {
             topInput.onChange = function() {
                 var value = parseNumber(topInput.text);
                 if (value === null) value = topDiameterMm;
-                topDiameterMm = clamp(roundTo(value, SIZE_STEP_MM), 0, baseDiameterMm);
+                topDiameterMm = clamp(roundTo(value, barStep(topSlider, SIZE_STEP_MM)), 0, baseDiameterMm);
                 topInput.text = formatNumber(topDiameterMm, 2);
                 topSlider.value = topDiameterMm;
                 updatePreview();
@@ -1720,14 +1732,14 @@ try {
             };
 
             heightSlider.onChanging = function() {
-                heightMm = roundTo(heightSlider.value, SIZE_STEP_MM);
+                heightMm = roundTo(heightSlider.value, barStep(heightSlider, SIZE_STEP_MM));
                 heightInput.text = formatNumber(heightMm, 2);
                 updatePreview();
             };
             heightInput.onChanging = function() {
                 var value = parseNumber(heightInput.text);
                 if (value !== null && value > 0) {
-                    heightMm = roundTo(value, SIZE_STEP_MM);
+                    heightMm = roundTo(value, barStep(heightSlider, SIZE_STEP_MM));
                     heightSlider.value = clamp(heightMm, SIZE_STEP_MM, maxHeightMm);
                     updatePreview();
                 }
@@ -1735,7 +1747,7 @@ try {
             heightInput.onChange = function() {
                 var value = parseNumber(heightInput.text);
                 if (value === null || value <= 0) value = heightMm;
-                heightMm = Math.max(SIZE_STEP_MM, roundTo(value, SIZE_STEP_MM));
+                heightMm = Math.max(SIZE_STEP_MM, roundTo(value, barStep(heightSlider, SIZE_STEP_MM)));
                 heightInput.text = formatNumber(heightMm, 2);
                 heightSlider.value = clamp(heightMm, SIZE_STEP_MM, maxHeightMm);
                 updatePreview();
@@ -1890,11 +1902,11 @@ try {
             function bindOffsetControls(controls, isX) {
                 function commit(value) {
                     if (value === null || !isFinite(value)) return;
-                    value = clamp(roundTo(value, OFFSET_STEP_MM), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
+                    value = clamp(roundTo(value, barStep(controls.slider, OFFSET_STEP_MM)), -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
                     var delta = (value - (isX ? offsetXmm : offsetYmm)) * MM_TO_PT;
                     if (isX) offsetXmm = value;
                     else offsetYmm = value;
-                    controls.input.text = formatNumber(value, 1);
+                    controls.input.text = formatNumber(value, stepDecimals(barStep(controls.slider, OFFSET_STEP_MM), 1));
                     try { controls.slider.value = value; } catch (e) {}
                     if (delta === 0 || previewGroup === null) return;
                     moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -2427,6 +2439,18 @@ try {
                 return Math.round(value / step) * step;
             }
 
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
+            }
+
+            // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+            function stepDecimals(step, decimals) {
+                while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                return decimals;
+            }
+
             function clamp(value, minimum, maximum) {
                 return Math.max(minimum, Math.min(maximum, value));
             }
@@ -2729,13 +2753,15 @@ try {
             function bindOffsetControls(controls, isX) {
                 function commit(value) {
                     if (value === null || !isFinite(value)) return;
-                    value = Math.round(value / OFFSET_STEP_MM) * OFFSET_STEP_MM;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var offsetStep = barStep(controls.slider, OFFSET_STEP_MM);
+                    value = Math.round(value / offsetStep) * offsetStep;
                     if (value < -POSITION_LIMIT_MM) value = -POSITION_LIMIT_MM;
                     if (value > POSITION_LIMIT_MM) value = POSITION_LIMIT_MM;
                     var delta = (value - (isX ? offsetXmm : offsetYmm)) * MM_TO_PT;
                     if (isX) offsetXmm = value;
                     else offsetYmm = value;
-                    controls.input.text = formatOffset(value);
+                    controls.input.text = formatOffset(value, offsetStep);
                     try { controls.slider.value = value; } catch (e) {}
                     if (delta === 0 || previewGroup === null) return;
                     moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
@@ -2751,8 +2777,9 @@ try {
                 };
             }
 
-            function formatOffset(value) {
-                return String(Math.round(value * 10) / 10);
+            function formatOffset(value, step) {
+                var factor = Math.pow(10, stepDecimals(step, 1));
+                return String(Math.round(value * factor) / factor);
             }
 
             function moveItem(item, deltaX, deltaY) {
@@ -3078,6 +3105,18 @@ try {
 
             function clamp(value, minimum, maximum) {
                 return Math.max(minimum, Math.min(maximum, value));
+            }
+
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+            function barStep(bar, step) {
+                var s = bar ? Number(bar.stepdelta) : 0;
+                return s > 0 ? s : step;
+            }
+
+            // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+            function stepDecimals(step, decimals) {
+                while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+                return decimals;
             }
 
             function getSelectedCircle(selection) {

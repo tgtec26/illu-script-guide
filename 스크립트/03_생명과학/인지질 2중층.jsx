@@ -583,7 +583,10 @@ try {
 
         slider.onChanging = function() {
             if (field.syncing) return;
-            var stepped = Math.round(slider.value / field.step) * field.step;
+            // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+            var sliderStep = Number(slider.stepdelta);
+            if (!(sliderStep > 0)) sliderStep = field.step;
+            var stepped = Math.round(slider.value / sliderStep) * sliderStep;
             input.text = formatValue(clampValue(stepped, field.minimum, field.maximum));
             commitField(field);
         };

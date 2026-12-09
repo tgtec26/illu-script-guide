@@ -263,6 +263,13 @@ try {
         if (isNaN(v)) return null;
         return Math.max(TOL_MIN, Math.min(TOL_MAX, v));
     }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
     function refresh() {
         var tol = currentTol();
         if (tol === null) return;
@@ -281,12 +288,14 @@ try {
         var tol = currentTol();
         if (tol === null) return;
         input.text = String(tol);
-        syncing = true; bar.value = Math.round(tol / TOL_STEP); syncing = false;
+        syncing = true; bar.value = Math.round(tol / TOL_STEP / barStep(bar, 1)) * barStep(bar, 1); syncing = false;
         refresh();
     };
     bar.onChanging = function () {
         if (syncing) return;
-        input.text = (Math.round(bar.value) * TOL_STEP).toFixed(1);
+        // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+        var notch = barStep(bar, 1);
+        input.text = (Math.round(bar.value / notch) * notch * TOL_STEP).toFixed(notch < 1 ? 2 : 1);
         refresh();
     };
     bar.onChange = bar.onChanging;

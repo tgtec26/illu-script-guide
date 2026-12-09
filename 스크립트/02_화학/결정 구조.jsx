@@ -350,13 +350,16 @@ function foldPanel(parent, title, collapsed, key) {
         var reset = row.add("button", undefined, "R");
         reset.preferredSize.width = 34;
         reset.helpTip = "처음 값으로 되돌리기";
-        var decimals = step < 1 ? 1 : 0;
-        slider.syncLabel = function() { input.text = slider.value.toFixed(decimals); };
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 소수 자리로 맞춘다
+        slider.syncLabel = function() {
+            var shown = barStep(slider, step);
+            input.text = slider.value.toFixed(shown < 0.1 ? 2 : (shown < 1 ? 1 : 0));
+        };
         slider.syncLabel();
         slider.onChanging = function() { slider.syncLabel(); };
         slider.onChange = function() { slider.syncLabel(); updatePreview(); };
         function setValue(value) {
-            value = Math.min(maxV, Math.max(minV, Math.round(value / step) * step));
+            value = Math.min(maxV, Math.max(minV, Math.round(value / barStep(slider, step)) * barStep(slider, step)));
             if (value === slider.value) { slider.syncLabel(); return; }
             slider.value = value;
             slider.onChanging();
@@ -374,6 +377,13 @@ function foldPanel(parent, title, collapsed, key) {
         sliderSyncers.push(slider.syncLabel);
         return slider;
     }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
     function syncSliderLabels() { for (var i = 0; i < sliderSyncers.length; i++) sliderSyncers[i](); }
     function scaleSlider(sld, ratio) {
         if (!isFinite(ratio) || ratio <= 0) return;

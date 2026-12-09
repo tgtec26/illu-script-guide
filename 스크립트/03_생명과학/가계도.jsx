@@ -841,7 +841,7 @@ try {
 
     function bindValueRow(controls, getter, setter, defaultValue) {
         function commit(value) {
-            value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+            value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
             setter(value);
             controls.input.text = formatNumber(value, controls.decimals);
             try { controls.slider.value = value; } catch (e) {}
@@ -859,7 +859,7 @@ try {
     // 위치 변경은 도형을 다시 만들지 않고 target()이 돌려주는 미리보기 그룹만 이동한다.
     function bindPositionRow(controls, getter, setter, isX, target, defaultValue) {
         function commit(value) {
-            value = clamp(roundTo(value, controls.step), controls.min, controls.max);
+            value = clamp(roundTo(value, rowStep(controls)), controls.min, controls.max);
             var delta = (value - getter()) * MM_TO_PT;
             setter(value);
             controls.input.text = formatNumber(value, controls.decimals);
@@ -904,6 +904,16 @@ try {
     function roundTo(value, step) {
         if (step <= 0) return value;
         return Math.round(value / step) * step;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+    function rowStep(controls) {
+        var step = Number(controls.slider.stepdelta), decimals = 0;
+        if (!(step > 0) || step === controls.step) return controls.step;
+        while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        controls.step = step;
+        if (decimals > controls.decimals) controls.decimals = decimals;
+        return step;
     }
 
     function formatNumber(value, decimals) {

@@ -485,15 +485,18 @@ try {
         var reset = g.add("button", undefined, "R");
         reset.preferredSize.width = 34;
         reset.helpTip = "처음 값으로 되돌리기";
-        var decimals = step < 1 ? 1 : 0;
-        s.syncLabel = function() { input.text = s.value.toFixed(decimals); };
+        // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 소수 자리로 맞춘다
+        s.syncLabel = function() {
+            var shown = barStep(s, step);
+            input.text = s.value.toFixed(shown < 0.1 ? 2 : (shown < 1 ? 1 : 0));
+        };
         s.syncLabel();
         // 드래그 중엔 라벨만(가벼움), 놓을 때(onChange) 무거운 미리보기 재드로우 → MRAP 부하 감소
         s.onChanging = function() { s.syncLabel(); };
         s.onChange = function() { s.syncLabel(); updatePreview(); };
         // 입력창은 드래그와 같은 순서로 onChanging → onChange를 부른다
         function setValue(value) {
-            value = Math.min(maxV, Math.max(minV, Math.round(value / step) * step));
+            value = Math.min(maxV, Math.max(minV, Math.round(value / barStep(s, step)) * barStep(s, step)));
             if (value === s.value) { s.syncLabel(); return; }
             s.value = value;
             s.onChanging();
@@ -509,6 +512,13 @@ try {
         sliderSyncers.push(s.syncLabel);
         return s;
     }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
     function syncSliderLabels() { for (var i = 0; i < sliderSyncers.length; i++) sliderSyncers[i](); }
     function scaleSlider(sld, ratio) {
         if (!isFinite(ratio) || ratio <= 0) return;

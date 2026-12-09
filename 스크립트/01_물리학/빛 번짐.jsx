@@ -266,7 +266,7 @@ try {
                 alert(rows[i].label + " 값은 " + rows[i].min + "부터 " + rows[i].max + " 사이로 입력해주세요.");
                 return;
             }
-            rows[i].setter(snap(value, rows[i].step));
+            rows[i].setter(snap(value, rowStep(rows[i])));
         }
         saveSettings();
         dlg.close(1);
@@ -429,7 +429,7 @@ try {
     function bindNumberRow(row, setter, initial) {
         row.setter = setter;
         function commit(value, fromSlider) {
-            value = snap(clamp(value, row.min, row.max), row.step);
+            value = snap(clamp(value, row.min, row.max), rowStep(row));
             setter(value);
             row.input.text = formatValue(value, row.decimals);
             if (!fromSlider) { try { row.slider.value = value; } catch (e) {} }
@@ -441,7 +441,7 @@ try {
         row.input.onChanging = function() {
             var value = parseNumber(row.input.text);
             if (value === null || value < row.min || value > row.max) return;
-            setter(snap(value, row.step));
+            setter(snap(value, rowStep(row)));
             try { row.slider.value = value; } catch (e) {}
             updatePreview();
         };
@@ -459,6 +459,28 @@ try {
 
     function snap(value, step) {
         return Math.round(value / step) * step;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
+    // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+    function stepDecimals(step, decimals) {
+        while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        return decimals;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+    function rowStep(controls) {
+        var step = Number(controls.slider.stepdelta), decimals = 0;
+        if (!(step > 0) || step === controls.step) return controls.step;
+        while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        controls.step = step;
+        if (decimals > controls.decimals) controls.decimals = decimals;
+        return step;
     }
 
     function formatValue(value, decimals) {
@@ -487,11 +509,11 @@ try {
     function bindOffsetControls(controls, isX, initial) {
         function commit(value) {
             if (value === null || !isFinite(value)) return;
-            value = snap(clamp(value, -POSITION_LIMIT_MM, POSITION_LIMIT_MM), OFFSET_STEP_MM);
+            value = snap(clamp(value, -POSITION_LIMIT_MM, POSITION_LIMIT_MM), barStep(controls.slider, OFFSET_STEP_MM));
             var delta = (value - (isX ? offsetXmm : offsetYmm)) * MM_TO_PT;
             if (isX) offsetXmm = value;
             else offsetYmm = value;
-            controls.input.text = formatValue(value, 1);
+            controls.input.text = formatValue(value, stepDecimals(barStep(controls.slider, OFFSET_STEP_MM), 1));
             try { controls.slider.value = value; } catch (e) {}
             if (delta === 0 || previewGroup === null) return;
             moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);

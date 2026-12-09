@@ -806,7 +806,7 @@ for (const file of [centerAlignBig, centerAlignSmall]) {
       'function extractCubicRange(cubic, startT, endT)',
       'function drawStationaryBaseline(group, boundaries, colors)',
       'addSliderWithSteps(kRow, kValue, 50, 100, K_STEP)',
-      'setK(Math.round(kSlider.value / K_STEP) * K_STEP)',
+      'setK(Math.round(kSlider.value / barStep(kSlider, K_STEP)) * barStep(kSlider, K_STEP))',
       'var previousCoordinateSystem = app.coordinateSystem',
       'app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM',
       'app.coordinateSystem = previousCoordinateSystem',

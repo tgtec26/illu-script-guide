@@ -401,8 +401,10 @@ function drawIsometricBox() {
                 return;
             }
 
-            var mmValue = Math.round(control.scrollbar.value) * offsetStepMm;
-            control.input.text = mmValue.toFixed(1);
+            // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+            var notch = barStep(control.scrollbar, 1);
+            var mmValue = Math.round(control.scrollbar.value / notch) * notch * offsetStepMm;
+            control.input.text = mmValue.toFixed(stepDecimals(notch * offsetStepMm, 1));
             updatePreview();
         };
 
@@ -414,7 +416,8 @@ function drawIsometricBox() {
             return;
         }
 
-        var step = Math.round(value / offsetStepMm);
+        var notch = barStep(control.scrollbar, 1);
+        var step = Math.round(value / offsetStepMm / notch) * notch;
         step = Math.max(-100 / offsetStepMm, Math.min(100 / offsetStepMm, step));
         control.isSyncing = true;
         control.scrollbar.value = step;
@@ -650,7 +653,7 @@ function drawIsometricBox() {
                 return;
             }
 
-            control.input.text = formatSize(stepToValue(control.scrollbar.value));
+            control.input.text = formatSize(stepToValue(control.scrollbar.value), control.scrollbar);
             updatePreview();
         };
 
@@ -661,14 +664,29 @@ function drawIsometricBox() {
         return parseFloat(String(text).replace(",", "."));
     }
 
-    function formatSize(value) {
-        value = Math.round(value / sizeStepMm) * sizeStepMm;
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계를, 아니면 스크립트의 단계를 돌려준다
+    function barStep(bar, step) {
+        var s = bar ? Number(bar.stepdelta) : 0;
+        return s > 0 ? s : step;
+    }
+
+    // 표시 자릿수도 단계를 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계가 더 잘아지면 그 자릿수까지 보인다
+    function stepDecimals(step, decimals) {
+        while (step > 0 && decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        return decimals;
+    }
+
+    function formatSize(value, bar) {
+        // 스크롤바는 칸 수로 움직인다: 화면 값 덮어쓰기(ui_overrides.json)로 칸 단계를 바꾸면 그만큼 잘게 맞춘다
+        var grid = sizeStepMm * barStep(bar, 1);
+        value = Math.round(value / grid) * grid;
         value = Math.max(sizeStepMm, value);
         return value.toFixed(2);
     }
 
-    function valueToStep(value) {
-        return Math.round(value / sizeStepMm);
+    function valueToStep(value, bar) {
+        var notch = barStep(bar, 1);
+        return Math.round(value / sizeStepMm / notch) * notch;
     }
 
     function stepToValue(step) {
@@ -680,7 +698,7 @@ function drawIsometricBox() {
             return;
         }
 
-        var step = valueToStep(value);
+        var step = valueToStep(value, control.scrollbar);
         step = Math.max(valueToStep(minSliderMm), Math.min(valueToStep(control.maxMm), step));
         control.isSyncing = true;
         control.scrollbar.value = step;

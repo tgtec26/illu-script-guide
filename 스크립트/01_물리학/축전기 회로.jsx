@@ -334,7 +334,11 @@ try {
             reset.helpTip = "처음 값으로 되돌리기";
             function apply(value) {
                 if (isNaN(value)) value = o[ctl.key];
-                value = Math.round(value / ctl.step) * ctl.step;
+                // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 소수 자리로 맞춘다
+                var step = Number(bar.stepdelta);
+                if (!(step > 0)) step = ctl.step;
+                decimals = step < 0.1 ? 2 : (step < 1 ? 1 : 0);
+                value = Math.round(value / step) * step;
                 value = Math.max(ctl.min, Math.min(ctl.max, Number(value.toFixed(decimals))));
                 var delta = value - o[ctl.key];
                 o[ctl.key] = value;

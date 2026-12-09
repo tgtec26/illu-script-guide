@@ -79,7 +79,7 @@ assert.ok(source.includes("copy.translate(target[0] - (b[0] + b[2]) / 2, target[
 // 물체 범위는 선·효과를 뺀 기하 범위, 클리핑 그룹은 마스크 범위
 assert.ok(source.includes("if (child.clipping) return child.geometricBounds;") && !source.includes("visibleBounds"), "object measured by geometric bounds");
 // 스크롤바 드래그가 주는 소수 값을 단위에 맞춘다 (글자 크기 0.5pt)
-assert.ok(source.includes("value = Math.round(value / step) * step;"), "row values snap to their step");
+assert.ok(source.includes("var grid = step * barStep(slider, 1);") && source.includes("value = Math.round(value / grid) * grid;"), "row values snap to their step");
 assert.ok(source.includes('addRow(shapePanel, "굴절률", "index", 1.5, 2, "", 0.05, false)'), "refractive index 1.5~2.0");
 const guide = fs.readFileSync(path.join(root, "docs/assets/app.js"), "utf8");
 assert.ok(guide.includes('id: "lens-mirror"') && guide.includes('file: "01_물리학/렌즈·거울.jsx"'), "guide entry");

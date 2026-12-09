@@ -171,7 +171,7 @@ try {
                 alert(rows[i].label + " 값은 " + rows[i].min + "부터 " + rows[i].max + " 사이로 입력해주세요.");
                 return;
             }
-            rows[i].setter(snap(value, rows[i].step));
+            rows[i].setter(snap(value, rowStep(rows[i])));
         }
         saveSettings();
         dlg.close(1);
@@ -270,7 +270,7 @@ try {
     function bindNumberRow(row, setter, initial) {
         row.setter = setter;
         function commit(value, fromSlider) {
-            value = snap(clamp(value, row.min, row.max), row.step);
+            value = snap(clamp(value, row.min, row.max), rowStep(row));
             setter(value);
             row.input.text = formatValue(value, row.decimals);
             if (!fromSlider) { try { row.slider.value = value; } catch (e) {} }
@@ -283,7 +283,7 @@ try {
         row.input.onChanging = function() {
             var value = parseNumber(row.input.text);
             if (value === null || value < row.min || value > row.max) return;
-            setter(snap(value, row.step));
+            setter(snap(value, rowStep(row)));
             try { row.slider.value = value; } catch (e) {}
             updatePreview();
         };
@@ -551,6 +551,16 @@ try {
 
     function snap(value, step) {
         return Math.round(value / step) * step;
+    }
+
+    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계와 그 단계가 보이는 소수 자리로 줄 기록을 맞춘다
+    function rowStep(controls) {
+        var step = Number(controls.slider.stepdelta), decimals = 0;
+        if (!(step > 0) || step === controls.step) return controls.step;
+        while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-9) decimals++;
+        controls.step = step;
+        if (decimals > controls.decimals) controls.decimals = decimals;
+        return step;
     }
 
     function clamp(value, minimum, maximum) {
