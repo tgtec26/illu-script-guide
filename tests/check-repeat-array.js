@@ -273,6 +273,25 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
     const outward = (at.x * sign * at.nx + at.y * sign * at.ny) > 0;
     assert.ok(outward, `${name} circle: 위 must point outward`);
   }
+  // 닫힌 선은 이음매에서도 평행 곡선이 끊기지 않는다: 첫 걸음과 마지막 걸음이 이웃 걸음과 같은 비율로 늘고 준다.
+  // (시작 샘플의 방향을 한쪽 이웃만으로 잡으면 굽이가 반만 잡혀, 거리를 준 배열의 첫 단위체가 이음매에서 밀린다)
+  for (const [name, ring] of [["counterclockwise", ccw], ["clockwise", cw]]) {
+    for (const base of [2, -2]) {
+      const lengths = g.offsetPolylineLengths(ring, base, base, 0);
+      const last = lengths.length - 1;
+      const factor = (index) => (lengths[index] - lengths[index - 1]) /
+        (ring.samples[index].distance - ring.samples[index - 1].distance);
+      near(factor(1), factor(2), `${name} circle, offset ${base}: the first step past the seam`, 0.005);
+      near(factor(last), factor(last - 1), `${name} circle, offset ${base}: the last step before the seam`, 0.005);
+      // 등간격으로 놓은 단위체의 중심선 거리도 이음매를 넘는 간격까지 같다
+      const layout = g.layoutBySpacing(lengths[last], 2, 0.5, true, 1, 300);
+      const distances = layout.positions.map((position) => g.centerDistanceAt(ring, lengths, position));
+      const step = ring.totalLength / distances.length;
+      near(distances[1] - distances[0], step, `${name} circle, offset ${base}: first gap`, 0.01);
+      near(ring.totalLength - distances[distances.length - 1] + distances[0], step,
+        `${name} circle, offset ${base}: gap across the seam`, 0.01);
+    }
+  }
   // 양 끝이 거의 맞닿은 열린 선은 고리로 본다
   assert.strictEqual(g.isRingLike(false, metrics.samples), false, "a straight line is not a ring");
   assert.strictEqual(g.isRingLike(true, metrics.samples), true, "a closed path is a ring");

@@ -350,7 +350,7 @@ try {
         var previousBase = null;
         var previousTangent = null;
         for (var index = 0; index < samples.length; index++) {
-            var tangent = unitTangentAt(samples, index);
+            var tangent = unitTangentAt(samples, index, metrics.closed);
             var point = offsetSample(samples[index], tangent, offset);
             var basePoint = offsetSample(samples[index], tangent, baseOffset);
             if (index === 0) {
@@ -387,8 +387,8 @@ try {
         return 1 - projected / centerStep;
     }
 
-    function unitTangentAt(samples, index) {
-        var direction = sampleDirection(samples, index);
+    function unitTangentAt(samples, index, closed) {
+        var direction = sampleDirection(samples, index, closed);
         var magnitude = Math.sqrt(direction.x * direction.x + direction.y * direction.y);
         if (magnitude < 0.0001) return {x: 1, y: 0};
         return {x: direction.x / magnitude, y: direction.y / magnitude};
@@ -624,7 +624,9 @@ try {
         var segments = getCubicSegments(path);
         var samples = [];
         var distance = 0;
-        if (segments.length === 0) return {samples: samples, segments: segments, totalLength: distance};
+        // 닫는 구간까지 샘플에 들어갔는지(getCubicSegments와 같은 조건). 이음매의 방향 계산에 쓴다
+        var closed = path.closed && path.pathPoints.length > 2;
+        if (segments.length === 0) return {samples: samples, segments: segments, totalLength: distance, closed: closed};
 
         var firstPoint = cubicPoint(segments[0].p0, segments[0].p1, segments[0].p2, segments[0].p3, 0);
         samples.push({distance: 0, segmentIndex: 0, t: 0, x: firstPoint.x, y: firstPoint.y});
@@ -639,7 +641,7 @@ try {
                 previousPoint = point;
             }
         }
-        return {samples: samples, segments: segments, totalLength: distance};
+        return {samples: samples, segments: segments, totalLength: distance, closed: closed};
     }
 
     // 닫힌 패스는 마지막 앵커에서 첫 앵커로 돌아오는 구간까지 포함한다.
@@ -730,9 +732,16 @@ try {
         };
     }
 
-    function sampleDirection(samples, index) {
+    // closed: 닫힌 선은 첫 샘플과 마지막 샘플이 같은 점이라, 이음매에서는 건너편 이웃으로 방향을 잡는다.
+    // 한쪽 이웃만 쓰면 평행 곡선의 굽이가 반만 잡혀, 거리를 준 배열의 첫 단위체가 이음매에서 밀린다.
+    function sampleDirection(samples, index, closed) {
+        var last = samples.length - 1;
         var before = samples[Math.max(0, index - 1)];
-        var after = samples[Math.min(samples.length - 1, index + 1)];
+        var after = samples[Math.min(last, index + 1)];
+        if (closed && last >= 2) {
+            if (index === 0) before = samples[last - 1];
+            else if (index === last) after = samples[1];
+        }
         return {x: after.x - before.x, y: after.y - before.y};
     }
 
