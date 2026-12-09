@@ -1461,23 +1461,17 @@
           "minimum": 0.1,
           "maximum": 2
         },
-        "wRope": {
-          "type": "number",
-          "default": 0.4,
-          "minimum": 0.1,
-          "maximum": 2
-        },
         "width": {
           "type": "number",
           "default": 50,
           "minimum": 20,
           "maximum": 100
         },
-        "xBreak": {
+        "wRope": {
           "type": "number",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 90
+          "default": 0.4,
+          "minimum": 0.1,
+          "maximum": 2
         },
         "xMarks": {
           "type": "string",
@@ -1498,12 +1492,6 @@
           "default": 0,
           "minimum": 0,
           "maximum": 500
-        },
-        "yBreak": {
-          "type": "number",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 90
         },
         "yMarks": {
           "type": "string",
