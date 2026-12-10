@@ -137,6 +137,8 @@ try {
 
     // 초기 미리보기는 표시 시점(onShow)에 그려야 화면에 보인다
     win.onShow = function() { hideInactivePages(); engine.setPreview(previewCheck.value); };
+    // 옵션이 창 높이 한계보다 길면 탭 페이지만 스크롤한다 (탭 줄과 확인·취소 줄은 늘 보인다). bindTabOrder보다 먼저 건다
+    if (typeof bindPageScroll === "function") bindPageScroll(win, holder);
     if (typeof bindTabOrder === "function") bindTabOrder(win);
     var result = win.show();
     if (result !== 1) engine.clearPreview();

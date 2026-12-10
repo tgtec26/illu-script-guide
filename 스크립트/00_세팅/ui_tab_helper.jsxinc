@@ -81,6 +81,7 @@ function bindTabOrder(win) {
     var confirmButtons = [];
     collectDialogConfirmButtons(win, confirmButtons);
     compactDialog(win);
+    try { addPageScrollBar(win); } catch (scrollError) {}
     try { addApplyButtons(win); } catch (applyError) {}
     unifyPositionStep(win);
     resetUnselectedPositionRows(win);
@@ -370,6 +371,7 @@ function isDialogConfirmTarget(win, control) {
 
 // ---- 대화상자 다이어트 (bindTabOrder가 창을 띄우기 직전에 부른다) ----
 // 스크립트마다 손대지 않고 한 곳에서 줄인다. 줄이기만 하고 늘리지는 않는다.
+// 예외: 옵션 영역을 스크롤하는 창(bindPageScroll)은 높이에 여유가 있어 세로 줄 사이를 COMPACT_ROOMY_GAP으로 넓힌다.
 //  - 창·패널 여백, 그룹 간격
 //  - 스크롤바 폭 118 이하 (R 버튼은 그대로)
 //  - 라벨의 "(단위)"·콜론 제거 (단위는 마우스를 올리면 툴팁으로), 라벨 칸을 글자 폭에 맞춤
@@ -379,6 +381,8 @@ var COMPACT_SLIDER_WIDTH = 118;
 var COMPACT_BUTTON_WIDTH = 64;
 var COMPACT_BUTTON_PAD = 14;   // 글자 좌우 여백 합 (2026-10-09: 28 → 14로 절반)
 var COMPACT_ROW_HEIGHT = 22;
+var COMPACT_ROOMY_GAP = 6;    // 옵션 영역을 스크롤하는 창의 세로 줄 사이·패널 사이
+var compactRoomy = false;     // 지금 다이어트하는 창이 스크롤하는 창인가 (compactDialog가 창마다 정한다)
 var COMPACT_CHECK_BOX = 20;   // 체크박스의 네모와 글자 사이까지 폭 (숫자 행 첫 칸이 체크박스일 때)
 var COMPACT_UNIT = /^(mm|cm|m|pt|px|%|°|deg|s|ms|배|개|회|번|도|단계|줄|칸|N|J|g|kg|K|℃|°C|m\/s|m\/s²)$/;
 var COMPACT_BUTTONS = {"확인": true, "취소": true, "OK": true, "Cancel": true, "적용": true, "닫기": true};
@@ -386,6 +390,7 @@ var COMPACT_BUTTONS = {"확인": true, "취소": true, "OK": true, "Cancel": tru
 function compactDialog(win) {
     try {
         if ($.global.__noCompact) return;
+        compactRoomy = !!win.__pageScroll;
         try {
             var wm = win.margins;
             win.margins = [Math.min(wm[0], 8), Math.min(wm[1], 8), Math.min(wm[2], 8), Math.min(wm[3], 8)];
@@ -453,11 +458,13 @@ function compactWalk(container) {
             if (child.type === "panel") {
                 compactPanelTitle(child);
                 var m = child.margins;
-                child.margins = [Math.min(m[0], 8), Math.max(12, Math.min(m[1], 14)), Math.min(m[2], 8), Math.min(m[3], 3)];
-                if (child.spacing > 1) child.spacing = 1;
+                child.margins = [Math.min(m[0], 8), Math.max(12, Math.min(m[1], 14)), Math.min(m[2], 8), Math.min(m[3], compactRoomy ? COMPACT_ROOMY_GAP : 3)];
+                if (compactRoomy) child.spacing = COMPACT_ROOMY_GAP;
+                else if (child.spacing > 1) child.spacing = 1;
             } else if (child.type === "group") {
                 var limit = child.orientation === "row" ? 6 : 1;
-                if (child.spacing > limit) child.spacing = limit;
+                if (compactRoomy && child.orientation === "column") child.spacing = COMPACT_ROOMY_GAP;
+                else if (child.spacing > limit) child.spacing = limit;
             } else if (child.type === "scrollbar") {
                 // 이미 레이아웃이 잡힌 창은 preferredSize만으로는 줄지 않아 maximumSize도 건다
                 if (child.preferredSize.width > COMPACT_SLIDER_WIDTH) {
@@ -629,7 +636,7 @@ function bindPanelFolds(win) {
         }
     }
     walk(win, "");
-    if (!panels.length) return;
+    if (!panels.length && !win.__pageScroll) return;
     win.__foldPanels = panels;
     bindFoldPageResize(win);
     var show = win.onShow;
@@ -730,8 +737,19 @@ function resizeFoldDialog(win) {
         }
         win.size = [tabbed ? 10 : win.size.width, 10];
         win.layout.layout(true);
+        // 옵션 영역 스크롤: 틀 높이나 스크롤바 표시가 바뀌었으면 숨긴 페이지 처리부터 한 번 더 잡는다
+        if (fitPageScroll(win)) {
+            syncFoldPageHeights(win);
+            if (tabbed) {
+                restoreFoldNaturalWidths(win);
+                syncFoldPageHeights(win);
+            }
+            win.size = [tabbed ? 10 : win.size.width, 10];
+            win.layout.layout(true);
+        }
         if (tabbed && win.__foldStretch && stretchToRightEdge(win.__foldStretch.targets, win.__foldStretch.probes)) win.layout.layout(true);
         if (tabbed) refreshFoldScrollbars(win);
+        placePageScroll(win);
     } catch (layoutError) {}
     finally { win.__foldResizing = false; }
 }
@@ -857,6 +875,142 @@ function syncFoldPageHeights(win) {
         stack.preferredSize.height = -1;
         stack.preferredSize.width = -1;
     }
+}
+
+// ---- 옵션 영역 스크롤 (2026-12-10) ----
+// ScriptUI에는 스크롤되는 패널이 없다. 겹쳐 쌓은 탭 페이지(stack 그룹)를 높이를 제한한 틀로 쓰고,
+// 넘치는 페이지를 틀 안에서 위아래로 옮긴다(틀이 넘친 부분을 가린다). 틀 밖의 탭 줄과 확인·취소 줄은 늘 보인다.
+// 사용: 창을 다 만든 뒤 bindTabOrder(win) 전에 bindPageScroll(win, holder). holder는 페이지 그룹만 담은 stack 그룹이다.
+//  - 창 높이가 pageScrollWindowLimit()을 넘는 탭에서만 세로 스크롤바가 나오고, 그때 페이지 오른쪽에 스크롤바 자리를 비운다.
+//  - 스크롤바는 holder의 맨 끝 자식으로, 요소 목록(uiCatalogAndOverrides)을 만든 뒤에 단다. 그래서 기존 요소의 순번
+//    (대화상자 요소 편집의 경로, 접기 저장 키)이 바뀌지 않고 목록에도 들어가지 않는다.
+//  - 스크롤바 자리(host)는 접기 쪽에서 보면 탭 페이지 하나다. 숨기면 숨긴 페이지처럼 크기가 0이 되고 보이면 되돌아온다.
+//  - 레이아웃을 다시 잡으면 페이지가 맨 위로 돌아가므로 resizeFoldDialog가 끝에서 보던 자리로 되돌린다. 자리는 탭마다 기억한다.
+//  - 입력칸이 포커스를 받으면(탭 키) 그 칸이 보이는 데까지 따라간다. 마우스 휠은 ScriptUI가 받지 못한다.
+//  - 높이에 여유가 생기므로 이 창은 세로 줄 사이를 넓힌다 (compactWalk의 COMPACT_ROOMY_GAP).
+// 끄려면 $.global.__noPageScroll = true (검증용).
+var PAGE_SCROLL_MAX_WINDOW = 900;   // 화면이 커도 창은 이 높이까지 (1단 배치 규칙의 창 높이)
+var PAGE_SCROLL_FRAME = 40;         // 화면에서 쓸 수 있는 높이에서 빼는 제목 줄과 여유
+var PAGE_SCROLL_MIN_VIEW = 120;
+var PAGE_SCROLL_BAR = 16;
+var PAGE_SCROLL_GUTTER = 20;        // 스크롤바 폭 + 왼쪽 틈
+var PAGE_SCROLL_STEP = 28;          // 화살표 한 번에 한 줄
+
+function bindPageScroll(win, holder) {
+    if (win.__pageScroll || $.global.__noPageScroll) return;
+    win.__pageScroll = {holder: holder, limit: pageScrollWindowLimit(), pages: [], host: null, bar: null};
+    // 최대 높이의 기본값은 화면 크기라, 풀지 않으면 화면보다 긴 페이지는 아래가 잘린다
+    for (var i = 0; i < holder.children.length; i++) {
+        win.__pageScroll.pages.push(holder.children[i]);
+        holder.children[i].maximumSize.height = 20000;
+    }
+}
+
+// 창이 넘지 않을 높이. 주 화면에서 쓸 수 있는 높이에 맞추되 PAGE_SCROLL_MAX_WINDOW를 넘지 않는다.
+// 일러 2027(Mac, 2026-12-10 측정)의 $.screens는 메뉴 막대·독을 뺀 영역을 절반 값으로 준다(1280×800 화면 → 0,27,640,385).
+// 그래서 Mac은 두 배로 읽는다. 절반이 아닌 환경이면 화면보다 크게 읽혀 PAGE_SCROLL_MAX_WINDOW로 떨어진다(예전과 같은 높이).
+function pageScrollWindowLimit() {
+    var limit = PAGE_SCROLL_MAX_WINDOW;
+    try {
+        var screens = $.screens, screen = screens[0];
+        for (var i = 0; i < screens.length; i++) if (screens[i].primary) screen = screens[i];
+        var usable = Math.abs(screen.bottom - screen.top);
+        if (File.fs === "Macintosh") usable *= 2;
+        usable -= PAGE_SCROLL_FRAME;
+        if (usable >= 300 && usable < limit) limit = usable;
+    } catch (e) {}
+    return limit;
+}
+
+function addPageScrollBar(win) {
+    var state = win.__pageScroll;
+    if (!state || state.bar) return;
+    var host = state.holder.add("group");
+    host.alignment = ["right", "fill"];
+    host.margins = 0;
+    var bar = host.add("scrollbar", undefined, 0, 0, 100);
+    bar.preferredSize = [PAGE_SCROLL_BAR, 60];
+    bar.alignment = ["right", "fill"];
+    bar.stepdelta = PAGE_SCROLL_STEP;
+    host.visible = false;
+    state.host = host;
+    state.bar = bar;
+    bar.onChanging = bar.onChange = function() { setPageScroll(win, shownScrollPage(state), bar.value); };
+    for (var i = 0; i < state.pages.length; i++) {
+        var inputs = [];
+        collectEditTexts(state.pages[i], inputs);
+        for (var k = 0; k < inputs.length; k++) inputs[k].addEventListener("focus", makePageScrollFollow(win, state.pages[i], inputs[k]));
+    }
+}
+
+function shownScrollPage(state) {
+    for (var i = 0; i < state.pages.length; i++) if (state.pages[i].visible) return state.pages[i];
+    return null;
+}
+
+// 레이아웃을 잡은 직후에 부른다. 틀 높이 제한, 스크롤바 표시, 페이지 오른쪽의 스크롤바 자리를 맞춘다.
+// 바뀐 것이 있으면 true (레이아웃을 다시 잡아야 한다)
+function fitPageScroll(win) {
+    var state = win.__pageScroll;
+    if (!state || !state.bar) return false;
+    var holder = state.holder, page = shownScrollPage(state), changed = false;
+    if (!page) return false;
+    // 틀은 제한에 걸려도 페이지는 원래 높이로 남는다. 창 높이 − 틀 높이(탭 줄·확인 줄·여백)는 제한과 상관없이 같다
+    var view = Math.max(PAGE_SCROLL_MIN_VIEW, state.limit - (win.size.height - holder.size.height));
+    if (holder.maximumSize.height !== view) {
+        holder.maximumSize.height = view;
+        changed = true;
+    }
+    var need = page.size.height > view;
+    if (state.host.visible !== need) {
+        state.host.visible = need;
+        changed = true;
+    }
+    if (!!page.__scrollGutter !== need) {
+        var m = page.margins;
+        page.margins = [m[0], m[1], m[2] + (need ? PAGE_SCROLL_GUTTER : -PAGE_SCROLL_GUTTER), m[3]];
+        page.__scrollGutter = need;
+        changed = true;
+    }
+    return changed;
+}
+
+// 레이아웃이 페이지를 맨 위로 돌려놓은 뒤에 부른다. 스크롤 범위를 맞추고 보던 자리로 되돌린다
+function placePageScroll(win) {
+    var state = win.__pageScroll;
+    if (!state || !state.bar) return;
+    var page = shownScrollPage(state);
+    if (!page) return;
+    var view = state.holder.size.height, over = page.size.height - view;
+    if (over > 0) {
+        state.bar.maxvalue = over;
+        state.bar.jumpdelta = Math.max(PAGE_SCROLL_STEP, view - PAGE_SCROLL_STEP);
+    }
+    setPageScroll(win, page, page.__scrollY || 0);
+}
+
+function setPageScroll(win, page, value) {
+    var state = win.__pageScroll;
+    if (!page) return;
+    var over = Math.max(0, page.size.height - state.holder.size.height);
+    var y = Math.round(Math.max(0, Math.min(over, value)));
+    page.__scrollY = y;
+    page.location.y = 0 - y;
+    if (Math.abs(state.bar.value - y) >= 1) state.bar.value = y;
+}
+
+function makePageScrollFollow(win, page, input) {
+    return function() {
+        var state = win.__pageScroll;
+        if (!state.host.visible || !page.visible) return;
+        var y = 0, c = input;
+        while (c && c !== page) { y += c.location.y; c = c.parent; }
+        var view = state.holder.size.height, top = page.__scrollY || 0;
+        if (y - PAGE_SCROLL_STEP < top) top = y - PAGE_SCROLL_STEP;
+        else if (y + input.size.height + PAGE_SCROLL_STEP > top + view) top = y + input.size.height + PAGE_SCROLL_STEP - view;
+        else return;
+        setPageScroll(win, page, top);
+    };
 }
 
 // ---- 좌우 여백 맞추기 (bindTabOrder가 부른다, 2026-10-14) ----
