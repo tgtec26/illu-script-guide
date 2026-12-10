@@ -1,4 +1,4 @@
-// 그래프·표.jsx 축 탭: 'Y축 2개'(L자 오른쪽 끝에 Y축을 하나 더) 검사. 오른쪽 Y축의 옵션은 왼쪽과 따로 움직인다
+// 그래프·표.jsx 축 탭: 'Y축 2개'(오른쪽 끝에 Y축을 하나 더) 검사. L자와 사각형에 모두 켤 수 있고, 오른쪽 Y축의 옵션은 왼쪽과 따로 움직인다
 // 모양은 2026학년도 수능 생명과학Ⅱ 16번 그래프와 같다: X축 화살촉 끝이 오른쪽 Y축에 닿고, 오른쪽 0은 X축 높이에 놓인다
 const assert = require('node:assert/strict');
 const { MM, X_LENGTH, Y_LENGTH, near, openAxisTab } = require('./axis-tab-harness');
@@ -6,9 +6,9 @@ const { MM, X_LENGTH, Y_LENGTH, near, openAxisTab } = require('./axis-tab-harnes
 const ARROW_MARGIN = 3 * MM;
 // 왼쪽 Y: 눈금 5개, 1부터 1씩, 간격 1mm / X: 눈금 4개, 10부터 10씩 / 범례 시간·거리 / 원점 0·화살촉 켬
 function settings(changes = {}, right = {}) {
-    const o = { yCount: 5, xGrid: 0, yGrid: 0, box: 0, arrow: 1, legendCenter: 0, xBreak: 0, yBreak: 0, width: 1.13, ...changes };
+    const o = { yCount: 5, xCount: 4, xGrid: 0, yGrid: 0, box: 0, arrow: 1, legendCenter: 0, xBreak: 0, yBreak: 0, width: 1.13, ...changes };
     const r = { on: 1, count: 4, start: 20, step: 20, offset: '0.5', grid: 0, legend: '속력', zero: 1, breakAt: 0, ...right };
-    return ['v12', o.yCount, 1, 1, 1, 4, 10, 10, 1, 1, '시간', '거리', 1, 1, o.arrow, o.box, o.legendCenter, o.xGrid, o.yGrid, 0, 0, 100, 3,
+    return ['v12', o.yCount, 1, 1, 1, o.xCount, 10, 10, 1, 1, '시간', '거리', 1, 1, o.arrow, o.box, o.legendCenter, o.xGrid, o.yGrid, 0, 0, 100, 3,
         o.xBreak, o.yBreak, o.width, r.on, r.count, r.start, r.step, r.offset, r.grid, r.legend, r.zero, r.breakAt].join('|');
 }
 function draw(saved) {
@@ -116,6 +116,33 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
     assert.equal(draw(settings({ yGrid: 1, yCount: 4 }, { grid: 1 })).grid.length, 4);
 }
 
+// 사각형 + Y축 2개: 오른쪽 변이 Y축이다. 선을 겹쳐 긋지 않고, 화살촉·축 생략 없이 눈금을 모서리까지 편다
+{
+    const box = { box: 1, yBreak: 30 };
+    const d = draw(settings(box, { breakAt: 60 }));
+    const isEdge = (line) => line.points.length === 2 && line.points.every((p) => Math.abs(p[0] - X_LENGTH) < 1e-6) && Math.abs(line.points[0][1] - line.points[1][1]) > 2 * MM;
+    assert.equal(d.g.items.filter((line) => line.closed && line.points.length === 4).length, 1, '사각형 하나');
+    assert.equal(d.g.items.filter(isEdge).length, 0, '오른쪽 변에 겹친 선');
+    assert.equal(d.heads.length, 0);
+    assert.deepEqual(d.tab.waves(), { x: [], y: [], right: [] });
+    assert.equal(d.leftTicks.length, 6); assert.equal(d.rightTicks.length, 5);
+    sorted(d.leftTicks).forEach((y, i) => near(y, Y_LENGTH / 5 * i, `사각형 왼쪽 눈금 ${i}`));
+    sorted(d.rightTicks).forEach((y, i) => near(y, Y_LENGTH / 4 * i, `사각형 오른쪽 눈금 ${i}`));
+    assert.deepEqual(texts(d.right), ['20', '40', '60', '80', '속력', '0']);
+    assert.deepEqual(texts(d.left), texts(draw(settings(box, { on: 0 })).left));
+    assert.equal(draw(settings(box, { grid: 1 })).grid.length, 3, '맨 위는 사각형 변이라 긋지 않는다');
+
+    // X축 마지막 숫자가 오른쪽 모서리 아래에 온다: 오른쪽 0은 그 숫자에서 0.5mm 위로 띄운다. 숫자가 없으면 X축 높이 그대로
+    const zero = d.right.find((t) => t.contents === '0').bounds();
+    const lastX = d.g.texts.find((t) => t.contents === '40' && t.left < X_LENGTH).bounds();
+    near((lastX[0] + lastX[2]) / 2, X_LENGTH, 'X축 마지막 숫자');
+    near(zero[3] - lastX[1], 0.5 * MM, '오른쪽 0과 X축 마지막 숫자 사이');
+    const noX = draw(settings({ box: 1, xCount: 0 })).right.find((t) => t.contents === '0').bounds();
+    near((noX[1] + noX[3]) / 2, 0, 'X 숫자가 없을 때 오른쪽 0');
+    const saved = settings(box, { breakAt: 60 });
+    assert.equal(d.tab.saved(), saved);
+}
+
 // 저장: 다시 열어도 같다. 오른쪽 축이 없던 저장값(v11)은 L자로 열고 오른쪽 칸은 처음 값
 {
     const saved = settings({ yBreak: 30 }, { breakAt: 60, grid: 1, zero: 0 });
@@ -126,18 +153,18 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
     assert.equal(d.tab.panel('오른쪽 Y축').enabled, false);
     assert.deepEqual(d.tab.saved().split('|').slice(0, 26), ['v12', ...old.split('|').slice(1)]);
     assert.deepEqual(d.tab.saved().split('|').slice(26), ['0', '5', '1', '1', '1', '0', '속력', '1', '0']);
-    // 사각형 유지에는 오른쪽 Y축 옵션이 끼어들지 않는다
+    // Y축 2개를 끈 사각형에는 오른쪽 Y축 옵션이 끼어들지 않는다
     assert.equal(draw(settings({ box: 1 }, { on: 0, breakAt: 50, grid: 1 })).right.length, 0);
 }
 
-// 창: 형태를 누르면 바로 바뀌고, 오른쪽 칸의 잘못된 숫자는 Y축 2개일 때만 막는다
+// 창: 'Y축 2개'는 형태(L자·사각형)와 따로 켜고 끈다. 오른쪽 칸의 잘못된 숫자는 Y축 2개일 때만 막는다
 {
     const tab = openAxisTab(settings({}, { on: 0 }));
     const [, lShape, box, double] = tab.page.children[0].children;
-    assert.deepEqual([lShape.value, box.value, double.value, double.text], [true, false, false, 'Y축 2개']);
+    assert.deepEqual([lShape.value, box.value, double.value, double.text, double.type], [true, false, false, 'Y축 2개', 'checkbox']);
     tab.row('오른쪽 Y축', '시작 숫자').input.text = '가';
     assert.equal(tab.engine.commit(), true);
-    lShape.value = false; double.value = true; double.onClick();
+    double.value = true; double.onClick();
     assert.equal(tab.panel('오른쪽 Y축').enabled, true);
     assert.equal(tab.engine.commit(), false);
     assert.equal(tab.alerts.length, 1);
@@ -149,5 +176,11 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
     assert.equal(at.input.text, '40'); assert.equal(tab.waves().right.length, 2); assert.equal(tab.waves().y.length, 0);
     at.reset.onClick();
     assert.equal(at.input.text, '0'); assert.equal(tab.waves().right.length, 0);
+    lShape.value = false; box.value = true; box.onClick();
+    assert.equal(double.value, true); assert.equal(tab.panel('오른쪽 Y축').enabled, true);
+    assert.ok(tab.last().items.some((line) => line.closed)); assert.ok(texts(tab.last().texts).includes('-5'));
+    double.value = false; double.onClick();
+    assert.equal(box.value, true); assert.equal(tab.panel('오른쪽 Y축').enabled, false);
+    assert.ok(!texts(tab.last().texts).includes('-5'));
 }
-console.log('PASS: two Y axes (shape, independent ticks, labels, legend, zero, breaks, grid, settings, dialog)');
+console.log('PASS: two Y axes (L and box shape, independent ticks, labels, legend, zero, breaks, grid, settings, dialog)');

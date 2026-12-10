@@ -301,8 +301,8 @@ function graphBreakMark(value, across, alongX) {
             shapeGroup.add("statictext", undefined, "형태:");
             var axisShapeRadio = shapeGroup.add("radiobutton", undefined, "축 2개 (L자 + 화살촉)");
             var boxShapeRadio = shapeGroup.add("radiobutton", undefined, "사각형 유지");
-            var rightShapeRadio = shapeGroup.add("radiobutton", undefined, "Y축 2개");
-            rightShapeRadio.helpTip = "L자의 오른쪽 끝에 Y축을 하나 더 세운다. 옵션은 '오른쪽 Y축' 패널에서 왼쪽과 따로 정한다";
+            var rightAxisCheck = shapeGroup.add("checkbox", undefined, "Y축 2개");
+            rightAxisCheck.helpTip = "오른쪽 끝에 Y축을 하나 더 세운다(사각형은 오른쪽 변이 Y축이 된다). 옵션은 '오른쪽 Y축' 패널에서 왼쪽과 따로 정한다";
             axisShapeRadio.value = true;
 
             // 0 = 그 축에 눈금 없음
@@ -535,7 +535,7 @@ function graphBreakMark(value, across, alongX) {
             function updateArrowEnabled() {
                 // 사각형 유지 모드에서는 축 끝이 없어 화살표를 붙일 수 없다
                 arrowCheck.enabled = !boxShapeRadio.value;
-                rightPanel.enabled = rightShapeRadio.value;
+                rightPanel.enabled = rightAxisCheck.value;
                 headShapeList.enabled = arrowCheck.enabled;
                 headScaleInput.enabled = arrowCheck.enabled;
                 headScaleSlider.enabled = arrowCheck.enabled;
@@ -550,7 +550,7 @@ function graphBreakMark(value, across, alongX) {
 
             axisShapeRadio.onClick = onOptionChanged;
             boxShapeRadio.onClick = onOptionChanged;
-            rightShapeRadio.onClick = onOptionChanged;
+            rightAxisCheck.onClick = onOptionChanged;
             for (var rb = 0; rb < yBtns.length; rb++) {
                 yBtns[rb].onClick = updatePreview;
                 xBtns[rb].onClick = updatePreview;
@@ -643,7 +643,7 @@ function graphBreakMark(value, across, alongX) {
                     parseNumber(yStartInput.text),
                     parseNumber(yStepInput.text)
                 ];
-                if (rightShapeRadio.value) values.push(parseNumber(rightStartInput.text), parseNumber(rightStepInput.text));
+                if (rightAxisCheck.value) values.push(parseNumber(rightStartInput.text), parseNumber(rightStepInput.text));
                 for (var v = 0; v < values.length; v++) {
                     if (values[v] === null) {
                         if (showAlert) alert("시작 숫자와 간격을 숫자로 입력해주세요.");
@@ -674,7 +674,7 @@ function graphBreakMark(value, across, alongX) {
                 useYGrid = yGridCheck.value;
                 useArrow = arrowCheck.value && !useBox;
                 legendAtCenter = legendCenterRadio.value;
-                useRight = rightShapeRadio.value;
+                useRight = rightAxisCheck.value;
                 if (useRight) {
                     rightStart = values[4];
                     rightStep = values[5];
@@ -793,7 +793,7 @@ function graphBreakMark(value, across, alongX) {
                 // 축: L자(위쪽 끝 → 원점 → 오른쪽 끝) 또는 사각형 상자
                 var xGap = useBox ? null : graphAxisGap(originX, rightX, breaks[0], breakWidth);
                 var yGap = useBox ? null : graphAxisGap(originY, topY, breaks[1], breakWidth);
-                var rightGap = useRight ? graphAxisGap(originY, topY, breaks[2], breakWidth) : null;
+                var rightGap = useRight && !useBox ? graphAxisGap(originY, topY, breaks[2], breakWidth) : null;
                 var axis = group.pathItems.add();
                 if (useBox) {
                     axis.setEntirePath([
@@ -847,8 +847,8 @@ function graphBreakMark(value, across, alongX) {
                     splitAxis(true, originX, rightX, originY, xGap);
                     splitAxis(false, originY, topY, originX, yGap);
                 }
-                // 오른쪽 Y축: X축 화살촉 끝이 닿는 자리에 세운다
-                if (useRight) splitAxis(false, originY, topY, rightX, rightGap);
+                // 오른쪽 Y축: X축 화살촉 끝이 닿는 자리에 세운다. 사각형은 오른쪽 변이 그대로 Y축이다
+                if (useRight && !useBox) splitAxis(false, originY, topY, rightX, rightGap);
 
                 // 보조선: 80K 파선. 눈금 위치를 따라 반대쪽 끝까지 긋는다
                 var gridLineGroup = group.groupItems.add();
@@ -913,6 +913,10 @@ function graphBreakMark(value, across, alongX) {
                         var placedLeft = anchorX - yLabelOffset - (glyphRight - gb[0]);
                         if (yLabelLeftmost === null || placedLeft < yLabelLeftmost) yLabelLeftmost = placedLeft;
                     } else if (alignMode === "right") {
+                        // 사각형은 X축 마지막 숫자가 오른쪽 모서리 아래에 온다. 오른쪽 0이 닿지 않게 그 숫자에서 0.5mm 위로 띄운다
+                        if (useBox && xCount > 0) {
+                            anchorY = Math.max(anchorY, originY - xLabelOffset + 0.5 * mmToPt + (glyphTop - gb[3]) / 2);
+                        }
                         tf.left = tf.left + (anchorX + rightLabelOffset - gb[0]);
                         tf.top = tf.top + (anchorY - glyphCenterY);
                         var placedRight = anchorX + rightLabelOffset + (glyphRight - gb[0]);
@@ -1131,7 +1135,7 @@ function graphBreakMark(value, across, alongX) {
                     headShape,
                     breaks[0], breaks[1],
                     breakWidth,
-                    rightShapeRadio.value ? "1" : "0",
+                    rightAxisCheck.value ? "1" : "0",
                     getSelectedCount(rightBtns),
                     rightStartInput.text,
                     rightStepInput.text,
@@ -1178,8 +1182,8 @@ function graphBreakMark(value, across, alongX) {
                     zeroCheck.value = (p[13] === "1");
                     arrowCheck.value = (p[14] === "1");
                     boxShapeRadio.value = (p[15] === "1");
-                    rightShapeRadio.value = (p[26] === "1" && version === "v12");
-                    axisShapeRadio.value = !boxShapeRadio.value && !rightShapeRadio.value;
+                    rightAxisCheck.value = (p[26] === "1" && version === "v12");
+                    axisShapeRadio.value = !boxShapeRadio.value;
                     legendCenterRadio.value = (p[16] === "1");
                     legendEndRadio.value = !legendCenterRadio.value;
                     xGridCheck.value = (p[17] === "1");
