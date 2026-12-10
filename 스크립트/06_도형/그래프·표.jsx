@@ -271,6 +271,7 @@ function graphBreakMark(value, across, alongX) {
 
             var tickFont = app.textFonts.getByName("GSMediumB1");
             var legendFont = getFont("SpoqaHanSansNeo-Regular");
+            var mathFont = getFont("HancomEQN") || getFont("HancomEQN-Regular");
 
             // readOptions()가 채우는 옵션 값들
             var xCount = 5, yCount = 5;
@@ -937,10 +938,34 @@ function graphBreakMark(value, across, alongX) {
                     return tf;
                 }
 
+                // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+                // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+                function legendGlyphs(text) {
+                    return text.replace(/[°˘]C/g, "℃").replace(/[°˘]F/g, "℉").replace(/°/g, "˘")
+                        .replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
+                }
+
+                // 범례의 from~to 글자 서체: 한글은 그대로 두고 영문·숫자·기호는 GSMediumB1, 온도 단위 ℃와 ASCII 밖의 기호(² Ω · ±)는 HancomEQN
+                // (GSMediumB1은 ASCII 밖의 자리에 첨자가 들어 있다: ·는 위 첨자 9, µ는 아래 첨자 m).
+                // GSMediumB1은 기준선을 0.5pt 올려 옆 글자와 높이를 맞춘다. 세로로 선 글자(flat이 아님)는 옆으로 밀리므로 올리지 않는다
+                function setLegendFonts(tf, from, to, flat) {
+                    var text = tf.contents;
+                    for (var i = from; i < to; i++) {
+                        var ch = text.charAt(i);
+                        var attrs = tf.textRange.characters[i].characterAttributes;
+                        if (/[!-~˘]/.test(ch)) {
+                            attrs.textFont = tickFont;
+                            attrs.baselineShift = flat ? 0.5 : 0;
+                        } else if (mathFont !== null && /[\u00A1-\u03FF\u2010-\u214F\u2190-\u22FF]/.test(ch)) {
+                            attrs.textFont = mathFont;
+                        }
+                    }
+                }
+
                 // Y 범례(세로쓰기, ;는 세로줄 나눔)의 괄호: 한글 없는 단위 괄호 (℃)·(m/s)는 좌우 괄호째 가로 한 줄로 눕히고,
                 // 한글이 든 괄호 (상댓값)은 세로쓰기 괄호 ︵ ︶로 바꾼다 (다른 스크립트의 legendRows와 같은 규칙)
                 function createVerticalLegend(text) {
-                    var title = text.replace(/;/g, "\r");
+                    var title = legendGlyphs(text).replace(/;/g, "\r");
                     var unitPattern = /[（(][^（()）\r\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]+[）)]/g;
                     var units = [], contents = "", from = 0, match;
                     function turnBrackets(part) { return part.replace(/[（(]/g, "︵").replace(/[）)]/g, "︶"); }
@@ -950,13 +975,16 @@ function graphBreakMark(value, across, alongX) {
                         units.push([match.index, from]);
                     }
                     var tf = createLegendText(contents + turnBrackets(title.substring(from)), legendFont, true);
+                    setLegendFonts(tf, 0, title.length, false);
                     var widest = 0;
                     for (var u = 0; u < units.length; u++) {
+                        setLegendFonts(tf, units[u][0], units[u][1], true);
                         for (var k = units[u][0]; k < units[u][1]; k++) {
                             tf.textRange.characters[k].characterAttributes.baselineDirection = BaselineDirectionType.TateChuYoko;
                         }
                         if (title.indexOf("\r") < 0) continue;
                         var flat = createLegendText(title.substring(units[u][0], units[u][1]), legendFont, false);
+                        setLegendFonts(flat, 0, units[u][1] - units[u][0], true);
                         var fb = glyphBounds(flat);
                         flat.remove();
                         widest = Math.max(widest, fb[2] - fb[0]);
@@ -1020,7 +1048,8 @@ function graphBreakMark(value, across, alongX) {
                     var yLegendBase = (yLabelLeftmost === null) ? (originX - yLabelOffset) : yLabelLeftmost;
 
                     if (xLegendText !== "") {
-                        var xLegend = createLegendText(xLegendText, legendFont, false);
+                        var xLegend = createLegendText(legendGlyphs(xLegendText), legendFont, false);
+                        setLegendFonts(xLegend, 0, xLegend.contents.length, true);
                         var xb = glyphBounds(xLegend);
                         // 끝: X축 오른쪽 끝 정렬 / 중앙: 축 가운데 정렬. 숫자줄 아래로 간격만큼
                         var xLegendLeft = legendAtCenter

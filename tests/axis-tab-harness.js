@@ -50,12 +50,16 @@ function group() {
 // 글자 윤곽: 가로쓰기는 글자마다 폭 4·높이 6. 세로쓰기는 글자마다 폭 8·높이 8이고, 가로로 눕힌 글자(TateChuYoko)는
 // 이어진 것끼리 한 칸(높이 8)에 글자마다 폭 4로 놓인다. 세로줄(\r)은 왼쪽으로 행간(자동이면 9.6)만큼씩 간다
 function textFrame(contents = '', left = 0, top = 0, orientation = null, attributes = {}, flat = []) {
-    const frame = { contents, left, top, orientation, flat };
+    const frame = { contents, left, top, orientation, flat, fonts: [], shifts: [] };
     frame.textRange = {
         characterAttributes: attributes,
         get characters() {
             return [...frame.contents].map((c, i) => ({
-                characterAttributes: { set baselineDirection(value) { frame.flat[i] = value === 'tate-chu-yoko'; } },
+                characterAttributes: {
+                    set baselineDirection(value) { frame.flat[i] = value === 'tate-chu-yoko'; },
+                    set textFont(value) { frame.fonts[i] = value; },
+                    set baselineShift(value) { frame.shifts[i] = value; },
+                },
                 remove() { frame.contents = frame.contents.slice(0, i) + frame.contents.slice(i + 1); },
             }));
         },
