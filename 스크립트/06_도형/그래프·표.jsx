@@ -213,7 +213,7 @@ function graphBreakMark(value, across, alongX) {
             ];
             var HEAD_SCALE_RANGE = [30, 300];
             var headShape = 3;
-            var breaks = [0, 0];
+            var breaks = [0, 0, 0];   // 가로, 세로(왼쪽), 오른쪽 Y축
             var BREAK_WIDTH_MM = {initial: 1.13, min: 0.5, max: 10};
             var breakWidth = BREAK_WIDTH_MM.initial;
             var headScale = 100;
@@ -278,6 +278,8 @@ function graphBreakMark(value, across, alongX) {
             var xLabelOffset = 0, yLabelOffset = 0;
             var useLegend = true, useZero = true, useArrow = true;
             var useBox = false, useXGrid = false, useYGrid = false;
+            var useRight = false, useRightGrid = false, useRightZero = true;
+            var rightCount = 5, rightStart = 1, rightStep = 1, rightLabelOffset = 0, rightLegendText = "";
             var legendAtCenter = false;
             var xLegendText = "", yLegendText = "";
             var legendGap = 1 * mmToPt;
@@ -299,6 +301,8 @@ function graphBreakMark(value, across, alongX) {
             shapeGroup.add("statictext", undefined, "형태:");
             var axisShapeRadio = shapeGroup.add("radiobutton", undefined, "축 2개 (L자 + 화살촉)");
             var boxShapeRadio = shapeGroup.add("radiobutton", undefined, "사각형 유지");
+            var rightShapeRadio = shapeGroup.add("radiobutton", undefined, "Y축 2개");
+            rightShapeRadio.helpTip = "L자의 오른쪽 끝에 Y축을 하나 더 세운다. 옵션은 '오른쪽 Y축' 패널에서 왼쪽과 따로 정한다";
             axisShapeRadio.value = true;
 
             // 0 = 그 축에 눈금 없음
@@ -442,22 +446,26 @@ function graphBreakMark(value, across, alongX) {
 
             var breakPanel = dlg.add("panel", undefined, "축 생략");
             breakPanel.alignChildren = "left";
-            function addBreakInput(label, index) {
-                var row = breakPanel.add("group");
+            function addBreakInput(parent, label, index) {
+                var row = parent.add("group");
                 row.add("statictext", undefined, label);
                 var input = row.add("edittext", undefined, "0"); input.characters = 4;
                 var slider = row.add("scrollbar", undefined, 0, 0, 90); slider.preferredSize.width = 118;
                 input.helpTip = slider.helpTip = "원점으로부터의 위치(%). 0이면 생략 안 함.";
+                var reset = row.add("button", undefined, "R");
+                reset.preferredSize.width = 34;
+                reset.helpTip = "처음 값으로 되돌리기";
                 function set(value) {
                     breaks[index] = Math.round(Math.max(0, Math.min(90, value || 0)));
                     input.text = String(breaks[index]); slider.value = breaks[index];
                 }
                 input.onChange = function() { set(parseNumber(input.text)); updatePreview(); };
                 slider.onChanging = slider.onChange = function() { set(slider.value); updatePreview(); };
+                reset.onClick = function() { set(0); updatePreview(); };
                 return set;
             }
-            var setXBreak = addBreakInput("가로", 0), setYBreak = addBreakInput("세로", 1);
-            // 폭은 두 축이 같이 쓴다
+            var setXBreak = addBreakInput(breakPanel, "가로", 0), setYBreak = addBreakInput(breakPanel, "세로", 1);
+            // 폭은 모든 축이 같이 쓴다
             var breakWidthRow = breakPanel.add("group");
             breakWidthRow.add("statictext", undefined, "폭");
             var breakWidthInput = breakWidthRow.add("edittext", undefined, String(breakWidth));
@@ -466,7 +474,7 @@ function graphBreakMark(value, across, alongX) {
             breakWidthSlider.preferredSize.width = 118;
             breakWidthSlider.stepdelta = 0.1;
             breakWidthSlider.jumpdelta = 1;
-            breakWidthInput.helpTip = breakWidthSlider.helpTip = "생략 표시의 폭(mm): 물결 두 개 사이의 간격. 가로축과 세로축에 똑같이 적용하고, 축 길이의 절반까지 넓어진다.";
+            breakWidthInput.helpTip = breakWidthSlider.helpTip = "생략 표시의 폭(mm): 물결 두 개 사이의 간격. 모든 축에 똑같이 적용하고, 축 길이의 절반까지 넓어진다.";
             var breakWidthReset = breakWidthRow.add("button", undefined, "R");
             breakWidthReset.preferredSize.width = 34;
             breakWidthReset.helpTip = "처음 값으로 되돌리기";
@@ -485,6 +493,38 @@ function graphBreakMark(value, across, alongX) {
             };
             breakWidthReset.onClick = function() { setBreakWidth(BREAK_WIDTH_MM.initial); updatePreview(); };
 
+            var rightPanel = dlg.add("panel", undefined, "오른쪽 Y축");
+            rightPanel.alignChildren = "left";
+            var rightCountGroup = rightPanel.add("group");
+            var rightBtns = [];
+            for (var r = 0; r < TICK_COUNT_OPTIONS.length; r++) {
+                var rightBtn = rightCountGroup.add("radiobutton", undefined, String(TICK_COUNT_OPTIONS[r]));
+                rightBtn.helpTip = "오른쪽 Y축의 눈금 갯수. 0이면 눈금 없음";
+                rightBtn.value = TICK_COUNT_OPTIONS[r] === 5;
+                rightBtns.push(rightBtn);
+            }
+            var rightValueGroup = rightPanel.add("group");
+            rightValueGroup.add("statictext", undefined, "시작 숫자");
+            var rightStartInput = rightValueGroup.add("edittext", undefined, "1");
+            rightStartInput.characters = 6;
+            rightValueGroup.add("statictext", undefined, "간격");
+            var rightStepInput = rightValueGroup.add("edittext", undefined, "1");
+            rightStepInput.characters = 6;
+            var rightOffsetGroup = rightPanel.add("group");
+            rightOffsetGroup.add("statictext", undefined, "축과 숫자 간격");
+            var rightOffsetHalfBtn = rightOffsetGroup.add("radiobutton", undefined, "0.5mm");
+            var rightOffsetOneBtn = rightOffsetGroup.add("radiobutton", undefined, "1mm");
+            rightOffsetOneBtn.value = true;
+            var rightLegendGroup = rightPanel.add("group");
+            rightLegendGroup.add("statictext", undefined, "범례");
+            var rightLegendInput = rightLegendGroup.add("edittext", undefined, "속력");
+            rightLegendInput.characters = 8;
+            var rightGridCheck = rightLegendGroup.add("checkbox", undefined, "보조선");
+            var rightZeroCheck = rightLegendGroup.add("checkbox", undefined, "0 넣기");
+            rightZeroCheck.value = true;
+            rightZeroCheck.helpTip = "오른쪽 Y축 맨 아래(X축 높이)에 0을 넣는다";
+            var setRightBreak = addBreakInput(rightPanel, "축 생략", 2);
+
             var positionPanel = dlg.add("panel", undefined, "위치");
             positionPanel.orientation = "column";
             positionPanel.alignChildren = "left";
@@ -494,7 +534,8 @@ function graphBreakMark(value, across, alongX) {
 
             function updateArrowEnabled() {
                 // 사각형 유지 모드에서는 축 끝이 없어 화살표를 붙일 수 없다
-                arrowCheck.enabled = axisShapeRadio.value;
+                arrowCheck.enabled = !boxShapeRadio.value;
+                rightPanel.enabled = rightShapeRadio.value;
                 headShapeList.enabled = arrowCheck.enabled;
                 headScaleInput.enabled = arrowCheck.enabled;
                 headScaleSlider.enabled = arrowCheck.enabled;
@@ -509,10 +550,19 @@ function graphBreakMark(value, across, alongX) {
 
             axisShapeRadio.onClick = onOptionChanged;
             boxShapeRadio.onClick = onOptionChanged;
+            rightShapeRadio.onClick = onOptionChanged;
             for (var rb = 0; rb < yBtns.length; rb++) {
                 yBtns[rb].onClick = updatePreview;
                 xBtns[rb].onClick = updatePreview;
+                rightBtns[rb].onClick = updatePreview;
             }
+            rightStartInput.onChanging = updatePreview;
+            rightStepInput.onChanging = updatePreview;
+            rightOffsetHalfBtn.onClick = updatePreview;
+            rightOffsetOneBtn.onClick = updatePreview;
+            rightLegendInput.onChanging = updatePreview;
+            rightGridCheck.onClick = updatePreview;
+            rightZeroCheck.onClick = updatePreview;
             yStartInput.onChanging = updatePreview;
             yStepInput.onChanging = updatePreview;
             xStartInput.onChanging = updatePreview;
@@ -593,6 +643,7 @@ function graphBreakMark(value, across, alongX) {
                     parseNumber(yStartInput.text),
                     parseNumber(yStepInput.text)
                 ];
+                if (rightShapeRadio.value) values.push(parseNumber(rightStartInput.text), parseNumber(rightStepInput.text));
                 for (var v = 0; v < values.length; v++) {
                     if (values[v] === null) {
                         if (showAlert) alert("시작 숫자와 간격을 숫자로 입력해주세요.");
@@ -623,6 +674,16 @@ function graphBreakMark(value, across, alongX) {
                 useYGrid = yGridCheck.value;
                 useArrow = arrowCheck.value && !useBox;
                 legendAtCenter = legendCenterRadio.value;
+                useRight = rightShapeRadio.value;
+                if (useRight) {
+                    rightStart = values[4];
+                    rightStep = values[5];
+                }
+                rightCount = getSelectedCount(rightBtns);
+                rightLabelOffset = (rightOffsetHalfBtn.value ? 0.5 : 1.0) * mmToPt;
+                rightLegendText = rightLegendInput.text;
+                useRightGrid = rightGridCheck.value;
+                useRightZero = rightZeroCheck.value;
                 return true;
             }
 
@@ -727,10 +788,12 @@ function graphBreakMark(value, across, alongX) {
 
                 var xLabelLowest = null;
                 var yLabelLeftmost = null;
+                var rightLabelRightmost = null;
 
                 // 축: L자(위쪽 끝 → 원점 → 오른쪽 끝) 또는 사각형 상자
                 var xGap = useBox ? null : graphAxisGap(originX, rightX, breaks[0], breakWidth);
                 var yGap = useBox ? null : graphAxisGap(originY, topY, breaks[1], breakWidth);
+                var rightGap = useRight ? graphAxisGap(originY, topY, breaks[2], breakWidth) : null;
                 var axis = group.pathItems.add();
                 if (useBox) {
                     axis.setEntirePath([
@@ -760,38 +823,50 @@ function graphBreakMark(value, across, alongX) {
                     return item;
                 }
 
+                function splitAxis(horizontal, base, tip, cross, gap) {
+                    var segments = graphAxisParts(base, tip, gap);
+                    function point(a) { return horizontal ? [a, cross] : [cross, a]; }
+                    var headRoom = useArrow ? headBack(headShape, axisWeight, headScale) : 0;
+                    for (var s = 0; s < segments.length; s++) {
+                        var terminal = s === segments.length - 1;
+                        var a = segments[s][0], b = segments[s][1];
+                        if (terminal) b = Math.max(a, b - headRoom);
+                        if (a !== b) line(group, [point(a), point(b)], blackColor, axisWeight);
+                    }
+                    if (useArrow) addHeadShape(group, headShape, point(tip), horizontal ? [1,0] : [0,1], axisWeight, headScale, blackColor);
+                    if (!gap) return;
+                    for (var i = 0; i < 2; i++) {
+                        var mark = graphBreakMark(gap[i], cross, horizontal);
+                        var wave = line(group, [mark[0].a, mark[1].a], blackColor, axisWeight);
+                        wave.pathPoints[0].rightDirection = mark[0].r;
+                        wave.pathPoints[1].leftDirection = mark[1].l;
+                    }
+                }
                 if (xGap || yGap) {
                     axis.remove();
-                    function splitAxis(horizontal, base, tip, cross, gap) {
-                        var segments = graphAxisParts(base, tip, gap);
-                        function point(a) { return horizontal ? [a, cross] : [cross, a]; }
-                        var headRoom = useArrow ? headBack(headShape, axisWeight, headScale) : 0;
-                        for (var s = 0; s < segments.length; s++) {
-                            var terminal = s === segments.length - 1;
-                            var a = segments[s][0], b = segments[s][1];
-                            if (terminal) b = Math.max(a, b - headRoom);
-                            if (a !== b) line(group, [point(a), point(b)], blackColor, axisWeight);
-                        }
-                        if (useArrow) addHeadShape(group, headShape, point(tip), horizontal ? [1,0] : [0,1], axisWeight, headScale, blackColor);
-                        if (!gap) return;
-                        for (var i = 0; i < 2; i++) {
-                            var mark = graphBreakMark(gap[i], cross, horizontal);
-                            var wave = line(group, [mark[0].a, mark[1].a], blackColor, axisWeight);
-                            wave.pathPoints[0].rightDirection = mark[0].r;
-                            wave.pathPoints[1].leftDirection = mark[1].l;
-                        }
-                    }
                     splitAxis(true, originX, rightX, originY, xGap);
                     splitAxis(false, originY, topY, originX, yGap);
                 }
+                // 오른쪽 Y축: X축 화살촉 끝이 닿는 자리에 세운다
+                if (useRight) splitAxis(false, originY, topY, rightX, rightGap);
 
                 // 보조선: 80K 파선. 눈금 위치를 따라 반대쪽 끝까지 긋는다
                 var gridLineGroup = group.groupItems.add();
                 gridLineGroup.name = "Grid Lines";
 
+                var gridHeights = [];
                 function addGridLine(x1, y1, x2, y2) {
                     var horizontal = y1 === y2;
                     var pieces = horizontal ? graphAxisParts(x1, x2, xGap) : graphAxisParts(y1, y2, yGap);
+                    if (horizontal) {
+                        // 두 Y축의 눈금 높이가 같으면 한 번만 긋는다
+                        for (var h = 0; h < gridHeights.length; h++) if (Math.abs(gridHeights[h] - y1) < 0.01) return;
+                        gridHeights.push(y1);
+                    } else if (rightGap) {
+                        var cut = [];
+                        for (var c = 0; c < pieces.length; c++) cut = cut.concat(graphAxisParts(pieces[c][0], pieces[c][1], rightGap));
+                        pieces = cut;
+                    }
                     for (var i = 0; i < pieces.length; i++) {
                         var a = pieces[i][0], b = pieces[i][1];
                         line(gridLineGroup, horizontal ? [[a,y1],[b,y1]] : [[x1,a],[x1,b]], gridColor, gridWeight, gridDashPattern);
@@ -801,7 +876,6 @@ function graphBreakMark(value, across, alongX) {
                 // 눈금 간격: 상자 모드는 화살표 여백이 필요 없어 모서리까지 편다
                 var endMargin = useBox ? 0 : arrowMargin;
                 var xSpacing = xCount > 0 ? (rightX - endMargin - originX) / xCount : 0;
-                var ySpacing = yCount > 0 ? (topY - endMargin - originY) / yCount : 0;
 
                 // 텍스트 아웃라인 기준 배치 함수
                 function createAlignedLabel(text, anchorX, anchorY, alignMode) {
@@ -838,6 +912,11 @@ function graphBreakMark(value, across, alongX) {
                         tf.top = tf.top + (anchorY - glyphCenterY);
                         var placedLeft = anchorX - yLabelOffset - (glyphRight - gb[0]);
                         if (yLabelLeftmost === null || placedLeft < yLabelLeftmost) yLabelLeftmost = placedLeft;
+                    } else if (alignMode === "right") {
+                        tf.left = tf.left + (anchorX + rightLabelOffset - gb[0]);
+                        tf.top = tf.top + (anchorY - glyphCenterY);
+                        var placedRight = anchorX + rightLabelOffset + (glyphRight - gb[0]);
+                        if (rightLabelRightmost === null || placedRight > rightLabelRightmost) rightLabelRightmost = placedRight;
                     }
 
                     tf.move(group, ElementPlacement.PLACEATEND);
@@ -874,25 +953,30 @@ function graphBreakMark(value, across, alongX) {
                     }
                 }
 
-                // Y축 눈금 (갯수 0이면 눈금 없는 축)
-                for (var j = 0; yCount > 0 && j <= yCount; j++) {
-                    var yPos = originY + ySpacing * j;
-                    if (yGap && yPos >= yGap[0] - 3 && yPos <= yGap[1] + 3) continue;
+                // Y축 눈금 (갯수 0이면 눈금 없는 축). 눈금은 그래프 안쪽, 숫자는 side("left"·"right") 쪽 바깥에 놓는다
+                function drawYTicks(axisX, side, count, start, step, gap, useGrid) {
+                    var spacing = count > 0 ? (topY - endMargin - originY) / count : 0;
+                    for (var j = 0; count > 0 && j <= count; j++) {
+                        var yPos = originY + spacing * j;
+                        if (gap && yPos >= gap[0] - 3 && yPos <= gap[1] + 3) continue;
 
-                    var tick2 = group.pathItems.add();
-                    tick2.setEntirePath([[originX, yPos], [originX + tickLength, yPos]]);
-                    tick2.stroked = true;
-                    tick2.strokeColor = blackColor;
-                    tick2.strokeWidth = tickWeight;
-                    tick2.filled = false;
+                        var tick2 = group.pathItems.add();
+                        tick2.setEntirePath([[axisX, yPos], [axisX + (side === "left" ? tickLength : -tickLength), yPos]]);
+                        tick2.stroked = true;
+                        tick2.strokeColor = blackColor;
+                        tick2.strokeWidth = tickWeight;
+                        tick2.filled = false;
 
-                    if (j > 0) {
-                        if (useYGrid && yPos < topY - 0.01) {
-                            addGridLine(originX, yPos, rightX, yPos);
+                        if (j > 0) {
+                            if (useGrid && yPos < topY - 0.01) {
+                                addGridLine(originX, yPos, rightX, yPos);
+                            }
+                            createAlignedLabel(formatNumber(start + step * (j - 1)), axisX, yPos, side);
                         }
-                        createAlignedLabel(formatNumber(yStart + yStep * (j - 1)), originX, yPos, "left");
                     }
                 }
+                drawYTicks(originX, "left", yCount, yStart, yStep, yGap, useYGrid);
+                if (useRight) drawYTicks(rightX, "right", rightCount, rightStart, rightStep, rightGap, useRightGrid);
 
                 // 축 범례: 숫자 라벨의 바깥 경계에서 지정한 간격만큼 더 바깥에 배치
                 if (useLegend) {
@@ -910,17 +994,21 @@ function graphBreakMark(value, across, alongX) {
                         xLegend.move(group, ElementPlacement.PLACEATEND);
                     }
 
-                    if (yLegendText !== "") {
-                        var verticalTitle = yLegendText.replace(/;/g, "\r").replace(/[（(]/g, "︵").replace(/[）)]/g, "︶");
+                    // side가 "left"면 base 왼쪽으로, "right"면 오른쪽으로 간격만큼 띄운다
+                    function addYLegend(text, side, base) {
+                        if (text === "") return;
+                        var verticalTitle = text.replace(/;/g, "\r").replace(/[（(]/g, "︵").replace(/[）)]/g, "︶");
                         var yLegend = createLegendText(verticalTitle, legendFont, true);
                         var yb = glyphBounds(yLegend);
-                        // 끝: Y축 위 끝 정렬 / 중앙: 축 가운데 정렬. 숫자열 왼쪽으로 간격만큼
+                        // 끝: Y축 위 끝 정렬 / 중앙: 축 가운데 정렬
                         var yLegendTop = legendAtCenter
                             ? (originY + topY) / 2 + (yb[1] - yb[3]) / 2
                             : topY;
-                        moveGlyphTo(yLegend, yLegendBase - legendGap - (yb[2] - yb[0]), yLegendTop);
+                        moveGlyphTo(yLegend, side === "left" ? base - legendGap - (yb[2] - yb[0]) : base + legendGap, yLegendTop);
                         yLegend.move(group, ElementPlacement.PLACEATEND);
                     }
+                    addYLegend(yLegendText, "left", yLegendBase);
+                    if (useRight) addYLegend(rightLegendText, "right", rightLabelRightmost === null ? rightX + rightLabelOffset : rightLabelRightmost);
                 }
 
                 // 원점 0: 원점에서 좌하단 45도 대각선 2mm (글자 중심 기준)
@@ -935,6 +1023,7 @@ function graphBreakMark(value, across, alongX) {
                     );
                     zeroText.move(group, ElementPlacement.PLACEATEND);
                 }
+                if (useRight && useRightZero) createAlignedLabel("0", rightX, originY, "right");
 
                 if (gridLineGroup.pathItems.length > 0) {
                     // 파선을 모퉁이와 패스 끝에 맞춰 정렬(스트로크 패널의 두 번째 파선 옵션).
@@ -1017,7 +1106,7 @@ function graphBreakMark(value, across, alongX) {
             // -------------------------------------------------------
             function saveSettings() {
                 var parts = [
-                    "v11",
+                    "v12",
                     getSelectedCount(yBtns),
                     yStartInput.text,
                     yStepInput.text,
@@ -1041,7 +1130,16 @@ function graphBreakMark(value, across, alongX) {
                     headScale,
                     headShape,
                     breaks[0], breaks[1],
-                    breakWidth
+                    breakWidth,
+                    rightShapeRadio.value ? "1" : "0",
+                    getSelectedCount(rightBtns),
+                    rightStartInput.text,
+                    rightStepInput.text,
+                    rightOffsetHalfBtn.value ? "0.5" : "1",
+                    rightGridCheck.value ? "1" : "0",
+                    rightLegendInput.text,
+                    rightZeroCheck.value ? "1" : "0",
+                    breaks[2]
                 ];
                 try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
             }
@@ -1054,7 +1152,8 @@ function graphBreakMark(value, across, alongX) {
                 var version = p[0];
                 if (!((version === "v6" && p.length === 19) || (version === "v7" && p.length === 21) ||
                     (version === "v8" && p.length === 23) || (version === "v9" && p.length === 25) ||
-                    (version === "v10" && p.length === 27) || (version === "v11" && p.length === 26))) return;
+                    (version === "v10" && p.length === 27) || (version === "v11" && p.length === 26) ||
+                    (version === "v12" && p.length === 35))) return;
                 if (p.length >= 25) {
                     setXBreak(parseNumber(p[23]));
                     setYBreak(parseNumber(p[24]));
@@ -1079,7 +1178,8 @@ function graphBreakMark(value, across, alongX) {
                     zeroCheck.value = (p[13] === "1");
                     arrowCheck.value = (p[14] === "1");
                     boxShapeRadio.value = (p[15] === "1");
-                    axisShapeRadio.value = !boxShapeRadio.value;
+                    rightShapeRadio.value = (p[26] === "1" && version === "v12");
+                    axisShapeRadio.value = !boxShapeRadio.value && !rightShapeRadio.value;
                     legendCenterRadio.value = (p[16] === "1");
                     legendEndRadio.value = !legendCenterRadio.value;
                     xGridCheck.value = (p[17] === "1");
@@ -1096,6 +1196,17 @@ function graphBreakMark(value, across, alongX) {
                             headShape = savedShape;
                             headShapeList.selection = [2, 3, 1, 0][headShape];
                         }
+                    }
+                    if (p.length >= 35) {
+                        selectCount(rightBtns, parseInt(p[27], 10));
+                        rightStartInput.text = p[28];
+                        rightStepInput.text = p[29];
+                        rightOffsetHalfBtn.value = (p[30] === "0.5");
+                        rightOffsetOneBtn.value = !rightOffsetHalfBtn.value;
+                        rightGridCheck.value = (p[31] === "1");
+                        rightLegendInput.text = p[32];
+                        rightZeroCheck.value = (p[33] === "1");
+                        setRightBreak(parseNumber(p[34]));
                     }
                 } catch (e) {}
             }
