@@ -215,7 +215,7 @@ function graphBreakMark(value, across, alongX) {
             var headShape = 3;
             var breaks = [0, 0];
             var BREAK_WIDTH_MM = {initial: 1.13, min: 0.5, max: 10};
-            var breakWidths = [BREAK_WIDTH_MM.initial, BREAK_WIDTH_MM.initial];
+            var breakWidth = BREAK_WIDTH_MM.initial;
             var headScale = 100;
 
             var doc = app.activeDocument;
@@ -457,34 +457,33 @@ function graphBreakMark(value, across, alongX) {
                 return set;
             }
             var setXBreak = addBreakInput("가로", 0), setYBreak = addBreakInput("세로", 1);
-            function addBreakWidthInput(label, index) {
-                var row = breakPanel.add("group");
-                row.add("statictext", undefined, label);
-                var input = row.add("edittext", undefined, String(breakWidths[index])); input.characters = 4;
-                var slider = row.add("scrollbar", undefined, breakWidths[index], BREAK_WIDTH_MM.min, BREAK_WIDTH_MM.max);
-                slider.preferredSize.width = 118;
-                slider.stepdelta = 0.1;
-                slider.jumpdelta = 1;
-                input.helpTip = slider.helpTip = "생략 표시의 폭(mm): 물결 두 개 사이의 간격. 축 길이의 절반까지 넓어진다.";
-                var reset = row.add("button", undefined, "R");
-                reset.preferredSize.width = 34;
-                reset.helpTip = "처음 값으로 되돌리기";
-                function set(value) {
-                    if (value === null || !isFinite(value)) value = breakWidths[index];
-                    value = Math.max(BREAK_WIDTH_MM.min, Math.min(BREAK_WIDTH_MM.max, value));
-                    breakWidths[index] = Math.round(value * 100) / 100;
-                    input.text = String(breakWidths[index]); slider.value = breakWidths[index];
-                }
-                input.onChange = function() { set(parseNumber(input.text)); updatePreview(); };
-                slider.onChanging = slider.onChange = function() {
-                    var step = barStep(slider, 0.1);
-                    set(Math.round(slider.value / step) * step);
-                    updatePreview();
-                };
-                reset.onClick = function() { set(BREAK_WIDTH_MM.initial); updatePreview(); };
-                return set;
+            // 폭은 두 축이 같이 쓴다
+            var breakWidthRow = breakPanel.add("group");
+            breakWidthRow.add("statictext", undefined, "폭");
+            var breakWidthInput = breakWidthRow.add("edittext", undefined, String(breakWidth));
+            breakWidthInput.characters = 4;
+            var breakWidthSlider = breakWidthRow.add("scrollbar", undefined, breakWidth, BREAK_WIDTH_MM.min, BREAK_WIDTH_MM.max);
+            breakWidthSlider.preferredSize.width = 118;
+            breakWidthSlider.stepdelta = 0.1;
+            breakWidthSlider.jumpdelta = 1;
+            breakWidthInput.helpTip = breakWidthSlider.helpTip = "생략 표시의 폭(mm): 물결 두 개 사이의 간격. 가로축과 세로축에 똑같이 적용하고, 축 길이의 절반까지 넓어진다.";
+            var breakWidthReset = breakWidthRow.add("button", undefined, "R");
+            breakWidthReset.preferredSize.width = 34;
+            breakWidthReset.helpTip = "처음 값으로 되돌리기";
+            function setBreakWidth(value) {
+                if (value === null || !isFinite(value)) value = breakWidth;
+                value = Math.max(BREAK_WIDTH_MM.min, Math.min(BREAK_WIDTH_MM.max, value));
+                breakWidth = Math.round(value * 100) / 100;
+                breakWidthInput.text = String(breakWidth);
+                breakWidthSlider.value = breakWidth;
             }
-            var setXBreakWidth = addBreakWidthInput("가로 폭", 0), setYBreakWidth = addBreakWidthInput("세로 폭", 1);
+            breakWidthInput.onChange = function() { setBreakWidth(parseNumber(breakWidthInput.text)); updatePreview(); };
+            breakWidthSlider.onChanging = breakWidthSlider.onChange = function() {
+                var step = barStep(breakWidthSlider, 0.1);
+                setBreakWidth(Math.round(breakWidthSlider.value / step) * step);
+                updatePreview();
+            };
+            breakWidthReset.onClick = function() { setBreakWidth(BREAK_WIDTH_MM.initial); updatePreview(); };
 
             var positionPanel = dlg.add("panel", undefined, "위치");
             positionPanel.orientation = "column";
@@ -730,8 +729,8 @@ function graphBreakMark(value, across, alongX) {
                 var yLabelLeftmost = null;
 
                 // 축: L자(위쪽 끝 → 원점 → 오른쪽 끝) 또는 사각형 상자
-                var xGap = useBox ? null : graphAxisGap(originX, rightX, breaks[0], breakWidths[0]);
-                var yGap = useBox ? null : graphAxisGap(originY, topY, breaks[1], breakWidths[1]);
+                var xGap = useBox ? null : graphAxisGap(originX, rightX, breaks[0], breakWidth);
+                var yGap = useBox ? null : graphAxisGap(originY, topY, breaks[1], breakWidth);
                 var axis = group.pathItems.add();
                 if (useBox) {
                     axis.setEntirePath([
@@ -1018,7 +1017,7 @@ function graphBreakMark(value, across, alongX) {
             // -------------------------------------------------------
             function saveSettings() {
                 var parts = [
-                    "v10",
+                    "v11",
                     getSelectedCount(yBtns),
                     yStartInput.text,
                     yStepInput.text,
@@ -1042,7 +1041,7 @@ function graphBreakMark(value, across, alongX) {
                     headScale,
                     headShape,
                     breaks[0], breaks[1],
-                    breakWidths[0], breakWidths[1]
+                    breakWidth
                 ];
                 try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
             }
@@ -1055,15 +1054,13 @@ function graphBreakMark(value, across, alongX) {
                 var version = p[0];
                 if (!((version === "v6" && p.length === 19) || (version === "v7" && p.length === 21) ||
                     (version === "v8" && p.length === 23) || (version === "v9" && p.length === 25) ||
-                    (version === "v10" && p.length === 27))) return;
+                    (version === "v10" && p.length === 27) || (version === "v11" && p.length === 26))) return;
                 if (p.length >= 25) {
                     setXBreak(parseNumber(p[23]));
                     setYBreak(parseNumber(p[24]));
                 }
-                if (p.length >= 27) {
-                    setXBreakWidth(parseNumber(p[25]));
-                    setYBreakWidth(parseNumber(p[26]));
-                }
+                // v10은 폭을 가로·세로 따로 저장했다. 가로 폭을 쓴다
+                if (p.length >= 26) setBreakWidth(parseNumber(p[25]));
                 try {
                     selectCount(yBtns, parseInt(p[1], 10));
                     yStartInput.text = p[2];
