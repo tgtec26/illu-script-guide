@@ -137,6 +137,21 @@ initialWin.onShow = function() { initialRow.visible = false; };
 ctx.bindPanelFolds(initialWin);
 initialWin.onShow();
 assert.equal(initialPanel.__foldState.items[0].visible, true);
+// 패널 오른쪽 여백(Mac 4pt)은 첫 패널에서 잰다. 그 패널의 탭이 숨어 폭이 0이어도 보일 때 잰 값을 써야 한다.
+// 0으로 보면 줄이 4pt 넘쳐 창이 넓어지고, 아래 줄의 확인·취소가 찌그러진다 (2026-12-10 DNA 모형 입체 탭).
+const probePanel = { size: { width: 414 }, margins: [8, 12, 8, 3] };
+const probes = { panel: { container: probePanel, group: { bounds: { right: 402 } } } };
+function stretchedRight() {
+  const bar = { size: { width: 118 }, minimumSize: {}, maximumSize: {}, preferredSize: {} };
+  const row = { margins: [0, 0, 0, 0], bounds: { left: 8 }, children: [bar, { bounds: { right: 250 } }],
+    parent: { type: 'panel', size: { width: 323 }, margins: [8, 12, 8, 3] } };
+  ctx.stretchToRightEdge([{ host: row, item: bar }], probes);
+  return 8 + 250 + bar.minimumSize.width - 118;
+}
+assert.equal(stretchedRight(), 323 - 8 - 4, '첫 탭이 보일 때');
+probePanel.size.width = 0;
+probes.panel.group.bounds.right = 8;
+assert.equal(stretchedRight(), 323 - 8 - 4, '첫 탭이 숨었을 때도 같은 여백');
 // 제목 있는 패널이 헬퍼에 연결되지 않은 스크립트가 없어야 한다.
 const path = require('node:path');
 function walk(dir) {

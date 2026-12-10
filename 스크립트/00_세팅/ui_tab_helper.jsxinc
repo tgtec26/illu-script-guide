@@ -926,7 +926,10 @@ function stretchToRightEdge(targets, probes) {
     for (key in probes) {
         var p = probes[key];
         var measured = p.container.size.width - p.container.margins[2] - p.group.bounds.right;
-        if (measured >= 0 && measured < 20) extra[key] = measured;
+        // 첫 패널이 든 탭이 숨으면 폭이 0이라 잴 수 없다. 보일 때(창이 뜰 때) 잰 값을 쓴다.
+        // 0으로 보면 줄이 넘쳐 창이 넓어지고 아래 줄의 확인·취소가 찌그러진다
+        if (p.container.size.width > 0 && measured >= 0 && measured < 20) p.extra = measured;
+        if (p.extra) extra[key] = p.extra;
     }
     for (var i = 0; i < targets.length; i++) {
         var host = targets[i].host, item = targets[i].item, parent = host.parent;
