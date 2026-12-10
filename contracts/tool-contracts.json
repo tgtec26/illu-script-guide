@@ -1734,21 +1734,118 @@
         "yAxis": "up"
       },
       "properties": {
+        "atK": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100
+        },
         "atSharp": {
           "type": "boolean",
           "default": true
+        },
+        "backK": {
+          "type": "number",
+          "default": 50,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "basePairs": {
+          "type": "number",
+          "default": 20,
+          "minimum": 4,
+          "maximum": 60,
+          "integer": true
         },
         "baseThickMm": {
           "type": "number",
           "default": 2.4
         },
+        "countHBonds": {
+          "type": "boolean",
+          "default": true
+        },
         "doubleStrand": {
           "type": "boolean",
           "default": true
         },
+        "edgeK": {
+          "type": "number",
+          "default": 40,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "frontK": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "gapMm": {
+          "type": "number",
+          "default": 1.2,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "gapPosPct": {
+          "type": "number",
+          "default": 60,
+          "minimum": 30,
+          "maximum": 70
+        },
+        "gcK": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "grooveDeg": {
+          "type": "number",
+          "default": 140,
+          "minimum": 90,
+          "maximum": 180
+        },
+        "heightMm": {
+          "type": "number",
+          "default": 68,
+          "minimum": 5,
+          "maximum": 1100
+        },
+        "helixPrime": {
+          "type": "boolean",
+          "default": true
+        },
+        "helixSequence": {
+          "type": "string",
+          "default": ""
+        },
+        "helixThickMm": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0.3,
+          "maximum": 10
+        },
+        "kind": {
+          "type": "string",
+          "default": "flat",
+          "enum": [
+            "flat",
+            "helix"
+          ]
+        },
         "linkMm": {
           "type": "number",
           "default": 1.5
+        },
+        "lockRatio": {
+          "type": "boolean",
+          "default": true
+        },
+        "perTurn": {
+          "type": "number",
+          "default": 10,
+          "minimum": 6,
+          "maximum": 16
         },
         "phosphateK": {
           "type": "number",
@@ -1774,9 +1871,26 @@
           "type": "number",
           "default": 4
         },
+        "ribbonMm": {
+          "type": "number",
+          "default": 2.4,
+          "minimum": 0.3,
+          "maximum": 10
+        },
+        "seed": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 99,
+          "integer": true
+        },
         "sequence": {
           "type": "string",
           "default": "AGCTTCA"
+        },
+        "showHBonds": {
+          "type": "boolean",
+          "default": true
         },
         "showLegend": {
           "type": "boolean",
@@ -1817,6 +1931,12 @@
         "vertical": {
           "type": "boolean",
           "default": true
+        },
+        "widthMm": {
+          "type": "number",
+          "default": 20,
+          "minimum": 5,
+          "maximum": 100
         }
       }
     },
