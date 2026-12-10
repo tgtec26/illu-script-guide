@@ -14,7 +14,7 @@ try {
  * Illustrator 내장 위첨자/아래첨자 기능(Character 패널) 사용
  * 
  * 규칙:
- *   +, -, − → 윗첨자
+ *   +, -, − → 윗첨자 (앞뒤를 띄어 쓴 것은 반응식의 기호라 보통 크기: 2H2 + O2)
  *   +/- 바로 앞 연속 숫자 → 윗첨자 (이온 전하: Ca2+, SO42-)
  *   화학식 앞의 수 → 보통 크기 (계수: 2H2O의 앞 2, CuSO4·5H2O의 5)
  *   나머지 숫자 → 아래첨자 (원소 개수: H2O, CO2)
@@ -152,7 +152,11 @@ try {
 
             // 기호를 만나면
             if (ch === "+" || ch === "-" || ch === "\u2212") {
-                roles[i] = "super"; // 기호 자체는 항상 윗첨자
+                if (/\s/.test(text.charAt(i - 1)) && /\s/.test(text.charAt(i + 1))) {
+                    roles[i] = "base"; // 앞뒤를 띄어 쓴 기호는 전하가 아니다 (예: 2H2 + O2)
+                    continue;
+                }
+                roles[i] = "super"; // 전하 기호는 항상 윗첨자
 
                 var j = i - 1;
                 var digitCount = 0;
@@ -208,7 +212,7 @@ try {
                 } else if (roles[i] === "sub") {
                     tf.textRange.characters[i].baselinePosition = FontBaselineOption.SUBSCRIPT;
                 } else {
-                    // 전에 아래첨자가 된 계수도 다시 실행하면 돌아온다
+                    // 전에 첨자가 된 계수와 반응식 기호도 다시 실행하면 돌아온다
                     tf.textRange.characters[i].baselinePosition = FontBaselineOption.NORMALBASELINE;
                 }
             } catch (e) {}
