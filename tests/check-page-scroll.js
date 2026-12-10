@@ -74,9 +74,9 @@ const RETINA_800 = [{ left: 0, top: 27, right: 640, bottom: 385, primary: true }
 
 // ---- 창 높이 한계 ----
 // 일러 2027 Mac의 $.screens는 쓸 수 있는 화면 영역을 절반 값으로 준다(1280×800 화면 → 0,27,640,385). 두 배로 읽고 제목 줄만큼 뺀다
-assert.equal(load(RETINA_800).pageScrollWindowLimit(), (385 - 27) * 2 - 40, '화면이 작으면 화면에 맞춘다');
+assert.equal(load(RETINA_800).pageScrollWindowLimit(), (385 - 27) * 2 - 60, '화면이 작으면 화면에 맞춘다');
 assert.equal(load([{ left: 0, top: 27, right: 960, bottom: 525, primary: true }]).pageScrollWindowLimit(), 900, '화면이 커도 900까지 (1단 배치 규칙의 창 높이)');
-assert.equal(load([{ left: 0, top: 0, right: 1280, bottom: 680, primary: true }], 'Windows').pageScrollWindowLimit(), 640, 'Windows는 읽은 값 그대로');
+assert.equal(load([{ left: 0, top: 0, right: 1280, bottom: 680, primary: true }], 'Windows').pageScrollWindowLimit(), 620, 'Windows는 읽은 값 그대로');
 assert.equal(load(undefined).pageScrollWindowLimit(), 900, '화면을 못 읽으면 900');
 assert.equal(load([{ left: 0, top: 0, right: 10, bottom: 20, primary: true }]).pageScrollWindowLimit(), 900, '말이 안 되는 값은 버린다');
 
@@ -84,7 +84,7 @@ assert.equal(load([{ left: 0, top: 0, right: 10, bottom: 20, primary: true }]).p
 {
   const ctx = load(RETINA_800);
   ctx.$.global.__noCompact = true;
-  const limit = ctx.pageScrollWindowLimit();   // 676
+  const limit = ctx.pageScrollWindowLimit();   // 656
   const view = limit - CHROME;
   const d = makeDialog(ctx, [1000, 200]);
   const order = d.holder.children.slice();
@@ -152,6 +152,64 @@ assert.equal(load([{ left: 0, top: 0, right: 10, bottom: 20, primary: true }]).p
   assert.equal(d.pages[0].margins[2], 0, '오른쪽 자리 되돌림');
   assert.equal(d.pages[0].location.y, 0);
   assert.equal(d.win.size.height, 300 + CHROME);
+}
+
+// ---- 창이 뜨기 전에도 틀을 어림값으로 제한한다 (ScriptUI가 화면보다 긴 창을 화면 밖에 놓지 않게) ----
+{
+  const ctx = load(RETINA_800);
+  ctx.$.global.__noCompact = true;
+  const d = makeDialog(ctx, [1000, 200]);
+  ctx.bindPageScroll(d.win, d.holder);
+  const early = d.holder.maximumSize.height;
+  assert.ok(early < ctx.pageScrollWindowLimit() && early > ctx.pageScrollWindowLimit() - 120, '뜨기 전 틀 높이 ≈ 창 한계 − 탭 줄·확인 줄: ' + early);
+}
+
+// ---- 화면 밖으로 나간 창은 메뉴 막대 아래로 올린다 (Mac) ----
+// 일러를 켠 뒤 화면 구성이 바뀌면 ScriptUI가 예전 화면 기준으로 자리를 잡는다. 2026-12-10: 틀이 y 69~773에 놓여 확인 줄이 독(746)에 걸렸다
+function placed(fsName, x, y, before) {
+  const ctx = load(RETINA_800, fsName);
+  ctx.$.global.__noCompact = true;
+  const d = makeDialog(ctx, [1000, 200]);
+  let at = { x, y };
+  Object.defineProperty(d.win, 'location', { get() { return at; }, set(v) { at = Array.isArray(v) ? { x: v[0], y: v[1] } : v; } });
+  Object.defineProperty(d.win, 'frameBounds', { get() {
+    return { left: at.x, top: at.y - 28, right: at.x + d.win.size.width, bottom: at.y + d.win.size.height };
+  } });
+  ctx.bindPageScroll(d.win, d.holder);
+  ctx.bindTabOrder(d.win);
+  if (before) before(ctx, d);
+  d.win.onShow();
+  d.win.dialog = d;
+  return d.win;
+}
+{
+  const usable = (385 - 27) * 2;   // 716
+  let win = placed('Macintosh', 762, 97);
+  assert.equal(win.frameBounds.top, 44, '아래가 화면 밖이면 메뉴 막대 아래로 올린다');
+  assert.ok(win.frameBounds.bottom <= 24 + usable, '올린 뒤에는 독 위에 들어온다: ' + win.frameBounds.bottom);
+  assert.equal(win.location.x, 762, '가로 자리는 그대로');
+  win = placed('Macintosh', 400, -30);
+  assert.equal(win.frameBounds.top, 44, '위가 화면 밖이어도 올린다');
+  win = placed('Macintosh', 500, 60);
+  assert.equal(win.location.y, 60, '화면 안에 있으면 옮기지 않는다');
+  win = placed('Macintosh', -900, 400);
+  assert.equal(win.location.y, 400, '다른 화면에 있는 창은 건드리지 않는다');
+  win = placed('Macintosh', 500, 900);
+  assert.equal(win.location.y, 900, '주 화면 아래쪽 화면에 있는 창은 건드리지 않는다');
+  win = placed('Windows', 762, 400);
+  assert.equal(win.location.y, 400, 'Windows는 화면 좌표를 재지 않아 옮기지 않는다');
+
+  // 짧은 탭으로 뜬 창은 그대로 두고, 긴 탭으로 바꿔 아래로 넘치면 그때 올린다
+  win = placed('Macintosh', 500, 300, (ctx, d) => { d.pages[0].visible = false; d.pages[1].visible = true; });
+  assert.equal(win.location.y, 300, '짧은 탭은 화면 안에 있다');
+  win.dialog.radios[0].onClick();
+  assert.equal(win.size.height, (385 - 27) * 2 - 60);
+  assert.equal(win.frameBounds.top, 44, '탭을 바꿔 넘치면 올린다');
+
+  // 창이 뜨기 전에는 자리를 건드리지 않는다 (ScriptUI의 자동 배치를 막지 않게)
+  let early = null;
+  win = placed('Macintosh', 400, -30, (ctx, d) => { ctx.resizeFoldDialog(d.win); early = d.win.location.y; });
+  assert.equal(early, -30, '뜨기 전의 재배치는 창을 옮기지 않는다');
 }
 
 // ---- 넘치지 않는 창은 그대로 ----

@@ -61,7 +61,8 @@ Reference implementations: `스크립트/03_생명과학/가계도.jsx`(`bindPos
 
 - 창 높이는 `win.layout.layout(true)` 뒤 `win.size.height` 기준 900 이하. 넘으면 체크박스를 한 행에 2~3개씩 묶거나 설명문을 `helpTip`으로 옮겨 줄인다. 그래도 넘는 경우에만 2단 유지(현재 `가계도.jsx` 하나).
 - **옵션 영역 스크롤(2026-12-10, `그래프·표.jsx`에 처음 적용)**: 겹쳐 쌓은 탭 페이지(stack 그룹)를 쓰는 창은 `bindTabOrder(win)` **앞에** `if (typeof bindPageScroll === "function") bindPageScroll(win, holder);`를 부르면, 창이 높이 한계를 넘는 탭에서 페이지만 세로로 스크롤된다. 탭 줄과 미리보기·확인·취소 줄은 늘 보인다. 구현은 `ui_tab_helper.jsxinc`의 "옵션 영역 스크롤" 절이다.
-  - 높이 한계(`pageScrollWindowLimit`)는 주 화면에서 쓸 수 있는 높이와 900 중 작은 값이다. 넘치지 않는 탭은 예전과 똑같이 뜬다.
+  - 높이 한계(`pageScrollWindowLimit`)는 주 화면에서 쓸 수 있는 높이에서 60(제목 줄 28 + 위아래 여유)을 뺀 값과 900 중 작은 값이다. 넘치지 않는 탭은 예전과 똑같이 뜬다. 창이 뜨기 전에도 holder를 어림값으로 제한해 둔다(ScriptUI가 화면보다 긴 원래 높이로 창 자리를 잡지 않게).
+  - 창 틀(`frameBounds`)이 주 화면의 쓸 수 있는 영역을 위나 아래로 벗어나면 메뉴 막대 아래(틀 위쪽 y 44)로 올린다(`keepPageScrollOnScreen`, Mac만, 창이 뜬 뒤와 탭 전환·접기 뒤). ScriptUI는 일러를 켠 뒤 화면 구성이 바뀌면 예전 화면 기준으로 창을 놓고(2026-12-10: 1280×800 화면에서 틀이 y 69~773, 독은 746부터), 짧은 탭에서 긴 탭으로 가면 창이 아래로만 자라기 때문이다. 다른 화면에 있는 창과 Windows는 건드리지 않는다.
   - 이 창은 높이를 줄일 필요가 없어 다이어트가 세로 줄 사이·패널 사이를 6으로 **넓힌다**(`COMPACT_ROOMY_GAP`). 줄 높이 22와 가로 간격은 그대로다.
   - 원리: ScriptUI에는 스크롤되는 패널이 없다. holder의 `maximumSize.height`를 제한하면 holder만 잘리고 그 안의 페이지는 원래 높이로 남으며 넘친 부분은 가려진다. 페이지의 `location.y`를 옮기면 스크롤이다. 페이지의 `maximumSize.height` 기본값은 화면 크기라 풀어 줘야 화면보다 긴 페이지의 아래가 잘리지 않는다(2026-12-10 일러 2027 Mac 시험 창에서 확인).
   - 세로 스크롤바는 holder의 **맨 끝 자식**으로, 요소 목록(`uiCatalogAndOverrides`)을 만든 뒤에 단다. 그래서 요소 경로(`ui_overrides.json`)·접기 저장 키가 바뀌지 않고 UI 관리 목록에도 나오지 않는다. 옵션을 새 그룹으로 감싸는 방식은 경로가 전부 밀리므로 쓰지 않는다.

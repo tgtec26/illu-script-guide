@@ -654,6 +654,7 @@ function bindPanelFolds(win) {
         // 다른 페이지를 숨기기 전에 자식의 원래 visible 값을 보관해야 펼칠 때 복원된다.
         if (show) show.apply(this, arguments);
         if (!tabbed) win.minimumSize.width = Math.max(win.minimumSize.width, width);
+        if (win.__pageScroll) win.__pageScroll.shown = true;
         resizeFoldDialog(win);
     };
 }
@@ -750,6 +751,7 @@ function resizeFoldDialog(win) {
         if (tabbed && win.__foldStretch && stretchToRightEdge(win.__foldStretch.targets, win.__foldStretch.probes)) win.layout.layout(true);
         if (tabbed) refreshFoldScrollbars(win);
         placePageScroll(win);
+        keepPageScrollOnScreen(win);
     } catch (layoutError) {}
     finally { win.__foldResizing = false; }
 }
@@ -890,7 +892,10 @@ function syncFoldPageHeights(win) {
 //  - 높이에 여유가 생기므로 이 창은 세로 줄 사이를 넓힌다 (compactWalk의 COMPACT_ROOMY_GAP).
 // 끄려면 $.global.__noPageScroll = true (검증용).
 var PAGE_SCROLL_MAX_WINDOW = 900;   // 화면이 커도 창은 이 높이까지 (1단 배치 규칙의 창 높이)
-var PAGE_SCROLL_FRAME = 40;         // 화면에서 쓸 수 있는 높이에서 빼는 제목 줄과 여유
+var PAGE_SCROLL_FRAME = 60;         // 화면에서 쓸 수 있는 높이에서 빼는 제목 줄(Mac 28)과 위아래 여유
+var PAGE_SCROLL_CHROME = 80;        // 창이 뜨기 전에 어림하는 탭 줄 + 확인 줄 + 창 여백 (실제 값은 뜬 뒤에 잰다. 그래프·표는 68)
+var PAGE_SCROLL_MENU_BAR = 24;      // Mac 메뉴 막대의 최소 높이. $.screens로는 쓸 수 있는 높이만 알 수 있어 어림한다
+var PAGE_SCROLL_TOP_GAP = 20;       // 창을 올릴 때 메뉴 막대 아래에 두는 틈 (메뉴 막대가 더 높은 화면 대비)
 var PAGE_SCROLL_MIN_VIEW = 120;
 var PAGE_SCROLL_BAR = 16;
 var PAGE_SCROLL_GUTTER = 20;        // 스크롤바 폭 + 왼쪽 틈
@@ -904,6 +909,14 @@ function bindPageScroll(win, holder) {
         win.__pageScroll.pages.push(holder.children[i]);
         holder.children[i].maximumSize.height = 20000;
     }
+    // 뜨기 전에도 어림값으로 제한해 둔다. 안 그러면 ScriptUI가 원래 높이(화면보다 길 수 있다)로 창 자리를 잡는다
+    holder.maximumSize.height = win.__pageScroll.limit - PAGE_SCROLL_CHROME;
+}
+
+function pageScrollScreen() {
+    var screens = $.screens, screen = screens[0];
+    for (var i = 0; i < screens.length; i++) if (screens[i].primary) screen = screens[i];
+    return screen;
 }
 
 // 창이 넘지 않을 높이. 주 화면에서 쓸 수 있는 높이에 맞추되 PAGE_SCROLL_MAX_WINDOW를 넘지 않는다.
@@ -912,8 +925,7 @@ function bindPageScroll(win, holder) {
 function pageScrollWindowLimit() {
     var limit = PAGE_SCROLL_MAX_WINDOW;
     try {
-        var screens = $.screens, screen = screens[0];
-        for (var i = 0; i < screens.length; i++) if (screens[i].primary) screen = screens[i];
+        var screen = pageScrollScreen();
         var usable = Math.abs(screen.bottom - screen.top);
         if (File.fs === "Macintosh") usable *= 2;
         usable -= PAGE_SCROLL_FRAME;
@@ -997,6 +1009,24 @@ function setPageScroll(win, page, value) {
     page.__scrollY = y;
     page.location.y = 0 - y;
     if (Math.abs(state.bar.value - y) >= 1) state.bar.value = y;
+}
+
+// 창 틀이 주 화면의 쓸 수 있는 영역을 위나 아래로 벗어났으면 메뉴 막대 아래로 올린다 (Mac만, 창이 뜬 뒤에만).
+//  - ScriptUI는 일러를 켠 뒤 화면 구성이 바뀌면 예전 화면 기준으로 창을 놓는다 (2026-12-10: 1280×800 화면에서 틀이 y 69~773, 독은 746부터).
+//  - 짧은 탭에서 긴 탭으로 가면 창이 아래로만 자란다.
+//  - 창 높이 한계가 화면에 맞춰져 있어 올리기만 하면 다 들어온다. 다른 화면에 있는 창은 그 화면의 좌표를 몰라 그대로 둔다.
+//  - Windows는 $.screens 값을 재지 않아 건드리지 않는다.
+function keepPageScrollOnScreen(win) {
+    var state = win.__pageScroll;
+    if (!state || !state.shown || File.fs !== "Macintosh") return;
+    try {
+        var frame = win.frameBounds, screen = pageScrollScreen();
+        var top = PAGE_SCROLL_MENU_BAR, bottom = top + Math.abs(screen.bottom - screen.top) * 2;
+        var middle = (frame.left + frame.right) / 2;
+        if (middle < screen.left * 2 || middle > screen.right * 2 || frame.top >= bottom || frame.bottom <= top) return;
+        if (frame.top >= top && frame.bottom <= bottom) return;
+        win.location = [win.location.x, win.location.y + top + PAGE_SCROLL_TOP_GAP - frame.top];
+    } catch (e) {}
 }
 
 function makePageScrollFollow(win, page, input) {
