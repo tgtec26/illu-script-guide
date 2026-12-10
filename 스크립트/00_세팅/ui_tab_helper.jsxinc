@@ -31,25 +31,42 @@ function getScriptStartCenter(doc) {
     return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 }
 
+// 위치 패널의 가로·세로 행(라벨 | 입력창 | 스크롤바)마다 fn(입력창, 스크롤바)를 부른다
+function eachPositionRow(win, fn) {
+    function walk(c, position) {
+        if (c.type === "panel") position = /위치/.test(c.text);
+        var children = c.children;
+        if (!children) return;
+        if (position && children.length >= 3 &&
+            (children[0].type === "statictext" || children[0].type === "checkbox") &&
+            children[1].type === "edittext" && children[2].type === "scrollbar" &&
+            /^(가로|세로|가로 이동|세로 이동|좌우|상하|X|Y|X 이동|Y 이동)$/.test(children[0].text)) {
+            fn(children[1], children[2]);
+        }
+        for (var i = 0; i < children.length; i++) walk(children[i], position);
+    }
+    walk(win, false);
+}
+
+// 위치 행의 한 단계는 0.5로 통일한다(2026-12-10 사용자 결정). 더 잘게 만든 행만 0.5로 올린다.
+// 스크립트의 rowStep이 스크롤바의 stepdelta를 읽으므로 입력창에 친 값도 0.5 단위로 맞춰진다
+var POSITION_STEP = 0.5;
+function unifyPositionStep(win) {
+    try {
+        eachPositionRow(win, function(input, bar) {
+            if (bar.stepdelta < POSITION_STEP) { bar.stepdelta = POSITION_STEP; bar.jumpdelta = POSITION_STEP * 10; }
+        });
+    } catch (positionStepError) {}
+}
+
 // 저장값 자체는 취소 때 바꾸지 않는다. 선택 없는 실행의 위치 초기값만 0으로 시작한다.
 function resetUnselectedPositionRows(win) {
     try {
         if (!SCRIPT_START_CONTEXT || !SCRIPT_START_CONTEXT.empty) return;
         var fields = [];
-        function walk(c, position) {
-            if (c.type === "panel") position = /위치/.test(c.text);
-            var children = c.children;
-            if (!children) return;
-            if (position && children.length >= 3 &&
-                (children[0].type === "statictext" || children[0].type === "checkbox") &&
-                children[1].type === "edittext" && children[2].type === "scrollbar" &&
-                /^(가로|세로|가로 이동|세로 이동|좌우|상하|X|Y|X 이동|Y 이동)$/.test(children[0].text)) {
-                var input = children[1], bar = children[2];
-                if (Number(input.text) !== 0 && bar.minvalue <= 0 && bar.maxvalue >= 0) fields.push(input);
-            }
-            for (var i = 0; i < children.length; i++) walk(children[i], position);
-        }
-        walk(win, false);
+        eachPositionRow(win, function(input, bar) {
+            if (Number(input.text) !== 0 && bar.minvalue <= 0 && bar.maxvalue >= 0) fields.push(input);
+        });
         for (var i = 0; i < fields.length; i++) fields[i].text = "0";
         for (i = 0; i < fields.length; i++) {
             if (fields[i].onChange) fields[i].onChange();
@@ -65,6 +82,7 @@ function bindTabOrder(win) {
     collectDialogConfirmButtons(win, confirmButtons);
     compactDialog(win);
     try { addApplyButtons(win); } catch (applyError) {}
+    unifyPositionStep(win);
     resetUnselectedPositionRows(win);
     stretchRowsOnShow(win);
     try { bindPanelFolds(win); } catch (foldError) {}

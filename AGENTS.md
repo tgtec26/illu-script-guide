@@ -48,6 +48,7 @@ Reference implementations: `스크립트/06_도형/원 입체.jsx`(구 탭), `�
 - 위치 이동은 도형을 다시 만들지 않고 미리보기 그룹만 `translate()`로 옮긴다. 다시 만들면 느리고, 액션을 쓰는 스크립트는 눈에 띄게 끊긴다.
 - 취소하거나 창을 닫으면 미리보기를 모두 지우고 원본을 되돌린다. 확인을 누르면 미리보기가 그대로 결과가 된다.
 - 이동값도 다이얼로그 옵션이므로 Dialog Option Persistence 규칙대로 저장한다.
+- **위치 행의 한 단계는 0.5로 통일한다(2026-12-10).** `bindTabOrder`가 부르는 `unifyPositionStep`(`ui_tab_helper.jsxinc`)이 `위치` 패널의 가로·세로 행 가운데 0.5보다 잘게 만든 행의 `stepdelta`를 0.5로 올린다(더 큰 단계는 그대로). `rowStep`이 스크롤바의 단계를 읽으므로 입력창에 친 값도 0.5 단위로 맞춰진다. 테스트는 `tests/check-position-step.js`.
 
 Reference implementations: `스크립트/03_생명과학/가계도.jsx`(`bindPositionRow`), `스크립트/06_도형/영역 중괄호.jsx`.
 
