@@ -931,6 +931,24 @@ for (const file of [centerAlignBig, centerAlignSmall]) {
       assertClose(frame.ty, 0, "straight cubic tangent y");
       assertClose(frame.nx, 0, "straight cubic left normal x");
       assertClose(frame.ny, 1, "straight cubic left normal y");
+
+      // 두 선을 '연결'하면 끝이 조금 떨어져 있을 때 일러가 그 사이를 짧은 곧은 구간으로 잇는다(0.1 pt, 선을 가로지름).
+      // 그 구간의 방향을 쓰면 거기 떨어진 기호만 90° 돌아간다. 0.5 pt보다 짧은 구간은 빼고 앞뒤 선을 따른다.
+      const joinedPath = {
+        pathPoints: [
+          {anchor: [0, 0], rightDirection: [10 / 3, 0]},
+          {anchor: [10, 0], leftDirection: [20 / 3, 0], rightDirection: [10, 0]},
+          {anchor: [10, 0.1], leftDirection: [10, 0.1], rightDirection: [40 / 3, 0.1]},
+          {anchor: [20, 0.1], leftDirection: [50 / 3, 0.1]},
+        ],
+      };
+      const joined = helpers.buildPathMetrics(joinedPath, 80);
+      assert.strictEqual(joined.segments.length, 2, "a 0.1 pt joint piece must not be sampled as a segment");
+      for (const distance of [9.9, 10.05, 10.2]) {
+        const joint = helpers.getFrameAtLength(joined, distance);
+        assert.ok(Math.abs(joint.tx - 1) < 0.001 && Math.abs(joint.ty) < 0.001,
+          `a symbol at ${distance} next to the joint must follow the line, got tangent (${joint.tx}, ${joint.ty})`);
+      }
     } catch (error) {
       console.error(`${weatherFront}: executable geometry regression failed: ${error.message}`);
       failures++;

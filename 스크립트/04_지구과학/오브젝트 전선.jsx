@@ -805,16 +805,23 @@ try {
         return {samples: samples, segments: segments, totalLength: distance};
     }
 
+    // 길이가 거의 없는 구간(겹친 앵커, 두 선을 연결할 때 끝 사이에 생기는 짧은 곧은 구간)은 뺀다.
+    // 그 구간이 선을 가로지르면 거기 떨어진 기호만 그 구간의 방향을 따라 90° 돌아갔다.
     function getCubicSegments(path) {
+        var TINY_SEGMENT = 0.5; // pt(약 0.18 mm). 보이지 않을 만큼 짧아 기호의 방향을 정할 자리가 못 된다
         var points = path.pathPoints;
         var segments = [];
         for (var index = 0; index < points.length - 1; index++) {
-            segments.push({
+            var segment = {
                 p0: pointFromArray(points[index].anchor),
                 p1: pointFromArray(points[index].rightDirection),
                 p2: pointFromArray(points[index + 1].leftDirection),
                 p3: pointFromArray(points[index + 1].anchor)
-            });
+            };
+            // 조절점을 이은 길이는 곡선 길이보다 짧지 않다
+            var span = distanceBetween(segment.p0, segment.p1) + distanceBetween(segment.p1, segment.p2) +
+                distanceBetween(segment.p2, segment.p3);
+            if (span >= TINY_SEGMENT) segments.push(segment);
         }
         return segments;
     }
