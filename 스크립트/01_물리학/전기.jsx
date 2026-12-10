@@ -1282,6 +1282,8 @@ try {
 
             var korFont = getFont(KOR_FONT_NAME);
             var engFont = getFont(ENG_FONT_NAME);
+            var mathFont = engFont;   // ℃ Ω · ± 같은 기호
+            try { mathFont = app.textFonts.getByName("HancomEQN"); } catch (mathFontError) {}
             var italicFont = getFont(ITALIC_FONT_NAME);
 
             var rectBounds;   // [left, top, right, bottom]
@@ -1773,7 +1775,27 @@ try {
                 return String(text).replace(/\//g, "\r");
             }
 
-            // 글자 단위 서체 규칙: 한글·공백 Spoqa, 그 외 GSMediumB1(+0.5pt). italicFrom 이후 글자는 이탤릭
+            // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+            // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+            function textBounds(frame) {
+                var b = frame.geometricBounds;
+                if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+                var probe = frame.duplicate(), bottom = b[3];
+                try {
+                    probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+                    bottom = probe.geometricBounds[3];
+                } catch (e) {}
+                probe.remove();
+                return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+            }
+
+            // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+            // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+            function unitGlyphs(text) {
+                return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
+            }
+
+            // 글자 단위 서체 규칙: 한글·공백 Spoqa, ASCII 밖의 기호 HancomEQN, 그 외 GSMediumB1(+0.5pt). italicFrom 이후 글자는 이탤릭
             function applyFontRule(frame, size, italicFrom) {
                 for (var i = 0; i < frame.characters.length; i++) {
                     var character = frame.characters[i];
@@ -1783,6 +1805,8 @@ try {
                     var isSpace = (text === " " || code === 32 || code === 160);
                     if (isKorean || isSpace) {
                         applyFontToRange(character, korFont, size, 0);
+                    } else if (code > 126 && code !== 0x02D8) {
+                        applyFontToRange(character, mathFont, size, 0);
                     } else if (italicFrom >= 0 && i >= italicFrom) {
                         applyFontToRange(character, italicFont, size, 0.5);
                     } else {
@@ -1802,11 +1826,11 @@ try {
             function writeText(frame, key, contents, italicFrom, size, x, y) {
                 var cacheKey = contents + "|" + italicFrom + "|" + size;
                 if (textCache[key] !== cacheKey) {
-                    frame.contents = contents;
+                    frame.contents = unitGlyphs(contents);
                     applyFontRule(frame, size, italicFrom);
                     textCache[key] = cacheKey;
                 }
-                var bounds = frame.geometricBounds;
+                var bounds = textBounds(frame);
                 var width = bounds[2] - bounds[0];
                 var height = bounds[1] - bounds[3];
                 frame.translate(x - width / 2 - bounds[0], y + height / 2 - bounds[1]);

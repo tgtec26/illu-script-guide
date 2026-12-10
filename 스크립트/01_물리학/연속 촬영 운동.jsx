@@ -136,6 +136,7 @@ try {
     var doc = app.activeDocument;
     var korFont = findTextFont([KOR_FONT_NAME]);
     var engFont = findTextFont([ENG_FONT_NAME]);
+    var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", ENG_FONT_NAME]);   // ℃ · ± 같은 기호
     var italicFont = findTextFont([ITALIC_FONT_NAME, ENG_FONT_NAME]);
 
     var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
@@ -374,7 +375,7 @@ try {
         }
         // 글자를 s의 가운데에 두고 c 쪽(c의 부호 방향)으로 놓는다. 앞 글자와 겹치면 한 줄씩 바깥으로 민다. 쓴 두께를 돌려준다
         function placeInRows(frame, s, c, rowEnds) {
-            var box = frame.geometricBounds;   // [left, top, right, bottom]
+            var box = textBounds(frame);   // [left, top, right, bottom]
             var width = box[2] - box[0];
             var height = box[1] - box[3];
             var along = vertical ? height : width;
@@ -773,18 +774,22 @@ try {
         return gradient;
     }
 
-    // 글자 서체 (07_문자/한글·영문 서체 적용.jsx 규칙): 한글·공백 Spoqa(기준선 0), 영문·숫자·기호 GSMediumB1(기준선 +0.5pt),
+    // 글자 서체 (07_문자/한글·영문 서체 적용.jsx 규칙): 한글·공백 Spoqa(기준선 0), 영문·숫자 GSMediumB1(기준선 +0.5pt), ASCII 밖의 기호 HancomEQN(기준선 0),
     // 변수(italicFrom 뒤의 영문자)는 이탤릭 GSMediItaC1. 크기를 정한 뒤에 글자마다 서체를 정한다
     function makeLabel(container, label) {
         var frame = container.textFrames.add();
-        frame.contents = label.text;
+        var text = unitGlyphs(label.text);
+        frame.contents = text;
         frame.textRange.characterAttributes.size = FONT_PT;
         frame.textRange.characterAttributes.fillColor = makeGray(LINE_K);
-        for (var i = 0; i < label.text.length; i++) {
-            var code = label.text.charCodeAt(i);
+        for (var i = 0; i < text.length; i++) {
+            var code = text.charCodeAt(i);
             var attributes = frame.textRange.characters[i].characterAttributes;
             if (isKoreanOrSpace(code)) {
                 attributes.textFont = korFont;
+                attributes.baselineShift = 0;
+            } else if (code > 126 && code !== 0x02D8) {
+                attributes.textFont = mathFont;
                 attributes.baselineShift = 0;
             } else {
                 attributes.textFont = (i >= label.italicFrom && isAsciiLetter(code)) ? italicFont : engFont;
@@ -792,6 +797,26 @@ try {
             }
         }
         return frame;
+    }
+
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+    }
+
+    // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+    // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+    function unitGlyphs(text) {
+        return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
     }
 
     function isKoreanOrSpace(code) {
@@ -804,7 +829,7 @@ try {
 
     // 글자 테두리의 가로 기준(l 왼쪽, c 가운데, r 오른쪽)과 세로 기준(t 위, m 가운데, b 아래)이 (x, y)에 오도록 옮긴다
     function placeText(frame, x, y, h, v) {
-        var b = frame.geometricBounds; // [left, top, right, bottom]
+        var b = textBounds(frame); // [left, top, right, bottom]
         var dx = h === "l" ? x - b[0] : (h === "r" ? x - b[2] : x - (b[0] + b[2]) / 2);
         var dy = v === "t" ? y - b[1] : (v === "b" ? y - b[3] : y - (b[1] + b[3]) / 2);
         frame.translate(dx, dy);

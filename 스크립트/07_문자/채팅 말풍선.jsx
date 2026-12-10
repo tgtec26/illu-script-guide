@@ -56,6 +56,7 @@ function foldPanel(parent, title, collapsed, key) {
     var lineColor = makeBlackColor(doc);
     var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
     var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+    var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", ENG_FONT_NAME]);   // ℃ · ± 같은 기호
     var DEFAULTS = {};   // R 버튼의 초기값. readSettings가 저장값을 덮기 전의 값을 채운다
     var options = readSettings();
     var previewGroup = null;
@@ -363,7 +364,7 @@ function foldPanel(parent, title, collapsed, key) {
     function refillBubbles(entries) {
         for (var i = 0; i < entries.length; i++) {
             var frame = bubbleParts(i).frame;
-            frame.contents = entries[i].text;
+            frame.contents = unitGlyphs(entries[i].text);
             frame.textRange.characterAttributes.size = options.fontSize;
             frame.textRange.characterAttributes.fillColor = lineColor;
             applyFontRule(frame);
@@ -399,7 +400,9 @@ function foldPanel(parent, title, collapsed, key) {
             top = fb[1] - AREA_GLYPH_TOP * size;
             bottom = top - GLYPH_HEIGHT * size - (lines - 1) * LINE_LEADING * size;
         } else {
-            bottom = fb[3] + GLYPH_BOTTOM * size;
+            // 기호(HancomEQN)가 있으면 프레임이 아래로 길어지므로 Spoqa의 아래 끝(기준선 아래 0.304)까지만 본다
+            var baseline = frame.anchor[1] - (lines - 1) * LINE_LEADING * size;
+            bottom = Math.max(fb[3], baseline - 0.304 * size) + GLYPH_BOTTOM * size;
             top = Math.min(fb[1], bottom + GLYPH_HEIGHT * size + (lines - 1) * LINE_LEADING * size);
         }
         return [fb[0] + GLYPH_SIDE * size, top, fb[2] - GLYPH_SIDE * size, bottom];
@@ -443,7 +446,7 @@ function foldPanel(parent, title, collapsed, key) {
         } else {
             frame = container.textFrames.add();
         }
-        frame.contents = text;
+        frame.contents = unitGlyphs(text);
         frame.textRange.characterAttributes.size = options.fontSize;
         frame.textRange.characterAttributes.fillColor = lineColor;
         applyFontRule(frame);
@@ -595,19 +598,26 @@ function foldPanel(parent, title, collapsed, key) {
         return points;
     }
 
-    // 서체 규칙(07_문자/한글·영문 서체 적용.jsx와 동일): 한글·공백은 Spoqa, 영문·숫자·기호는 GSMediumB1(기준선 +0.5pt)
+    // 서체 규칙(07_문자/한글·영문 서체 적용.jsx와 동일): 한글·공백은 Spoqa, 영문·숫자는 GSMediumB1(기준선 +0.5pt), ASCII 밖의 기호는 HancomEQN(기준선 0)
     function applyFontRule(frame) {
         var chars = frame.characters;
         for (var i = 0; i < chars.length; i++) {
             var code = chars[i].contents.charCodeAt(0);
             var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E);
             var space = (code === 32 || code === 160 || code === 13 || code === 10);
+            var symbol = code > 126 && code !== 0x02D8;
             var attrs = chars[i].characterAttributes;
             try {
-                attrs.textFont = (korean || space) ? korFont : engFont;
-                attrs.baselineShift = (korean || space) ? 0 : 0.5;
+                attrs.textFont = (korean || space) ? korFont : (symbol ? mathFont : engFont);
+                attrs.baselineShift = (korean || space || symbol) ? 0 : 0.5;
             } catch (e) {}
         }
+    }
+
+    // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+    // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+    function unitGlyphs(text) {
+        return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
     }
 
     function findTextFont(names) {

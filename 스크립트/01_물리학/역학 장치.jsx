@@ -887,7 +887,7 @@ if (!($.global && $.global.illuPulleyJob)) try {
             range.characterAttributes.size = size;
             range.characterAttributes.fillColor = formGray(k === undefined ? 100 : k);
             formFonts(frame, opts);
-            var b = frame.geometricBounds;
+            var b = textBounds(frame);
             var anchorX = align === "left" ? b[0] : (align === "right" ? b[2] : (b[0] + b[2]) / 2);
             frame.translate(x - anchorX, y - (b[1] + b[3]) / 2);
             return frame;
@@ -904,6 +904,20 @@ if (!($.global && $.global.illuPulleyJob)) try {
             return frame;
         };
         return t;
+    }
+
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
     }
 
     // 글자 윤곽의 경계: 복사본을 윤곽선으로 바꿔 재고 지운다. 실패하면 글상자 경계를 쓴다

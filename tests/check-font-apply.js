@@ -48,4 +48,52 @@ assert.strictEqual(fontOf(inGroup, 1), "GSMediumB1", "text grouped with a shape 
 assert.strictEqual(fontOf(inNested, 0), "SpoqaHanSansNeo-Regular", "text in a nested group is reached");
 assert.strictEqual(fontOf(loose, 0), "SpoqaHanSansNeo-Regular", "plain text frames still work next to a group");
 assert.strictEqual(run([{ typename: "GroupItem", pageItems: [{ typename: "PathItem" }] }]).length, 1, "a group without text still warns");
+
+// 기호: GSMediumB1은 ASCII 밖의 자리가 첨자라(· → 위 첨자 9) · ± ² 같은 기호는 HancomEQN(기준선 0)으로 보낸다.
+// 온도 단위 °C는 ℃ 한 글자로, 각도 °는 GSMediumB1의 ˘로, 단위의 Ω·μ는 곧은 기호로 바꾼다(HancomEQN의 Ω·μ는 기울어진 변수 모양)
+const live = (text) => {
+  const list = [];
+  const make = (c) => ({ contents: c, characterAttributes: {}, remove() { list.splice(list.indexOf(this), 1); } });
+  for (const c of text) list.push(make(c));
+  return list;
+};
+const check = (list) => {
+  assert.strictEqual(list.map((c) => c.contents).join(""), "온도 25℃ 30˘ N·m ±5 m² 5\u2126 3\u00B5m \u03BC");
+  for (const c of list) {
+    const want = /[가-힣 ]/.test(c.contents) ? "SpoqaHanSansNeo-Regular" : /[!-~˘]/.test(c.contents) ? "GSMediumB1" : "HancomEQN";
+    assert.strictEqual(c.characterAttributes.textFont.name, want, `'${c.contents}' font`);
+    assert.strictEqual(c.characterAttributes.baselineShift, want === "GSMediumB1" ? 0.5 : 0, `'${c.contents}' baseline`);
+    assert.strictEqual(c.characterAttributes.size, 8);
+  }
+};
+const typed = "온도 25°C 30° N·m ±5 m² 5\u03A9 3\u03BCm \u03BC";
+const symbolFrame = { typename: "TextFrame", characters: live(typed) };
+assert.deepStrictEqual(run([symbolFrame]), []);
+check(symbolFrame.characters);
+const symbolRange = { typename: "TextRange", characters: live(typed) };
+assert.deepStrictEqual(run(symbolRange), []);
+check(symbolRange.characters);
+
+// HancomEQN이 없으면 멈추지 않고 전처럼 GSMediumB1로 둔다
+const lone = { typename: "TextFrame", characters: live("N·m") };
+new Function("app", "textFonts", "alert", "$", source)({ selection: [lone] },
+  { length: 0, getByName: (name) => { if (name === "HancomEQN") throw new Error("no font"); return { name }; } }, (m) => { throw new Error(m); }, { fileName: "" });
+assert.strictEqual(lone.characters[1].characterAttributes.textFont.name, "GSMediumB1");
+
+// 화학식 서식: 전체를 GSMediumB1로 넣은 뒤 ·(CuSO4·5H2O)와 −(U+2212)만 HancomEQN
+{
+  const chem = fs.readFileSync(path.join(root, "스크립트", "07_문자", "화학식 서식.jsx"), "utf8");
+  es3Lint(chem, "화학식 서식.jsx");
+  const chars = [];
+  const tf = { typename: "TextFrame", contents: "CuSO4·5H2O Cl\u2212" };
+  for (const c of tf.contents) chars.push({ contents: c, characterAttributes: {} });
+  tf.textRange = { characters: chars, characterAttributes: new Proxy({}, { set: (_, k, v) => { chars.forEach((c) => { c.characterAttributes[k] = v; }); return true; } }) };
+  const document = { selection: [tf] };
+  new Function("app", "alert", "FontBaselineOption", "$", "Folder", "File", chem)(
+    { documents: [document], activeDocument: document, textFonts: { getByName: (name) => ({ name }) }, redraw() {} },
+    (m) => { throw new Error(m); }, { SUPERSCRIPT: "sup", SUBSCRIPT: "sub" }, { fileName: "" }, {}, function() {});
+  for (const c of chars) assert.strictEqual(c.characterAttributes.textFont.name, /[·\u2212]/.test(c.contents) ? "HancomEQN" : "GSMediumB1", `화학식 '${c.contents}'`);
+  assert.strictEqual(chars[4].baselinePosition, "sub", "SO4의 4는 아래 첨자 그대로");
+  assert.strictEqual(chars[chars.length - 1].baselinePosition, "sup", "−는 위 첨자 그대로");
+}
 console.log("font apply checks passed");

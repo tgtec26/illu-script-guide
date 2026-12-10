@@ -548,7 +548,7 @@ function foldPanel(parent, title, collapsed, key) {
         var tangentY = points[i + 1][1] - points[i - 1][1];
         var length = Math.sqrt(tangentX * tangentX + tangentY * tangentY);
         var label = addText(group, nameMode === NAME_KOREAN ? substance.kor : substance.formula);
-        var lb = label.geometricBounds;
+        var lb = textBounds(label);
         var distance = NAME_GAP_MM * MM_TO_PT + (lb[1] - lb[3]) / 2;
         var centerX = points[i][0] - tangentY / length * substance.side * distance;
         var centerY = points[i][1] + tangentX / length * substance.side * distance;
@@ -619,6 +619,20 @@ function foldPanel(parent, title, collapsed, key) {
         } else {
             label.translate(x + distance - glyphLeft, y - (glyphTop + glyphBottom) / 2);
         }
+    }
+
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
     }
 
     // 글자 틀 경계(geometricBounds)는 글자 윤곽보다 커서(윗줄·아랫줄 여백) 그대로 쓰면 점과 글자가 떨어져 보인다.

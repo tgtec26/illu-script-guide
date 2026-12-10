@@ -1827,6 +1827,37 @@ function foldPanel(parent, title, collapsed, key) {
             return group;
         }
 
+        // 글자 전체에 font, ASCII 밖의 기호(℃ √ ′ ·)만 HancomEQN (GSMediumB1은 그 자리가 비었거나 첨자다)
+        function setNameFonts(frame, font) {
+            if (font !== null) frame.textRange.characterAttributes.textFont = font;
+            var math = null;
+            try { math = app.textFonts.getByName("HancomEQN"); } catch (mathError) {}
+            for (var i = 0; i < frame.contents.length; i++) {
+                var code = frame.contents.charCodeAt(i);
+                if (math !== null && code > 126 && code !== 0x02D8) frame.textRange.characters[i].characterAttributes.textFont = math;
+            }
+        }
+
+        // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+        // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+        function textBounds(frame) {
+            var b = frame.geometricBounds;
+            if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+            var probe = frame.duplicate(), bottom = b[3];
+            try {
+                probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+                bottom = probe.geometricBounds[3];
+            } catch (e) {}
+            probe.remove();
+            return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+        }
+
+        // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+        // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+        function unitGlyphs(text) {
+            return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
+        }
+
         // 꼭짓점 이름 글자: 투영한 꼭짓점에서 도형 가운데의 반대쪽으로 간격을 두고 글자 가운데를 놓는다
         function drawVertexNames(group, model) {
             var nameGroup = group.groupItems.add();
@@ -1846,10 +1877,10 @@ function foldPanel(parent, title, collapsed, key) {
                 frame.contents = vertexName(i);
                 try {
                     frame.textRange.characterAttributes.size = NAME_SIZE_PT;
-                    if (font !== null) frame.textRange.characterAttributes.textFont = font;
+                    setNameFonts(frame, font);
                     frame.textRange.characterAttributes.fillColor = strokeColor;
                 } catch (styleError) {}
-                var b = frame.geometricBounds, halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
+                var b = textBounds(frame), halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var reach = NAME_GAP_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
                 frame.translate(at[0] + dir[0] * reach - (b[0] + b[2]) / 2, at[1] + dir[1] * reach - (b[1] + b[3]) / 2);
             }
@@ -2043,14 +2074,14 @@ function foldPanel(parent, title, collapsed, key) {
             for (i = 0; i < dims.labels.length; i++) {
                 var lab = dims.labels[i];
                 var frame = dimGroup.textFrames.add();
-                frame.contents = lab.text;
+                frame.contents = unitGlyphs(lab.text);
                 try {
                     frame.textRange.characterAttributes.size = NAME_SIZE_PT;
                     var useFont = /^[a-z]$/.test(lab.text) && italic !== null ? italic : font;
-                    if (useFont !== null) frame.textRange.characterAttributes.textFont = useFont;
+                    setNameFonts(frame, useFont);
                     frame.textRange.characterAttributes.fillColor = strokeColor;
                 } catch (styleError) {}
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 frame.translate(lab.at[0] - (b[0] + b[2]) / 2, lab.at[1] - (b[1] + b[3]) / 2);
             }
         }

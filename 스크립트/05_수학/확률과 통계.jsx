@@ -282,6 +282,20 @@ var SCRIPT_KEY = "HighStatistics";
     if (result !== 1) engine.clearPreview();
     try { app.redraw(); } catch (redrawError) {}
 
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+    }
+
     // 음수 숫자(-2, -1/2, -π)를 점 위·아래에 둘 때는 빼기 기호를 빼고 숫자 가운데를 점에 맞춘다(평가원 그림).
     // 글자를 이만큼 가로로 옮기면 된다. 빼기를 지운 사본으로 숫자 너비를 재므로 서체·크기가 달라도 맞다
     function negativeNumberShift(frame, dir) {
@@ -642,7 +656,7 @@ var SCRIPT_KEY = "HighStatistics";
                 attributes.size = label.small ? fontPt * 0.8 : fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (dir[0] === 0 && dir[1] === 0) ? 0 : (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -1614,7 +1628,7 @@ var SCRIPT_KEY = "HighStatistics";
                         subAttributes.baselinePosition = FontBaselineOption.SUBSCRIPT;
                     }
                 }
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -2450,7 +2464,7 @@ var SCRIPT_KEY = "HighStatistics";
                 attributes.size = label.small ? fontPt * 0.85 : fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = LABEL_GAP_MM * MM_TO_PT * (label.small ? 0.5 : 1) + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -3044,7 +3058,7 @@ var SCRIPT_KEY = "HighStatistics";
                 var s;
                 for (s = 0; label.sup && s < label.sup.length; s++) frame.textRange.characters[label.sup[s]].characterAttributes.baselinePosition = FontBaselineOption.SUPERSCRIPT;
                 for (s = 0; label.sub && s < label.sub.length; s++) frame.textRange.characters[label.sub[s]].characterAttributes.baselinePosition = FontBaselineOption.SUBSCRIPT;
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var cx = label.at[0], cy = label.at[1];
                 if (label.corner) { cx += label.corner[0] * halfW; cy += label.corner[1] * halfH; }
@@ -3597,7 +3611,7 @@ var SCRIPT_KEY = "HighStatistics";
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame);
                 if (label.sub) for (var s = 0; s < label.sub.length; s++) frame.textRange.characters[label.sub[s]].characterAttributes.baselinePosition = FontBaselineOption.SUBSCRIPT;
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 frame.translate(label.at[0] + negativeNumberShift(frame, [0, 0]) - (b[0] + b[2]) / 2, label.at[1] - (b[1] + b[3]) / 2);
             }
 

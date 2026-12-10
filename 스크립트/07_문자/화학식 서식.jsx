@@ -133,6 +133,12 @@ try {
             try { attributes.textFont = font; } catch (e) {}
         }
         try { attributes.size = FONT_SIZE_PT; } catch (e2) {}
+        // ASCII 밖의 기호(CuSO4·5H2O의 ·, −)는 HancomEQN. GSMediumB1은 · 자리가 위 첨자 9다
+        var symbolFont = getFont("HancomEQN");
+        for (var s = 0; s < len; s++) {
+            var code = text.charCodeAt(s);
+            if (symbolFont !== null && code > 126 && code !== 0x02D8) tf.textRange.characters[s].characterAttributes.textFont = symbolFont;
+        }
 
         var roles = [];
         for (var i = 0; i < len; i++) {

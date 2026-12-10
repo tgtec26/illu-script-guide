@@ -68,6 +68,7 @@ try {
     var viewCenter = (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
     var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
     var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+    var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", ENG_FONT_NAME]);   // ℃ · ± 같은 기호
     var batangFont = findOptionalFont("Batang");
     var ENG_BASELINE_PT = 0.5;
 
@@ -709,11 +710,11 @@ try {
         // 세로 가운데가 y. align이 0이면 가로 가운데, 1이면 왼쪽 끝, -1이면 오른쪽 끝이 x
     function addText(text, x, y, align, container) {
         var frame = (container || previewGroup).textFrames.add();
-        frame.contents = text;
+        frame.contents = unitGlyphs(text);
         frame.textRange.characterAttributes.size = fontPt;
         frame.textRange.characterAttributes.fillColor = makeGray(100);
         applyTextFonts(frame);
-        var b = frame.geometricBounds;
+        var b = textBounds(frame);
         var anchorX = align === 1 ? b[0] : (align === -1 ? b[2] : (b[0] + b[2]) / 2);
         frame.translate(x - anchorX, y - (b[1] + b[3]) / 2);
         return frame;
@@ -729,8 +730,8 @@ try {
         return doc.layers.add();
     }
 
-        // 글자 서체 (07_문자/한글·영문 서체 적용.jsx·텍스트 삽입.jsx 규칙): 한글·공백은 Spoqa(기준선 0), 영문·숫자·기호는
-    // GSMediumB1(기준선 +0.5pt). 항목 기호 (가)(나)는 바탕 1.25배, ㉠·ⓐ는 바탕 1.125배 (8pt 기준 10pt·9pt).
+        // 글자 서체 (07_문자/한글·영문 서체 적용.jsx·텍스트 삽입.jsx 규칙): 한글·공백은 Spoqa(기준선 0), 영문·숫자는
+    // GSMediumB1(기준선 +0.5pt), ASCII 밖의 기호는 HancomEQN(기준선 0). 항목 기호 (가)(나)는 바탕 1.25배, ㉠·ⓐ는 바탕 1.125배 (8pt 기준 10pt·9pt).
     // 크기를 정한 뒤에 부른다
     function applyTextFonts(frame) {
         var text = frame.contents;
@@ -745,11 +746,34 @@ try {
             } else if (isKoreanOrSpace(code)) {
                 attributes.textFont = korFont;
                 attributes.baselineShift = 0;
+            } else if (code > 126 && code !== 0x02D8) {
+                attributes.textFont = mathFont;
+                attributes.baselineShift = 0;
             } else {
                 attributes.textFont = engFont;
                 attributes.baselineShift = ENG_BASELINE_PT;
             }
         }
+    }
+
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+    }
+
+    // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+    // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+    function unitGlyphs(text) {
+        return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
     }
 
     function isKoreanOrSpace(code) {

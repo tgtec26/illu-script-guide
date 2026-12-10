@@ -162,6 +162,26 @@ try {
         return [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
     }
 
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+    }
+
+    // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+    // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+    function unitGlyphs(text) {
+        return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
+    }
+
     // ==== 축 눈금 ====
 // widthMm은 물결 두 개 사이의 간격. 처음 값 1.13mm가 3.2pt(짧은 축은 길이의 12%)이고, 축 길이의 절반까지 넓어진다
 function graphAxisGap(start, end, percent, widthMm) {
@@ -1930,10 +1950,12 @@ function fitLinkedSizes(sizes, flags, required) {
 
             function tableLabel(content, group, black) {
                 var frame = group.textFrames.add();
-                frame.contents = content.replace(/\n/g, "\r");
+                frame.contents = unitGlyphs(content).replace(/\n/g, "\r");
                 var kor = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
                 var eng = app.textFonts.getByName("GSMediumB1");
                 var symbols = app.textFonts.getByName("Batang");
+                var math = eng;
+                try { math = app.textFonts.getByName("HancomEQN"); } catch (mathError) {}
                 frame.textRange.characterAttributes.size = 8;
                 var text = frame.contents, range = frame.textRange;
                 for (var i = 0; i < text.length; i++) {
@@ -1942,7 +1964,7 @@ function fitLinkedSizes(sizes, flags, required) {
                     var attrs = range.characters[i].characterAttributes;
                     if (/[㉠-㉿ⓐ-ⓩ]/.test(ch)) { attrs.textFont = symbols; attrs.size = 9; }
                     else if (/[가-힣ㄱ-ㆎ\s]/.test(ch)) attrs.textFont = kor;
-                    else attrs.textFont = eng;
+                    else attrs.textFont = ch > "~" && ch !== "˘" ? math : eng;   // ℃ · ± 같은 기호는 HancomEQN
                 }
                 frame.textRange.characterAttributes.fillColor = black;
                 frame.textRange.paragraphAttributes.justification = Justification.CENTER;
@@ -3574,6 +3596,7 @@ function fitLinkedSizes(sizes, flags, required) {
             var korFont = getFont("SpoqaHanSansNeo-Regular");
             var engFont = getFont("GSMediumB1");
             var circledFont = getFont("Batang");
+            var mathFont = getFont("HancomEQN") || engFont;
 
             var count = 3;
             var labels = ["", "", "", "", "", "", ""];
@@ -4180,17 +4203,18 @@ function fitLinkedSizes(sizes, flags, required) {
             // at = [x, 세로 가운데 y]. align 0: 가운데, 1: at이 왼끝, -1: at이 오른끝
             function addLabel(group, text, at, align, color) {
                 var frame = group.textFrames.add();
-                frame.contents = text;
+                frame.contents = unitGlyphs(text);
                 var attr = frame.textRange.characterAttributes;
                 attr.size = LABEL_FONT_SIZE;
                 attr.fillColor = color;
                 applyLabelFonts(frame);
                 var x = align === 0 ? at[0] - frame.width / 2 : (align > 0 ? at[0] : at[0] - frame.width);
-                try { frame.position = [x, at[1] + frame.height / 2]; } catch (e) {}
+                var b = textBounds(frame);
+                try { frame.position = [x, at[1] + (b[1] - b[3]) / 2]; } catch (e) {}
                 return frame;
             }
 
-            // 한글·영문 서체 적용과 같은 규칙: 한글·공백은 스포카한산스, 원문자는 바탕체, 나머지는 GSMedium + 기준선 0.5pt
+            // 한글·영문 서체 적용과 같은 규칙: 한글·공백은 스포카한산스, 원문자는 바탕체, ASCII 밖의 기호는 HancomEQN, 나머지는 GSMedium + 기준선 0.5pt
             function applyLabelFonts(frame) {
                 for (var i = 0; i < frame.characters.length; i++) {
                     var character = frame.characters[i];
@@ -4200,6 +4224,7 @@ function fitLinkedSizes(sizes, flags, required) {
                     var isSpace = (code === 32 || code === 160);
                     if (isCircled) applyFontToRange(character, circledFont, CIRCLED_FONT_SIZE, 0);
                     else if (isKorean || isSpace) applyFontToRange(character, korFont, LABEL_FONT_SIZE, 0);
+                    else if (code > 126 && code !== 0x02D8) applyFontToRange(character, mathFont, LABEL_FONT_SIZE, 0);
                     else applyFontToRange(character, engFont, LABEL_FONT_SIZE, 0.5);
                 }
             }

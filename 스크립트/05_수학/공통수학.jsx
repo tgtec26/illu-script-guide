@@ -292,6 +292,20 @@ var SCRIPT_KEY = "HighMathCommon";
     if (result !== 1) engine.clearPreview();
     try { app.redraw(); } catch (redrawError) {}
 
+    // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
+    // 글자가 위로 밀린다. 기호가 든 글자는 사본을 한글 서체로 바꿔 아래쪽을 잰다
+    function textBounds(frame) {
+        var b = frame.geometricBounds;
+        if (!/[^\x00-\x7E˘ㄱ-ㆎ가-힣]/.test(frame.contents)) return b;
+        var probe = frame.duplicate(), bottom = b[3];
+        try {
+            probe.textRange.characterAttributes.textFont = app.textFonts.getByName("SpoqaHanSansNeo-Regular");
+            bottom = probe.geometricBounds[3];
+        } catch (e) {}
+        probe.remove();
+        return [b[0], b[1], b[2], Math.max(b[3], bottom)];
+    }
+
     // 음수 숫자(-2, -1/2, -π)를 점 위·아래에 둘 때는 빼기 기호를 빼고 숫자 가운데를 점에 맞춘다(평가원 그림).
     // 글자를 이만큼 가로로 옮기면 된다. 빼기를 지운 사본으로 숫자 너비를 재므로 서체·크기가 달라도 맞다
     function negativeNumberShift(frame, dir) {
@@ -583,7 +597,7 @@ var SCRIPT_KEY = "HighMathCommon";
                 attributes.size = fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame, label.upright);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -602,7 +616,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -1300,7 +1314,7 @@ var SCRIPT_KEY = "HighMathCommon";
                         markAttributes.baselinePosition = marks[m][1];
                     }
                 }
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -1319,7 +1333,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -2322,7 +2336,7 @@ var SCRIPT_KEY = "HighMathCommon";
                         else markAttributes.textFont = engFont;
                     }
                 }
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -2341,7 +2355,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -3431,7 +3445,7 @@ var SCRIPT_KEY = "HighMathCommon";
                 attributes.size = fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -3449,7 +3463,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else {
@@ -4240,7 +4254,7 @@ var SCRIPT_KEY = "HighMathCommon";
                 attributes.size = fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -4256,7 +4270,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (/[a-z]/.test(text.charAt(i)) && !/[A-Za-z]/.test(text.charAt(i - 1)) && !/[A-Za-z]/.test(text.charAt(i + 1))) {
@@ -4843,7 +4857,7 @@ var SCRIPT_KEY = "HighMathCommon";
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame, false);
                 for (var s = 0; s < label.sup.length; s++) frame.textRange.characters[label.sup[s]].characterAttributes.baselinePosition = FontBaselineOption.SUPERSCRIPT;
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 frame.translate(label.at[0] + negativeNumberShift(frame, label.dir) - (b[0] + b[2]) / 2, label.at[1] - (b[1] + b[3]) / 2);
             }
 
@@ -4857,7 +4871,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -5769,7 +5783,7 @@ var SCRIPT_KEY = "HighMathCommon";
                         supAttributes.baselinePosition = FontBaselineOption.SUPERSCRIPT;
                     }
                 }
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -5788,7 +5802,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -6541,7 +6555,7 @@ var SCRIPT_KEY = "HighMathCommon";
                 attributes.size = fontPt;
                 attributes.fillColor = makeGray(100);
                 applyTextFonts(frame, label.upright);
-                var b = frame.geometricBounds;
+                var b = textBounds(frame);
                 var halfW = (b[2] - b[0]) / 2, halfH = (b[1] - b[3]) / 2;
                 var dir = label.dir;
                 var reach = (label.clear || 0) + LABEL_GAP_MM * MM_TO_PT + halfW * Math.abs(dir[0]) + halfH * Math.abs(dir[1]);
@@ -6559,7 +6573,7 @@ var SCRIPT_KEY = "HighMathCommon";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {

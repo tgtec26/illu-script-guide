@@ -11,6 +11,8 @@ try {
     // 적용할 서체 이름 설정
     var korFontName = "SpoqaHanSansNeo-Regular";
     var engFontName = "GSMediumB1";
+    // ASCII 밖의 기호(℃ · ± ²)는 HancomEQN. GSMediumB1은 그 자리에 첨자가 들어 있어 N·m의 점이 위 첨자 9로 나온다
+    var mathFontName = "HancomEQN";
     var fontSize = 8; // 설정하고자 하는 글자 크기
     // "(가)", "(나)"처럼 괄호 안에 한글 한 글자인 항목 기호는 바탕체 10pt (텍스트 삽입.jsx와 같은 규칙)
     var labelFontName = "Batang";
@@ -47,6 +49,26 @@ try {
         return textFonts.getByName(labelFontName);
     }
 
+    // 온도 단위 °C는 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 바꾼다. HancomEQN의 Ω·μ는 기울어진 변수 모양이라
+    // 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다. 글자가 줄어도 번호가 밀리지 않게 뒤에서부터 본다
+    function replaceUnitGlyphs(chars) {
+        var next = "";
+        for (var i = chars.length - 1; i >= 0; i--) {
+            var ch = chars[i].contents;
+            if ((ch === "°" || ch === "˘") && next === "C") {
+                chars[i + 1].remove();
+                chars[i].contents = "℃";
+            } else if (ch === "°") {
+                chars[i].contents = "˘";
+            } else if (ch === "\u03A9") {
+                chars[i].contents = "\u2126";
+            } else if (ch === "\u03BC" && /[A-Za-z]/.test(next)) {
+                chars[i].contents = "\u00B5";
+            }
+            next = ch;
+        }
+    }
+
     // 괄호 안 한글 한 글자 기호에 속하는 글자 위치를 표시한다. 괄호까지 포함해 세 글자
     function findLabelChars(chars) {
         var text = "";
@@ -62,11 +84,13 @@ try {
     }
 
     function applyToChars(chars) {
+        replaceUnitGlyphs(chars);
         var korFont = textFonts.getByName(korFontName);
         var engFont = textFonts.getByName(engFontName);
         var labelChars = findLabelChars(chars);
         var labelFont = null;
         var romanFont = null;
+        var mathFont = null;
 
         for (var i = 0; i < chars.length; i++) {
             var currentChar = chars[i];
@@ -111,8 +135,15 @@ try {
                 currentChar.characterAttributes.textFont = korFont;
                 // 기준선 이동 0pt
                 currentChar.characterAttributes.baselineShift = 0;
+            } else if (charCode > 126 && charCode !== 0x02D8) {
+                // ASCII 밖의 기호는 HancomEQN (기호가 있을 때만 찾고, 없으면 GSMedium)
+                if (mathFont === null) {
+                    try { mathFont = textFonts.getByName(mathFontName); } catch (mathError) { mathFont = engFont; }
+                }
+                currentChar.characterAttributes.textFont = mathFont;
+                currentChar.characterAttributes.baselineShift = 0;
             } else {
-                // 영문, 숫자, 기호는 GSMedium 서체 적용
+                // 영문, 숫자, ASCII 기호와 도(˘)는 GSMedium 서체 적용
                 currentChar.characterAttributes.textFont = engFont;
                 // 기준선 이동 0.5pt 적용
                 currentChar.characterAttributes.baselineShift = 0.5;

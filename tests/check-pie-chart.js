@@ -174,18 +174,20 @@ var MM_TO_PT = 2.83464567, LINE_WIDTH = 0.3, LABEL_FONT_SIZE = 8, CIRCLED_FONT_S
     LABEL_ROW_GAP = LABEL_FONT_SIZE * 1.7, SILHOUETTE_SAMPLES = 60;
 var SYMBOL_SETS = [{display: "A", first: 0x41}, {display: "\u3260", first: 0x3260}, {display: "\u24D0", first: 0x24D0}];
 var StrokeCap = {BUTTENDCAP: "butt"}, StrokeJoin = {BEVELENDJOIN: "bevel", MITERENDJOIN: "miter"}, PointType = {CORNER: "corner", SMOOTH: "smooth"};
-var korFont = null, engFont = null, circledFont = null;
+var korFont = null, engFont = null, circledFont = null, mathFont = null;
 function makeGray(k) { return k; }
 var count = cfg.count, percents = cfg.percents, labels = cfg.labels, symbolSet = 1, leaderMaxPercent = 10,
     innerMm = cfg.innerMm || 0, spinDeg = cfg.spin || 0, solidOn = !!cfg.solid, depthMm = cfg.depth || 4, tiltXDeg = cfg.tiltX || 55, tiltYDeg = cfg.tiltY || 0,
     offsetXmm = 0, offsetYmm = 0, baseCenter = [0, 0], outerR = 20 * MM_TO_PT;
 ${helpers.concat(drawNames).map(extractFunction).join("\n")}
+${["unitGlyphs", "textBounds"].map((name) => wholeSource.match(new RegExp("function " + name + "\\([\\s\\S]*?\\n    \\}"))[0]).join("\n")}
 return drawChart;`);
 function fakeGroup() {
   const items = [];
   return { items, group: {
     pathItems: { add() { const p = { kind: "path", pathPoints: [], setEntirePath(a) { this.pathPoints = a.map((x) => ({ anchor: x, leftDirection: x, rightDirection: x })); } }; items.push(p); return p; } },
     textFrames: { add() { const t = { kind: "text", characters: [], textRange: { characterAttributes: {} }, position: [0, 0],
+      get geometricBounds() { return [this.position[0], this.position[1], this.position[0] + this.width, this.position[1] - this.height]; }, duplicate() { return { remove() {} }; },
       set contents(v) { this._c = v; this.characters = v.split("").map((ch) => ({ contents: ch, characterAttributes: {} })); this.width = v.length * 4.6; this.height = 9; }, get contents() { return this._c; } }; items.push(t); return t; } }
   } };
 }

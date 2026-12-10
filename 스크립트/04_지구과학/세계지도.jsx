@@ -237,10 +237,21 @@ function mapLabelBox(x, y, width, height, angle, pad) {
             }
             contents.remove();
         }
+        // 온도 단위는 °C로 쳐도 ℃ 한 글자로, 각도의 도(°)는 GSMediumB1의 ˘ 글리프로 넣는다.
+        // HancomEQN의 Ω·μ는 기울어진 변수 모양이라 단위(kΩ, μm)는 곧은 옴 기호·마이크로 기호로 바꾼다
+        function unitGlyphs(text) {
+            return String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘").replace(/\u03A9/g, "\u2126").replace(/\u03BC([A-Za-z])/g, "\u00B5$1");
+        }
+
         function label(parent, value, point, angle) {
-            var t = parent.textFrames.add(); t.contents = value;
+            var t = parent.textFrames.add(), korean = /[가-힣]/.test(value); t.contents = korean ? value : unitGlyphs(value);
             t.textRange.characterAttributes.size = 8;
-            t.textRange.characterAttributes.textFont = app.textFonts.getByName(/[가-힣]/.test(value) ? "SpoqaHanSansNeo-Regular" : "GSMediumB1");
+            t.textRange.characterAttributes.textFont = app.textFonts.getByName(korean ? "SpoqaHanSansNeo-Regular" : "GSMediumB1");
+            // ASCII 밖의 기호는 HancomEQN (GSMediumB1은 그 자리가 첨자다)
+            var math = null;
+            try { math = app.textFonts.getByName("HancomEQN"); } catch (mathError) {}
+            for (var i = 0; math !== null && !korean && i < t.contents.length; i++)
+                if (/[^ -~˘]/.test(t.contents.charAt(i))) t.textRange.characters[i].characterAttributes.textFont = math;
             t.textRange.characterAttributes.fillColor = tone(100);
             var outline = t.duplicate().createOutline(), b = outline.geometricBounds;
             outline.remove();
