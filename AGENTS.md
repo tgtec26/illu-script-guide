@@ -75,7 +75,7 @@ Reference implementations: `스크립트/03_생명과학/가계도.jsx`(`bindPos
 // 입력창 사이 탭 이동 (00_세팅/ui_tab_helper.jsxinc). 파일이 없어도 스크립트는 동작한다
 try { $.evalFile(new File(new File($.fileName).parent.parent.fsName + "/00_세팅/ui_tab_helper.jsxinc")); } catch (e) {}
 ```
-- 글자 크기는 줄일 수 없다. `graphics.font`를 바꿔도 이 일러 버전은 화면에 반영하지 않는다(확인됨).
+- 글자 크기는 바꾸지 않는다. `graphics.font`를 바꿔도 일러는 화면에 반영하지 않는다(2026-12-10 일러 2027 31.0 Mac 재확인: 라벨·체크박스·라디오·버튼·입력창·드롭다운·패널 제목 모두 무시, `measureString`에 넘긴 글꼴도 무시). 라벨(statictext)만은 `onDraw`에서 `drawString`에 글꼴을 넘겨 직접 그리면 크기가 바뀐다. `그래프·표`에 9pt로 시안을 만들어 봤으나 체크박스·라디오·패널 제목은 11pt 그대로라 크기가 섞이고 창 크기도 줄지 않아 쓰지 않기로 했다(사용자 결정).
 
 ## Optional Frame Selection (required)
 
