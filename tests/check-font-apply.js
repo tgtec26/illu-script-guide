@@ -99,12 +99,13 @@ assert.strictEqual(lone.characters[1].characterAttributes.textFont.name, "GSMedi
   for (const c of chars) assert.strictEqual(c.characterAttributes.textFont.name, /[·\u2212]/.test(c.contents) ? "HancomEQN" : "GSMediumB1", `화학식 '${c.contents}'`);
   assert.strictEqual(chars[4].baselinePosition, "sub", "SO4의 4는 아래 첨자 그대로");
   assert.strictEqual(chars[chars.length - 1].baselinePosition, "sup", "−는 위 첨자 그대로");
-  // 첨자 자리: _ 아래, ^ 위, . 보통. 점 뒤의 수는 물 분자의 계수라 보통 크기다
+  // 첨자 자리: _ 아래, ^ 위, . 보통. 화학식 앞과 점 뒤의 수는 계수라 보통 크기다
   const marks = (text, before) => format(text, before).map((c) => ({ sub: "_", sup: "^", normal: "." })[c.baselinePosition]).join("");
   for (const [text, want] of [
     ["CuSO4·5H2O", "...._..._."], ["Na2CO3·10H2O", ".._.._...._."], ["CuSO4 · 5H2O", "...._....._."],
     ["CaSO4·0.5H2O", "...._....._."], ["CaSO4·1/2H2O", "...._....._."], ["CuSO4ㆍ5H2O", "...._..._."],
-    ["H2O", "._."], ["Ca2+", "..^^"], ["SO42-", ".._^^"], ["NH4+", ".._^"]
+    ["H2O", "._."], ["Ca2+", "..^^"], ["SO42-", ".._^^"], ["NH4+", ".._^"],
+    ["2H2O", ".._."], ["10H2O", "..._."], ["2 H2O", "..._."], ["CO2 → 2H2O", ".._....._."], ["CO2→2H2O", ".._..._."], ["H2O\r2CO2", "._....._"], ["0.5O2", "...._"], ["1/2O2", "...._"], ["2(NH4)2SO4", "...._._.._"], ["2Ca2+", "...^^"], ["2e-", "..^"], ["2㉠", ".."], ["Ca(OH)2", "......_"], ["2", "_"]
   ]) assert.strictEqual(marks(text), want, text);
   // 전에 아래 첨자가 된 계수도 다시 실행하면 보통 크기로 돌아온다
   assert.strictEqual(format("CuSO4·5H2O", "sub")[6].baselinePosition, "normal");

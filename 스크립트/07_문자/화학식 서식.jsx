@@ -16,7 +16,7 @@ try {
  * 규칙:
  *   +, -, − → 윗첨자
  *   +/- 바로 앞 연속 숫자 → 윗첨자 (이온 전하: Ca2+, SO42-)
- *   가운뎃점 뒤의 수 → 보통 크기 (물 분자의 계수: CuSO4·5H2O의 5)
+ *   화학식 앞의 수 → 보통 크기 (계수: 2H2O의 앞 2, CuSO4·5H2O의 5)
  *   나머지 숫자 → 아래첨자 (원소 개수: H2O, CO2)
  * 
  * 사용법: 텍스트 프레임을 선택한 후 스크립트 실행
@@ -189,11 +189,12 @@ try {
         }
 
         // 2단계: 기호와 연결되지 않은 나머지 독립적인 숫자는 모두 아래첨자 (예: H2O, CO2)
-        // 가운뎃점(· ∙ ⋅ • ㆍ) 바로 뒤의 수는 계수라 보통 크기로 둔다 (예: CuSO4·5H2O, CaSO4·0.5H2O)
-        var coefficientRegex = /[\u00B7\u2219\u22C5\u2022\u318D]\s*[0-9.\/]*$/;
+        // 원소 기호나 닫는 괄호에 붙지 않고 뒤에 화학식이 오는 수는 계수라 보통 크기로 둔다 (예: 2H2O, 1/2O2, CuSO4·5H2O)
+        var beforeCoefficient = /(^|[^A-Za-z0-9)\].\/])[0-9.\/]*$/;
+        var afterCoefficient = /^[0-9.\/]* *([A-Za-z(\[]|[^\x00-\x7F])/;
         for (var i = 0; i < len; i++) {
             if (isDigit(text.charAt(i)) && roles[i] === "normal") {
-                roles[i] = coefficientRegex.test(text.substring(0, i)) ? "base" : "sub";
+                roles[i] = beforeCoefficient.test(text.substring(0, i)) && afterCoefficient.test(text.substring(i)) ? "base" : "sub";
             }
         }
 
