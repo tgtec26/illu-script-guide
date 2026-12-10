@@ -328,6 +328,7 @@ var SCRIPT_KEY = "HighStatistics";
             var layer = findEditableLayer();
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
 
             // 옵션
             var mode = 0;
@@ -657,8 +658,9 @@ var SCRIPT_KEY = "HighStatistics";
                     var character = frame.textRange.characters[i];
                     var attributes = character.characterAttributes;
                     var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160;
-                    attributes.textFont = korean ? korFont : engFont;
-                    attributes.baselineShift = korean ? 0 : ENG_BASELINE_PT;
+                    var symbol = code > 126 && code !== 0x02D8;   // · ± 같은 기호는 HancomEQN
+                    attributes.textFont = korean ? korFont : (symbol ? eqnFont : engFont);
+                    attributes.baselineShift = korean || symbol ? 0 : ENG_BASELINE_PT;
                 }
             }
 
@@ -1631,7 +1633,7 @@ var SCRIPT_KEY = "HighStatistics";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -2474,7 +2476,7 @@ var SCRIPT_KEY = "HighStatistics";
                     } else if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else {
@@ -2863,7 +2865,7 @@ var SCRIPT_KEY = "HighStatistics";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";
-            var GS_SYMBOLS = "˘°±·";
+            var GS_SYMBOLS = "˘";   // GSMediumB1에 두는 기호: 각도(° 는 ˘ 로 바꿔 쓴다)만. · ± ∞ 자리에는 첨자가 들어 있다
             var ENG_BASELINE_PT = 0.5;
             var CELL_ARROW = { length: 3.63, halfWidth: 1.18, notch: 0.93 };   // 칸 안 화살표(증감표 ↗ ↘): 축 화살촉보다 작다
             registerHead(CELL_ARROW);
@@ -3608,7 +3610,7 @@ var SCRIPT_KEY = "HighStatistics";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else {

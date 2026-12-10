@@ -1448,7 +1448,7 @@ try {
         // opts: sub 글자 뒤 숫자를 아래 첨자로 / supLast 끝에서 n글자를 위 첨자로
         t.text = function(text, x, baseline, size, align, k, opts, parent) {
             var frame = (parent || g).textFrames.add();
-            frame.contents = String(text);
+            frame.contents = String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘");
             var range = frame.textRange;
             var attributes = range.characterAttributes;
             attributes.size = size;
@@ -1501,7 +1501,7 @@ try {
         for (i = 0; i < text.length; i++) {
             var code = text.charCodeAt(i), kind = 1;
             if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32) kind = 0;
-            else if (code > 126 && "°±·˘∞≈≠".indexOf(text.charAt(i)) < 0) kind = 2;
+            else if (code > 126 && text.charAt(i) !== "˘") kind = 2;
             kinds.push(kind);
             if (kind !== kinds[0]) uniform = false;
         }

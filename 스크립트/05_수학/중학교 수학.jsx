@@ -330,7 +330,7 @@ var SCRIPT_KEY = "MiddleMath";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";   // GSMediumB1에 없는 수학 기호(π, √, θ …)
-            var GS_SYMBOLS = "\u02D8\u00B0\u00B1\u00B7\u221E\u2248\u2260";   // GSMediumB1에 있는 기호 (˘ 자리에 °)
+            var GS_SYMBOLS = "\u02D8";   // GSMediumB1에 두는 기호: 각도(° 는 ˘ 로 바꿔 쓴다)만. · ± ∞ 자리에는 첨자가 들어 있다
             var ENG_BASELINE_PT = 0.5;
             var MARK_GAP_MM = 0.7;   // 겹호·눈금·평행 표시 사이 간격
             var SHAPE_STROKE_PT = 0.8;
@@ -1191,6 +1191,7 @@ var SCRIPT_KEY = "MiddleMath";
             var layer = findEditableLayer();
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
             var italicFont = findTextFont([ITALIC_FONT_NAME, ENG_FONT_NAME]);
 
             // 옵션
@@ -1480,6 +1481,9 @@ var SCRIPT_KEY = "MiddleMath";
                     var attributes = character.characterAttributes;
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
+                        attributes.baselineShift = 0;
+                    } else if (code > 126 && code !== 0x02D8) {   // · ± ℃ 같은 기호
+                        attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (/[a-z]/.test(text.charAt(i)) && !/[A-Za-z]/.test(text.charAt(i - 1)) && !/[A-Za-z]/.test(text.charAt(i + 1))) {
                         attributes.textFont = italicFont;
@@ -2755,7 +2759,7 @@ var SCRIPT_KEY = "MiddleMath";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -4322,6 +4326,7 @@ var SCRIPT_KEY = "MiddleMath";
             var layer = findEditableLayer();
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
             var italicFont = findTextFont([ITALIC_FONT_NAME, ENG_FONT_NAME]);
 
             // 옵션
@@ -4721,7 +4726,9 @@ var SCRIPT_KEY = "MiddleMath";
                     boxes.push([fb[0], fb[3], fb[2], fb[1]]);
                 }
                 for (i = 0; i < legends.length; i++) {
-                    var legend = legends[i], stack = legend.kind === "y", rows = legendRows(legend.text);
+                    var legend = legends[i];
+                    legend.text = legend.text.replace(/[°˘]C/g, "℃");
+                    var stack = legend.kind === "y", rows = legendRows(legend.text);
                     if (rows.length === 0) continue;
                     var frame = previewGroup.textFrames.add();
                     frame.contents = stack ? rows.join("\r") : legend.text;
@@ -4838,6 +4845,9 @@ var SCRIPT_KEY = "MiddleMath";
                     var attributes = character.characterAttributes;
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
+                        attributes.baselineShift = 0;
+                    } else if (code > 126 && code !== 0x02D8) {   // · ± ℃ 같은 기호
+                        attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (/[a-z]/.test(text.charAt(i)) && !/[A-Za-z]/.test(text.charAt(i - 1)) && !/[A-Za-z]/.test(text.charAt(i + 1))) {
                         attributes.textFont = italicFont;
@@ -5667,6 +5677,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
 
             // 옵션
             var opt = {
@@ -5908,8 +5919,9 @@ var SCRIPT_KEY = "MiddleMath";
                     var character = frame.textRange.characters[i];
                     var attributes = character.characterAttributes;
                     var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160;
-                    attributes.textFont = korean ? korFont : engFont;
-                    attributes.baselineShift = korean ? 0 : ENG_BASELINE_PT;
+                    var symbol = code > 126 && code !== 0x02D8;   // · ± 같은 기호는 HancomEQN
+                    attributes.textFont = korean ? korFont : (symbol ? eqnFont : engFont);
+                    attributes.baselineShift = korean || symbol ? 0 : ENG_BASELINE_PT;
                 }
             }
 
@@ -6619,7 +6631,7 @@ var SCRIPT_KEY = "MiddleMath";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -7350,6 +7362,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
 
             // 옵션 (각도는 도)
             var opt = {
@@ -7638,8 +7651,9 @@ var SCRIPT_KEY = "MiddleMath";
                     var character = frame.textRange.characters[i];
                     var attributes = character.characterAttributes;
                     var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160;
-                    attributes.textFont = korean ? korFont : engFont;
-                    attributes.baselineShift = korean ? 0 : ENG_BASELINE_PT;
+                    var symbol = code > 126 && code !== 0x02D8;   // · ± 같은 기호는 HancomEQN
+                    attributes.textFont = korean ? korFont : (symbol ? eqnFont : engFont);
+                    attributes.baselineShift = korean || symbol ? 0 : ENG_BASELINE_PT;
                 }
             }
 
@@ -8330,7 +8344,7 @@ var SCRIPT_KEY = "MiddleMath";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -9264,7 +9278,7 @@ var SCRIPT_KEY = "MiddleMath";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -10433,7 +10447,9 @@ var SCRIPT_KEY = "MiddleMath";
                     boxes.push([fb[0], fb[3], fb[2], fb[1]]);
                 }
                 for (i = 0; i < legends.length; i++) {
-                    var legend = legends[i], stack = legend.kind === "y", rows = legendRows(legend.text);
+                    var legend = legends[i];
+                    legend.text = legend.text.replace(/[°˘]C/g, "℃");
+                    var stack = legend.kind === "y", rows = legendRows(legend.text);
                     if (rows.length === 0) continue;
                     var frame = previewGroup.textFrames.add();
                     frame.contents = stack ? rows.join("\r") : legend.text;
@@ -10535,7 +10551,7 @@ var SCRIPT_KEY = "MiddleMath";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160 || (code >= 0xFE30 && code <= 0xFE4F)) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && !inUnit && code >= 97 && code <= 122) {
@@ -10911,6 +10927,7 @@ var SCRIPT_KEY = "MiddleMath";
             var layer = findEditableLayer();
             var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
             var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+            var eqnFont = findTextFont(["HancomEQN", ENG_FONT_NAME]);   // · ± 같은 기호
 
             // 옵션
             var stagesText = "앞, 뒤 / 앞, 뒤 / 앞, 뒤";
@@ -11106,8 +11123,9 @@ var SCRIPT_KEY = "MiddleMath";
                     var character = frame.textRange.characters[i];
                     var attributes = character.characterAttributes;
                     var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160;
-                    attributes.textFont = korean ? korFont : engFont;
-                    attributes.baselineShift = korean ? 0 : ENG_BASELINE_PT;
+                    var symbol = code > 126 && code !== 0x02D8;   // · ± 같은 기호는 HancomEQN
+                    attributes.textFont = korean ? korFont : (symbol ? eqnFont : engFont);
+                    attributes.baselineShift = korean || symbol ? 0 : ENG_BASELINE_PT;
                 }
             }
 

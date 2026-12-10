@@ -22,6 +22,7 @@ try {
     var LEGEND_LINE_HEIGHT = 1;      // 세로로 쌓은 범례의 줄 간격(글자 크기 배). 1 = 일러스트레이터 세로쓰기와 같은 간격
     var FORM_KOR_FONT = formFindFont(["SpoqaHanSansNeo-Regular", "GSMediumB1"]);
     var FORM_ENG_FONT = formFindFont(["GSMediumB1", "SpoqaHanSansNeo-Regular"]);
+    var FORM_MATH_FONT = formFindFont(["HancomEQN", "HancomEQN-Regular", "HancomEQNRegular", "GSMediumB1"]);
     // 화살촉 모양 4종류(tools/arrowheads.json과 같은 순서). 작살형(평가원식)이 1번이다.
     // 층 묶음 기호는 중괄호용 갈고리 촉(바깥 끝 화살표 7 모양, 가운데 끝 화살표 6 모양)으로 고정이다
     var HEAD_SHAPES = ["삼각형", "꺾쇠 (열린 V)", "제비꼬리", "작살형 (평가원식)"];
@@ -937,7 +938,7 @@ try {
         // stack: 줄 사이를 글자 크기의 LEGEND_LINE_HEIGHT배(1)로 두고 가운데 맞춤(세로쓰기 축 범례)
         t.text = function(text, x, y, size, align, k, sub, stack) {
             var frame = g.textFrames.add();
-            frame.contents = String(text).replace(/°/g, "˘");
+            frame.contents = String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘");
             var range = frame.textRange;
             range.characterAttributes.size = size;
             range.characterAttributes.fillColor = formGray(k === undefined ? 100 : k);
@@ -1079,7 +1080,7 @@ try {
         }
     }
 
-    // 한글·공백은 Spoqa(기준선 0), 영문·숫자·기호는 GSMediumB1(기준선 +0.5pt) — 07_문자/한글·영문 서체 적용.jsx 규칙
+    // 한글·공백은 Spoqa(기준선 0), 영문·숫자·각도(˘)는 GSMediumB1(기준선 +0.5pt), 온도 단위(℃)와 그 밖의 기호는 HancomEQN
     function formFonts(frame, sub) {
         var text = frame.contents;
         for (var i = 0; i < text.length; i++) {
@@ -1087,6 +1088,9 @@ try {
             var attributes = frame.textRange.characters[i].characterAttributes;
             if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || (code >= 0xFE30 && code <= 0xFE4F)) {
                 attributes.textFont = FORM_KOR_FONT;
+                attributes.baselineShift = 0;
+            } else if (code > 126 && text.charAt(i) !== "˘") {
+                attributes.textFont = FORM_MATH_FONT;
                 attributes.baselineShift = 0;
             } else {
                 attributes.textFont = FORM_ENG_FONT;

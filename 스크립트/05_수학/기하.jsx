@@ -650,7 +650,7 @@ var SCRIPT_KEY = "HighGeometry";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -1542,7 +1542,7 @@ var SCRIPT_KEY = "HighGeometry";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -2192,7 +2192,7 @@ var SCRIPT_KEY = "HighGeometry";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";   // GSMediumB1에 없는 기호(′, √, π, θ …)
-            var GS_SYMBOLS = "˘°±·";   // GSMediumB1에 있는 기호 (° 는 ˘ 로 바꿔 쓴다)
+            var GS_SYMBOLS = "˘";   // GSMediumB1에 두는 기호: 각도(° 는 ˘ 로 바꿔 쓴다)만. · ± ∞ 자리에는 첨자가 들어 있다
             var ENG_BASELINE_PT = 0.5;
             var AXIS_PT = 0.4;
             var ARROW = {length: 4.84, halfWidth: 1.573, notch: 1.24};
@@ -4349,7 +4349,7 @@ var SCRIPT_KEY = "HighGeometry";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";   // GSMediumB1에 없는 기호(√, π …)
-            var GS_SYMBOLS = "˘°±·";
+            var GS_SYMBOLS = "˘";
             var ENG_BASELINE_PT = 0.5;
             var GUIDE_PT = 0.8;   // 점선 기본값은 모서리 기본값(strokePt)과 같다
             var DOT_RADIUS_MM = 0.6;
@@ -5755,7 +5755,7 @@ var SCRIPT_KEY = "HighGeometry";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -6508,7 +6508,7 @@ var SCRIPT_KEY = "HighGeometry";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {

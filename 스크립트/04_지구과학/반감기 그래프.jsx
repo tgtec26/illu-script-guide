@@ -552,7 +552,7 @@ try {
         // stack 줄 사이를 글자 크기의 LEGEND_LINE_HEIGHT배(1)로 두고 가운데 맞춤(세로쓰기 축 범례)
         t.text = function(text, x, y, size, align, opts) {
             var frame = g.textFrames.add();
-            frame.contents = String(text);
+            frame.contents = String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘");
             var range = frame.textRange;
             range.characterAttributes.size = size;
             range.characterAttributes.fillColor = formGray(100);
@@ -718,7 +718,7 @@ try {
             if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || (code >= 0xFE30 && code <= 0xFE4F)) {
                 attributes.textFont = FORM_KOR_FONT;
                 attributes.baselineShift = 0;
-            } else if (code > 126 && "°±·˘".indexOf(text.charAt(i)) < 0) {
+            } else if (code > 126 && text.charAt(i) !== "˘") {
                 attributes.textFont = FORM_MATH_FONT;
                 attributes.baselineShift = 0;
             } else {

@@ -629,7 +629,7 @@ try {
         // (x, y)가 글자 가운데(align "left"면 왼쪽 끝, "right"면 오른쪽 끝). opts: italic 변수 글자(이탤릭), sub 글자 뒤 숫자를 아래 첨자로
         t.text = function(text, x, y, size, align, opts) {
             var frame = g.textFrames.add();
-            frame.contents = String(text);
+            frame.contents = String(text).replace(/[°˘]C/g, "℃").replace(/°/g, "˘");
             var range = frame.textRange;
             range.characterAttributes.size = size;
             range.characterAttributes.fillColor = formGray(100);
@@ -696,7 +696,7 @@ try {
             if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32) {
                 attributes.textFont = FORM_KOR_FONT;
                 attributes.baselineShift = 0;
-            } else if (code > 126 && "°±·˘".indexOf(text.charAt(i)) < 0) {
+            } else if (code > 126 && text.charAt(i) !== "˘") {
                 attributes.textFont = FORM_MATH_FONT;
                 attributes.baselineShift = 0;
             } else {

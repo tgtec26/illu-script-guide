@@ -62,14 +62,14 @@ try {
     var WP_TC = 647.096;
     var WP_PC = 22064;
     var WP_A = [-7.85951783, 1.84408259, -11.7866497, 22.6807411, -15.9618719, 1.80122502];
-    // ° 는 GSMediumB1의 U+02D8 글리프로 넣는다
-    var DEGREE_C = "(˘C)";
+    var DEGREE_C = "(℃)";
 
     var doc = app.activeDocument;
     var grayK100 = makeGray(100);
     var grayK80 = makeGray(80);
     var korFont = findTextFont(["SpoqaHanSansNeo-Regular"]);
     var engFont = findTextFont(["GSMediumB1"]);
+    var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", "GSMediumB1"]);   // 온도 단위 ℃, · 같은 기호
 
     // 선택된 사각형이 있으면 그래프 영역으로 쓴다. 두 탭이 같이 쓰므로 숨김·삭제는 아래 공용 함수로 한다
     var rect = null;
@@ -1201,7 +1201,7 @@ try {
     }
 
     // =======================================================
-    // 공용: 글자 (서체 규칙: 한글·공백 Spoqa, 영문·숫자·기호 GSMediumB1 +0.5pt)
+    // 공용: 글자 (서체 규칙: 한글·공백 Spoqa, 영문·숫자 GSMediumB1 +0.5pt, 온도 단위 ℃ HancomEQN)
     // =======================================================
     // 세로 범례(그림 제작 규칙): 글자를 세워 한 글자씩 위→아래로 쌓은 글상자(줄은 \r, 가운데 맞춤, 줄 간격은 글자 크기의 1배)
     function addStackedText(group, text) {
@@ -1225,6 +1225,9 @@ try {
             var attributes = frame.textRange.characters[i].characterAttributes;
             if (isKoreanOrSpace(code)) {
                 attributes.textFont = korFont;
+                attributes.baselineShift = 0;
+            } else if (code > 126) {
+                attributes.textFont = mathFont;
                 attributes.baselineShift = 0;
             } else {
                 attributes.textFont = engFont;

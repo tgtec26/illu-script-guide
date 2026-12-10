@@ -626,7 +626,7 @@ var SCRIPT_KEY = "HighMath1";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -1732,7 +1732,7 @@ var SCRIPT_KEY = "HighMath1";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -2626,7 +2626,7 @@ var SCRIPT_KEY = "HighMath1";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";   // GSMediumB1에 없는 수학 기호(π, θ …)
-            var GS_SYMBOLS = "\u02D8\u00B1\u00B7\u221E\u2248\u2260";   // GSMediumB1에 있는 기호 (˘ 자리에 °)
+            var GS_SYMBOLS = "\u02D8";   // GSMediumB1에 두는 기호: 각도(° 는 ˘ 로 바꿔 쓴다)만. · ± ∞ 자리에는 첨자가 들어 있다
             var ENG_BASELINE_PT = 0.5;
             var AXIS_PT = 0.4;
             var MAIN_PT = 0.8;
@@ -3705,7 +3705,7 @@ var SCRIPT_KEY = "HighMath1";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {
@@ -4265,7 +4265,7 @@ var SCRIPT_KEY = "HighMath1";
             var ENG_FONT_NAME = "GSMediumB1";
             var ITALIC_FONT_NAME = "GSMediItaC1";
             var EQN_FONT_NAME = "HancomEQN";   // GSMediumB1에 없는 수학 기호(π, √ …)
-            var GS_SYMBOLS = "\u02D8\u00B1\u00B7\u221E\u2248\u2260";   // GSMediumB1에 있는 기호 (˘ 자리에 °)
+            var GS_SYMBOLS = "\u02D8";   // GSMediumB1에 두는 기호: 각도(° 는 ˘ 로 바꿔 쓴다)만. · ± ∞ 자리에는 첨자가 들어 있다
             var ENG_BASELINE_PT = 0.5;
             var MAIN_PT = 0.8;
             var GUIDE_PT = 0.3;
@@ -5273,7 +5273,7 @@ var SCRIPT_KEY = "HighMath1";
                     if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E) || code === 32 || code === 160) {
                         attributes.textFont = korFont;
                         attributes.baselineShift = 0;
-                    } else if (code > 126) {
+                    } else if (code > 126 && code !== 0x02D8) {
                         attributes.textFont = eqnFont;
                         attributes.baselineShift = 0;
                     } else if (!upright && code >= 97 && code <= 122) {

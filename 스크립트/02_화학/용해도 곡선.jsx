@@ -74,7 +74,7 @@ function foldPanel(parent, title, collapsed, key) {
     var NAME_KOREAN = 0, NAME_FORMULA = 1, NAME_NONE = 2;
     var BEZIER_TOLERANCE_MM = 0.7;
     // ° 는 GSMediumB1의 U+02D8 글리프로 넣는다
-    var X_TITLE = "온도(\u02D8C)";
+    var X_TITLE = "온도(\u2103)";
     var Y_TITLE = "용해도(g/물 100 g)";
 
     // 선 1~5
@@ -117,6 +117,7 @@ function foldPanel(parent, title, collapsed, key) {
     var grayK80 = makeGray(80);
     var korFont = findTextFont(["SpoqaHanSansNeo-Regular"]);
     var engFont = findTextFont(["GSMediumB1"]);
+    var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", "GSMediumB1"]);   // 온도 단위 ℃, · 같은 기호
 
     for (var s = 0; s < SUBSTANCE_COUNT; s++) {
         SUBSTANCES[s].samples = sampleCurve(SUBSTANCES[s].points);
@@ -903,7 +904,7 @@ function foldPanel(parent, title, collapsed, key) {
     }
 
     // -------------------------------------------------------
-    // 글자 (서체 규칙: 한글·공백 Spoqa, 영문·숫자·기호 GSMediumB1 +0.5pt, 화학식 숫자는 아래첨자)
+    // 글자 (서체 규칙: 한글·공백 Spoqa, 영문·숫자 GSMediumB1 +0.5pt, ℃·가운뎃점 HancomEQN, 화학식 숫자는 아래첨자)
     // -------------------------------------------------------
     // 세로 범례(그림 제작 규칙): 글자를 세워 한 글자씩 위→아래로 쌓은 글상자(줄은 \r, 가운데 맞춤, 줄 간격은 글자 크기의 1배)
     function addStackedText(group, text) {
@@ -926,6 +927,9 @@ function foldPanel(parent, title, collapsed, key) {
             var attributes = frame.textRange.characters[i].characterAttributes;
             if (isKoreanOrSpace(code)) {
                 attributes.textFont = korFont;
+                attributes.baselineShift = 0;
+            } else if (code > 126) {
+                attributes.textFont = mathFont;
                 attributes.baselineShift = 0;
             } else if (isSubscript(text, i)) {
                 attributes.textFont = engFont;
