@@ -9,7 +9,8 @@ try {
     __memo.close();
 } catch (e) {}
 
-// DNA 모형: 당·인산·염기 도형으로 1가닥·2가닥 DNA 평면 모형을 그린다.
+// DNA 모형: 당·인산·염기 도형으로 1가닥·2가닥 DNA 평면 모형을 그리는 '평면 모형' 탭과,
+// B형 DNA 이중 나선(리본 골격·염기쌍·수소 결합)을 실제 비율로 그리는 '입체 모형' 탭.
 // (아미노산 서열에서 DNA·RNA·단백질 그림을 그리는 '유전자 발현' 탭은 유전 정보 흐름.jsx로 옮겼다.)
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -23,7 +24,7 @@ try {
 
     // 엔진 인터페이스: label / addRows(page)→오류문 또는 null (탭의 컨트롤을 만들고 미리보기 훅을 api에 단다) /
     // setPreview(on) / updatePreview() / clearPreview() / commit()→확정했으면 true
-    var engines = [makeFlatEngine()];
+    var engines = [makeFlatEngine(), makeHelixEngine()];
 
     var win = new Window("dialog", "DNA 모형");
     win.orientation = "column";
@@ -884,6 +885,858 @@ try {
                 var value = parseFloat(text);
                 if (isNaN(value) || value < minimum || value > maximum) return fallback;
                 return value;
+            }
+            return null;
+        }
+        return api;
+    }
+
+    // ==== 입체 모형 ====
+    // B형 DNA 이중 나선을 옆에서 본 그림. 기본값은 실제 비율이다: 지름 2 nm, 염기쌍 사이 0.34 nm(높이 = 염기쌍 수 × 폭 × 0.17),
+    // 한 바퀴 10쌍(교과서 값, 용액 속 실측은 약 10.5), 오른손 나선, 작은 홈 쪽 두 가닥 사이 약 140°(큰 홈·작은 홈).
+    // 두 가닥은 역평행이다: 입력 서열(위 끝이 왼쪽인 1번 가닥)은 위가 5′, 짝 가닥은 위가 3′.
+    // 염기 막대는 퓨린(A·G, 고리 2개)이 피리미딘(T·C, 고리 1개)보다 길고, 맞물림은 A 각지게 튀어나옴·T 각지게 들어감·
+    // G 둥글게 튀어나옴·C 둥글게 들어감, 수소 결합은 A–T 2개·G–C 3개다.
+    // 가림: 뒤로 돌아간 골격(안쪽 면) → 염기쌍 → 앞쪽 골격 순서로 칠한다. 염기쌍은 원통 안쪽이라 언제나 앞 골격 뒤, 뒤 골격 앞에 있다.
+    // 좌표: 나선 축 가운데가 (0, 0), x 오른쪽, y 위쪽, 단위 mm. 가닥 각도 θ에서 x = R·sin θ, 앞쪽 깊이 = R·cos θ.
+    function makeHelixEngine() {
+        var api = {label: "입체 모형", error: null, addRows: addRows,
+            setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, commit: function() { return false; }};
+        function addRows(page) {
+            var PREF_KEY = "DnaHelix/settings";
+            var MM_TO_PT = 2.834645669;
+            var STROKE_PT = 0.3;
+            var MAX_SEQUENCE = 60;
+            var KOR_FONT_NAME = "SpoqaHanSansNeo-Regular";
+            var ENG_FONT_NAME = "GSMediumB1";
+
+            var doc = app.activeDocument;
+            var viewCenter = (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
+            var centerX = viewCenter[0];
+            var centerY = viewCenter[1];
+            var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
+            var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+
+            var specs = helixSpecs();
+            // R 버튼의 처음 값은 저장값을 덮기 전의 값이다
+            var INITIAL = helixDefaults();
+            var opt = helixDefaults();
+            var saved = null;
+            try { saved = parseHelixSettings(app.preferences.getStringPreference(PREF_KEY), opt, specs); } catch (readError) { saved = null; }
+            if (saved !== null) opt = saved;
+
+            var previewEnabled = true;
+            var previewGroup = null;
+            var createdGradients = [];   // 이번 실행에서 만든 그라디언트 견본 {name, gradient}. 쓰지 않게 되면 지운다
+            var fields = {};
+
+            var structurePanel = addPanel(page, "구조");
+            addNumberRow(structurePanel, "basePairs", "염기쌍", "염기쌍 수");
+            addNumberRow(structurePanel, "perTurn", "한 바퀴",
+                "한 바퀴(360°)에 드는 염기쌍 수. 교과서의 B형 DNA 값은 10, 용액 속 실측은 약 10.5");
+            addNumberRow(structurePanel, "grooveDeg", "작은 홈",
+                "작은 홈 쪽에서 잰 두 가닥 사이 각도(°). 180이면 큰 홈과 작은 홈의 폭이 같고, 작을수록 작은 홈이 좁고 큰 홈이 넓어진다. B형 DNA는 약 140°");
+            addNumberRow(structurePanel, "widthMm", "폭", "나선 지름(mm). 골격 리본 가운데까지 잰다");
+            addNumberRow(structurePanel, "heightMm", "높이", "나선 높이(mm) = 염기쌍 수 × 염기쌍 사이 간격");
+            var lockRow = structurePanel.add("group");
+            var lockCheck = lockRow.add("checkbox", undefined, "B형 DNA 비율 (높이 자동)");
+            lockCheck.helpTip = "지름 2 nm, 염기쌍 사이 0.34 nm의 비율로 높이를 정한다. 높이 = 염기쌍 수 × 폭 × 0.17";
+            lockCheck.value = opt.lockRatio;
+
+            var sequencePanel = addPanel(page, "염기서열 (5′ → 3′)");
+            var sequenceRow = sequencePanel.add("group");
+            var sequenceInput = sequenceRow.add("edittext", undefined, opt.sequence);
+            sequenceInput.characters = 20;
+            sequenceInput.helpTip = "위 끝이 왼쪽에 있는 가닥의 염기를 위에서 아래로(5′ → 3′) A·T·G·C로 적는다. " +
+                "염기쌍 수보다 짧으면 되풀이하고, 비우면 시드 번호로 무작위 서열을 만든다. 짝 가닥은 상보 염기로 채운다";
+            addNumberRow(sequencePanel, "seed", "시드", "서열을 비웠을 때 쓰는 무작위 번호. 같은 번호는 같은 서열이 된다");
+
+            var basePanel = addPanel(page, "염기");
+            addNumberRow(basePanel, "baseThickMm", "두께", "염기 막대 두께(mm)");
+            addNumberRow(basePanel, "gapMm", "간격", "짝지은 두 염기 사이 간격(mm). 수소 결합 점선이 이 간격에 놓인다");
+            addNumberRow(basePanel, "gapPosPct", "간격 위치",
+                "염기쌍 길이 중 퓨린(A·G)이 차지하는 비율(%). 50이면 간격이 가운데, 클수록 피리미딘(T·C) 쪽으로 간다. " +
+                "퓨린(고리 2개)이 피리미딘(고리 1개)보다 크다");
+            // 라벨에 한글이 없어 툴팁을 다음 줄에 둔다(tools/audit-input-labels.py가 줄의 첫 한글 글을 라벨로 읽는다)
+            addNumberRow(basePanel, "atK", "A·T",
+                "A·T 염기 채움(K)");
+            addNumberRow(basePanel, "gcK", "G·C",
+                "G·C 염기 채움(K)");
+            var baseShowRow = basePanel.add("group");
+            var lettersCheck = baseShowRow.add("checkbox", undefined, "염기 글자");
+            lettersCheck.value = opt.showLetters;
+            var hbondCheck = baseShowRow.add("checkbox", undefined, "수소 결합");
+            hbondCheck.value = opt.showHBonds;
+            var countCheck = baseShowRow.add("checkbox", undefined, "결합 수 (A–T 2, G–C 3)");
+            countCheck.value = opt.countHBonds;
+            countCheck.helpTip = "끄면 수소 결합을 염기쌍마다 점선 하나로 그린다";
+
+            var ribbonPanel = addPanel(page, "골격 (당-인산)");
+            addNumberRow(ribbonPanel, "ribbonMm", "폭", "골격 리본 폭(mm)");
+            addNumberRow(ribbonPanel, "frontK", "앞면",
+                "앞으로 보이는 골격 면의 가장 밝은 곳(K). 양옆으로 갈수록 '가장자리' 값으로 어두워진다(그라디언트)");
+            addNumberRow(ribbonPanel, "edgeK", "가장자리", "앞면 양 가장자리(K)");
+            addNumberRow(ribbonPanel, "backK", "뒷면", "뒤로 돌아간 골격의 안쪽 면(K)");
+            var primeRow = ribbonPanel.add("group");
+            var primeCheck = primeRow.add("checkbox", undefined, "5′ · 3′ 표시");
+            primeCheck.value = opt.showPrimes;
+
+            var positionPanel = addPanel(page, "위치");
+            addNumberRow(positionPanel, "offsetXmm", "가로", "미리보기를 옮기는 가로 거리(mm)");
+            addNumberRow(positionPanel, "offsetYmm", "세로", "미리보기를 옮기는 세로 거리(mm)");
+            // 위치는 모형을 다시 만들지 않고 미리보기 그룹만 옮긴다
+            bindOffsetField(fields.offsetXmm, true);
+            bindOffsetField(fields.offsetYmm, false);
+            syncDependentControls();
+
+            lockCheck.onClick = updatePreview;
+            sequenceInput.onChanging = updatePreview;
+            lettersCheck.onClick = updatePreview;
+            hbondCheck.onClick = updatePreview;
+            countCheck.onClick = updatePreview;
+            primeCheck.onClick = updatePreview;
+
+            // 탭 호스트가 부르는 훅. 미리보기 체크는 호스트 것을 쓴다
+            api.setPreview = function(on) { previewEnabled = on; updatePreview(); };
+            api.updatePreview = updatePreview;
+            api.clearPreview = function() {
+                removePreviewGroup();
+                pruneGradients(null);
+            };
+            api.commit = function() {
+                if (!readFields(true)) return false;
+                removePreviewGroup();
+                var finalGroup = drawHelix();
+                moveItem(finalGroup, opt.offsetXmm * MM_TO_PT, opt.offsetYmm * MM_TO_PT);
+                finalGroup.name = "DNA Helix";
+                pruneGradients(frontGradientName());
+                try { app.preferences.setStringPreference(PREF_KEY, serializeHelixSettings(opt)); } catch (saveError) {}
+                doc.selection = null;
+                finalGroup.selected = true;
+                return true;
+            };
+
+            // -------------------------------------------------------
+            // 기본값 · 범위 · 저장
+            // -------------------------------------------------------
+            function helixDefaults() {
+                return {basePairs: 20, perTurn: 10, grooveDeg: 140, widthMm: 20, heightMm: 68, lockRatio: true,
+                    sequence: "", seed: 1, baseThickMm: 2, gapMm: 1.2, gapPosPct: 60,
+                    showLetters: true, showHBonds: true, countHBonds: true, showPrimes: true,
+                    ribbonMm: 2.4, atK: 0, gcK: 30, frontK: 0, edgeK: 40, backK: 50, offsetXmm: 0, offsetYmm: 0};
+            }
+
+            // 숫자 옵션: [최소, 최대, 단계]
+            function helixSpecs() {
+                return {basePairs: [4, 60, 1], perTurn: [6, 16, 0.5], grooveDeg: [90, 180, 1], widthMm: [5, 100, 0.1],
+                    heightMm: [5, 1100, 0.1], seed: [1, 99, 1], baseThickMm: [0.3, 10, 0.1], gapMm: [0, 10, 0.1],
+                    gapPosPct: [30, 70, 1], ribbonMm: [0.3, 10, 0.1], atK: [0, 100, 10], gcK: [0, 100, 10],
+                    frontK: [0, 100, 10], edgeK: [0, 100, 10], backK: [0, 100, 10],
+                    offsetXmm: [-100, 100, 0.1], offsetYmm: [-100, 100, 0.1]};
+            }
+
+            // 저장 순서. 순서나 개수를 바꾸면 태그(v1)를 올린다
+            function helixFieldOrder() {
+                return ["basePairs", "perTurn", "grooveDeg", "widthMm", "heightMm", "lockRatio", "sequence", "seed",
+                    "baseThickMm", "gapMm", "gapPosPct", "showLetters", "showHBonds", "countHBonds", "showPrimes",
+                    "ribbonMm", "atK", "gcK", "frontK", "edgeK", "backK", "offsetXmm", "offsetYmm"];
+            }
+
+            function serializeHelixSettings(o) {
+                var keys = helixFieldOrder();
+                var parts = ["v1"];
+                for (var i = 0; i < keys.length; i++) {
+                    var value = o[keys[i]];
+                    if (typeof value === "boolean") parts.push(value ? 1 : 0);
+                    else parts.push(value);
+                }
+                return parts.join("|");
+            }
+
+            // 태그·필드 수가 다르면 통째로 무시한다(null). 범위를 벗어난 값은 그 칸만 기본값으로 둔다
+            function parseHelixSettings(raw, fallback, ranges) {
+                if (!raw) return null;
+                var parts = String(raw).split("|");
+                var keys = helixFieldOrder();
+                if (parts[0] !== "v1" || parts.length !== keys.length + 1) return null;
+                var o = {};
+                for (var i = 0; i < keys.length; i++) {
+                    var key = keys[i];
+                    var text = parts[i + 1];
+                    if (typeof fallback[key] === "boolean") {
+                        o[key] = (text === "1");
+                    } else if (key === "sequence") {
+                        var cleaned = String(text).toUpperCase().replace(/[^ATGC]/g, "");
+                        o[key] = cleaned.length <= 60 ? cleaned : fallback[key];
+                    } else {
+                        var value = parseFloat(text);
+                        o[key] = (isNaN(value) || value < ranges[key][0] || value > ranges[key][1]) ? fallback[key] : value;
+                    }
+                }
+                return o;
+            }
+
+            // -------------------------------------------------------
+            // 기하 (mm, 축 가운데 원점, y 위쪽)
+            // -------------------------------------------------------
+            // B형 DNA: 염기쌍 사이 0.34 nm ÷ 지름 2 nm = 0.17
+            function helixHeight(o) {
+                if (o.lockRatio) return Math.round(o.basePairs) * o.widthMm * 0.17;
+                return o.heightMm;
+            }
+
+            // 1번 가닥의 염기(위 → 아래). 입력이 있으면 되풀이하고, 비었으면 시드로 무작위(파크–밀러 난수, 일러와 Node가 같은 값)
+            function helixSequence(o) {
+                var out = [];
+                var n = Math.round(o.basePairs);
+                var i;
+                if (o.sequence.length > 0) {
+                    for (i = 0; i < n; i++) out.push(o.sequence.charAt(i % o.sequence.length));
+                    return out;
+                }
+                var state = (Math.round(o.seed) * 7919) % 2147483647;
+                for (i = 0; i < 3; i++) state = (state * 16807) % 2147483647;   // 작은 시드끼리 첫 값이 비슷하지 않게 몇 번 돌린다
+                for (i = 0; i < n; i++) {
+                    state = (state * 16807) % 2147483647;
+                    out.push("ATGC".charAt(Math.floor(state / 2147483647 * 4)));
+                }
+                return out;
+            }
+
+            function complementBase(base) {
+                if (base === "A") return "T";
+                if (base === "T") return "A";
+                if (base === "G") return "C";
+                return "G";
+            }
+
+            function isPurineBase(base) {
+                return base === "A" || base === "G";
+            }
+
+            // 염기쌍이 그림 안에 들어갈 수 없으면 이유를 돌려준다
+            function helixProblem(o) {
+                var chord = o.widthMm * Math.sin(o.grooveDeg * Math.PI / 360);
+                var shorter = chord * Math.min(o.gapPosPct, 100 - o.gapPosPct) / 100;
+                if (shorter - o.gapMm / 2 - o.baseThickMm / 4 < 0.1) {
+                    return "염기 간격이나 두께에 비해 폭이 좁습니다. 폭을 늘리거나 간격·두께를 줄여 주세요.";
+                }
+                return null;
+            }
+
+            function helixLayout(o) {
+                var R = o.widthMm / 2;
+                var n = Math.round(o.basePairs);
+                var height = helixHeight(o);
+                var rise = height / n;
+                var c = rise * o.perTurn / (2 * Math.PI);    // 각도 1 rad당 높이. 오른손 나선이라 위로 갈수록 각도가 커진다
+                var phi = o.grooveDeg * Math.PI / 180;       // 작은 홈 쪽 두 가닥 사이 각도
+                var top = height / 2;
+                var hw = o.ribbonMm / 2;
+                var firstY = top - rise / 2;
+                // 맨 위 염기쌍은 가운데가 앞을 향하고 1번 가닥이 왼쪽에 온다. 1번 가닥 각도 = phase + y / c
+                var phase = -phi / 2 - firstY / c;
+                var chord = 2 * R * Math.sin(phi / 2);
+                var lay = {radius: R, rise: rise, height: height, pitch: rise * o.perTurn, chord: chord,
+                    pieces: [], pairs: [], ends: []};
+                for (var strand = 0; strand < 2; strand++) addStrandPieces(lay.pieces, strand, R, c, phase + strand * phi, top, hw);
+
+                var seq = helixSequence(o);
+                for (var i = 0; i < n; i++) {
+                    var y = firstY - i * rise;
+                    var angle = phase + y / c;
+                    lay.pairs.push(pairLayout(seq[i], R * Math.sin(angle), R * Math.sin(angle + phi), y, chord, o));
+                }
+
+                // 말단: 1번 가닥은 위 5′·아래 3′, 2번 가닥은 반대다(역평행)
+                var topAngle = phase + top / c;
+                var bottomAngle = phase - top / c;
+                pushEndPair(lay.ends, R * Math.sin(topAngle), R * Math.sin(topAngle + phi), top + hw, true, "5'", "3'");
+                pushEndPair(lay.ends, R * Math.sin(bottomAngle), R * Math.sin(bottomAngle + phi), -top - hw, false, "3'", "5'");
+                return lay;
+            }
+
+            // 한 가닥을 반 바퀴마다(앞면 ↔ 뒷면이 바뀌는 x = ±R에서) 끊은 리본 조각
+            function addStrandPieces(list, strand, R, c, phase, top, hw) {
+                var tLo = phase - top / c;
+                var tHi = phase + top / c;
+                var cuts = [tLo];
+                var t = Math.PI / 2 + Math.ceil((tLo - Math.PI / 2) / Math.PI) * Math.PI;
+                while (t < tHi - 1e-9) {
+                    if (t > tLo + 1e-9) cuts.push(t);
+                    t += Math.PI;
+                }
+                cuts.push(tHi);
+                for (var i = 0; i < cuts.length - 1; i++) {
+                    var segs = helixSegments(R, c, phase, cuts[i], cuts[i + 1]);
+                    list.push({strand: strand, front: Math.cos((cuts[i] + cuts[i + 1]) / 2) > 0,
+                        outline: stripOutline(segs, hw)});
+                }
+            }
+
+            function helixPoint(R, c, phase, t) {
+                return [R * Math.sin(t), (t - phase) * c];
+            }
+
+            // 가닥 중심선(사인 곡선)을 에르미트 베지어로 잇는다. 1/4바퀴씩 나눈 뒤 중간 4점 오차가 0.02mm를 넘으면 반으로 나눈다
+            function helixSegments(R, c, phase, a, b) {
+                var out = [];
+                var steps = Math.max(1, Math.ceil((b - a) / (Math.PI / 2) - 1e-9));
+                for (var i = 0; i < steps; i++) {
+                    splitHelix(R, c, phase, a + (b - a) * i / steps, a + (b - a) * (i + 1) / steps, 0, out);
+                }
+                return out;
+            }
+
+            function splitHelix(R, c, phase, a, b, depth, out) {
+                var third = (b - a) / 3;
+                var p0 = helixPoint(R, c, phase, a);
+                var p1 = helixPoint(R, c, phase, b);
+                var seg = {p0: p0, c0: [p0[0] + R * Math.cos(a) * third, p0[1] + c * third],
+                    c1: [p1[0] - R * Math.cos(b) * third, p1[1] - c * third], p1: p1};
+                if (depth < 8) {
+                    for (var k = 1; k < 5; k++) {
+                        var q = bezierAt(seg, k / 5);
+                        var r = helixPoint(R, c, phase, a + (b - a) * k / 5);
+                        if (Math.sqrt((q[0] - r[0]) * (q[0] - r[0]) + (q[1] - r[1]) * (q[1] - r[1])) > 0.02) {
+                            splitHelix(R, c, phase, a, (a + b) / 2, depth + 1, out);
+                            splitHelix(R, c, phase, (a + b) / 2, b, depth + 1, out);
+                            return;
+                        }
+                    }
+                }
+                out.push(seg);
+            }
+
+            function bezierAt(seg, u) {
+                var v = 1 - u;
+                var w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u;
+                return [w0 * seg.p0[0] + w1 * seg.c0[0] + w2 * seg.c1[0] + w3 * seg.p1[0],
+                    w0 * seg.p0[1] + w1 * seg.c0[1] + w2 * seg.c1[1] + w3 * seg.p1[1]];
+            }
+
+            // 리본 = 중심선을 위아래로 hw만큼 옮긴 두 가장자리. 위 가장자리를 처음→끝, 아래 가장자리를 끝→처음으로 돈다
+            function stripOutline(segs, hw) {
+                var pts = [];
+                var n = segs.length;
+                var i, anchor, left, right;
+                for (i = 0; i <= n; i++) {
+                    anchor = i < n ? segs[i].p0 : segs[n - 1].p1;
+                    left = i > 0 ? segs[i - 1].c1 : anchor;
+                    right = i < n ? segs[i].c0 : anchor;
+                    pts.push(shiftedPoint(anchor, left, right, hw));
+                }
+                for (i = n; i >= 0; i--) {
+                    anchor = i < n ? segs[i].p0 : segs[n - 1].p1;
+                    left = i < n ? segs[i].c0 : anchor;
+                    right = i > 0 ? segs[i - 1].c1 : anchor;
+                    pts.push(shiftedPoint(anchor, left, right, -hw));
+                }
+                return pts;
+            }
+
+            function shiftedPoint(anchor, left, right, dy) {
+                return {x: anchor[0], y: anchor[1] + dy, lx: left[0], ly: left[1] + dy, rx: right[0], ry: right[1] + dy};
+            }
+
+            // 염기쌍 하나. 막대는 두 가닥 중심(x1, x2) 사이에 놓이고, 막대 방향 길이는 보는 각도만큼 짧아진다(배율 k)
+            function pairLayout(b1, x1, x2, y, L, o) {
+                var b2 = complementBase(b1);
+                var rounded = (b1 === "G" || b1 === "C");
+                var purineStrand = isPurineBase(b1) ? 0 : 1;
+                var h = o.baseThickMm / 2;
+                var d = h;                                   // 맞물림 깊이 = 염기 두께의 절반 (평면 모형과 같다)
+                var g = o.gapMm;
+                var share = o.gapPosPct / 100;               // 퓨린이 차지하는 비율
+                var k = (x2 - x1) / L;
+                var pair = {y: y, x1: x1, x2: x2, bases: [b1, b2], rounded: rounded,
+                    edgeOn: Math.abs(x2 - x1) < 0.1, outlines: [], letters: [], bonds: []};
+                for (var s = 0; s < 2; s++) {
+                    var purine = (s === purineStrand);
+                    var length = (purine ? share : 1 - share) * L;
+                    var local = baseOutline(length, g, d, h, purine ? 1 : -1, rounded);
+                    pair.outlines.push(mapLocal(local, s, L, x1, k, y));
+                    var body = length - g / 2 - d / 2;
+                    pair.letters.push({text: pair.bases[s], x: localX(body / 2, s, L, x1, k), y: y, room: Math.abs(k) * body});
+                }
+                var count = 0;
+                if (o.showHBonds) {
+                    if (!o.countHBonds) count = 1;
+                    else if (rounded) count = 3;
+                    else count = 2;
+                }
+                for (var j = 0; j < count; j++) {
+                    var v = h * (2 * (j + 1) / (count + 1) - 1);
+                    // 퓨린 가장자리(퓨린 가닥 끝에서 잰 거리)에서 피리미딘 가장자리까지 막대 방향으로 정확히 간격 g
+                    var edge = share * L - g / 2 + edgeProfile(v, h, d, rounded);
+                    pair.bonds.push([localX(edge, purineStrand, L, x1, k), y + v, localX(edge + g, purineStrand, L, x1, k), y + v]);
+                }
+                return pair;
+            }
+
+            // 맞물림 가장자리의 모양: 가운데(v = 0)에서 +d/2, 위아래 끝에서 -d/2
+            function edgeProfile(v, h, d, rounded) {
+                if (rounded) return -d / 2 + d * Math.sqrt(Math.max(0, 1 - v * v / (h * h)));
+                return d / 2 - d * Math.abs(v) / h;
+            }
+
+            // 염기 하나의 외곽(막대 방향 s = 자기 가닥 끝에서 잰 거리, v = 두께 방향).
+            // kappa +1 = 튀어나온 끝(퓨린 A·G), -1 = 파인 끝(피리미딘 T·C). rounded = G·C(둥글게), 아니면 A·T(각지게).
+            // 가닥 쪽 끝은 반원(일러 화면에서는 보는 각도만큼 눌린 반타원)
+            function baseOutline(length, g, d, h, kappa, rounded) {
+                var K = 0.5522847498;
+                var corner = length - g / 2 - kappa * d / 2;   // 맞물림 가장자리의 위아래 모서리
+                var tip = corner + kappa * d;                  // 맞물림 가운데(튀어나온 끝 또는 파인 바닥)
+                var rc = Math.max(0, Math.min(h, Math.min(corner, tip)));
+                var pts = [];
+                if (rc > 0) pts.push(localPoint(rc, -h, rc - K * rc, -h, rc, -h));
+                else pts.push(localPoint(0, -h, 0, -h, 0, -h));
+                if (rounded) {
+                    pts.push(localPoint(corner, -h, corner, -h, corner + kappa * K * d, -h));
+                    pts.push(localPoint(tip, 0, tip, -K * h, tip, K * h));
+                    pts.push(localPoint(corner, h, corner + kappa * K * d, h, corner, h));
+                } else {
+                    pts.push(localPoint(corner, -h, corner, -h, corner, -h));
+                    pts.push(localPoint(tip, 0, tip, 0, tip, 0));
+                    pts.push(localPoint(corner, h, corner, h, corner, h));
+                }
+                if (rc > 0) {
+                    pts.push(localPoint(rc, h, rc, h, rc - K * rc, h));
+                    pts.push(localPoint(0, 0, 0, K * h, 0, -K * h));
+                } else {
+                    pts.push(localPoint(0, h, 0, h, 0, h));
+                }
+                return pts;
+            }
+
+            function localPoint(s, v, ls, lv, rs, rv) {
+                return {s: s, v: v, ls: ls, lv: lv, rs: rs, rv: rv};
+            }
+
+            function localX(s, strand, L, x1, k) {
+                return x1 + (strand === 0 ? s : L - s) * k;
+            }
+
+            function mapLocal(pts, strand, L, x1, k, y) {
+                var out = [];
+                for (var i = 0; i < pts.length; i++) {
+                    var p = pts[i];
+                    out.push({x: localX(p.s, strand, L, x1, k), y: y + p.v,
+                        lx: localX(p.ls, strand, L, x1, k), ly: y + p.lv,
+                        rx: localX(p.rs, strand, L, x1, k), ry: y + p.rv});
+                }
+                return out;
+            }
+
+            // 두 가닥 끝 글자. 끝이 가까우면 글자 가운데 사이를 3mm로 벌린다
+            function pushEndPair(list, xa, xb, y, above, textA, textB) {
+                var minGap = 3;
+                if (Math.abs(xa - xb) < minGap) {
+                    var mid = (xa + xb) / 2;
+                    var sign = xa <= xb ? 1 : -1;
+                    xa = mid - sign * minGap / 2;
+                    xb = mid + sign * minGap / 2;
+                }
+                list.push({text: textA, strand: 0, x: xa, y: y, above: above});
+                list.push({text: textB, strand: 1, x: xb, y: y, above: above});
+            }
+
+            // 파선 정렬: 선 양 끝이 온전한 대시로 끝나게 대시·틈을 늘이거나 줄인다. 대시가 하나뿐이면 실선(null)
+            function alignedDash(lengthPt, dash, gap) {
+                var count = Math.round((lengthPt + gap) / (dash + gap));
+                if (count < 2) return null;
+                var scale = lengthPt / (count * dash + (count - 1) * gap);
+                return [dash * scale, gap * scale];
+            }
+
+            // -------------------------------------------------------
+            // 그리기
+            // -------------------------------------------------------
+            function drawHelix() {
+                var lay = helixLayout(opt);
+                var group = doc.activeLayer.groupItems.add();
+                // 뒤에 만든 그룹이 위에 놓인다: 뒤 골격 → 염기쌍 → 앞 골격 → 끝 글자
+                var backGroup = group.groupItems.add();
+                backGroup.name = "Back strands";
+                var pairGroup = group.groupItems.add();
+                pairGroup.name = "Base pairs";
+                var frontGroup = group.groupItems.add();
+                frontGroup.name = "Front strands";
+                var i, j, path;
+
+                for (i = 0; i < lay.pieces.length; i++) {
+                    var piece = lay.pieces[i];
+                    path = buildHelixPath(piece.front ? frontGroup : backGroup, piece.outline);
+                    strokeBlack(path);
+                    path.filled = true;
+                    if (piece.front) fillFront(path, lay.radius);
+                    else path.fillColor = makeGray(opt.backK);
+                }
+
+                var letterPt = Math.max(4, Math.min(8, opt.baseThickMm * MM_TO_PT * 0.8));
+                for (i = 0; i < lay.pairs.length; i++) {
+                    var pair = lay.pairs[i];
+                    if (pair.edgeOn) continue;   // 보는 방향과 나란해 선처럼 보이는 염기쌍은 앞 골격에 가려진다
+                    var k = pair.rounded ? opt.gcK : opt.atK;
+                    for (j = 0; j < 2; j++) {
+                        path = buildHelixPath(pairGroup, pair.outlines[j]);
+                        strokeBlack(path);
+                        path.filled = true;
+                        path.fillColor = makeGray(k);
+                    }
+                    for (j = 0; j < pair.bonds.length; j++) drawBond(pairGroup, pair.bonds[j]);
+                    if (!opt.showLetters) continue;
+                    for (j = 0; j < 2; j++) {
+                        var letter = pair.letters[j];
+                        if (letter.room * MM_TO_PT < letterPt * 0.9) continue;
+                        placeText(pairGroup, letter.text, letter.x, letter.y, letterPt, k >= 60 ? 0 : 100, 0);
+                    }
+                }
+
+                if (opt.showPrimes) {
+                    var endGroup = group.groupItems.add();
+                    endGroup.name = "Ends";
+                    for (i = 0; i < lay.ends.length; i++) {
+                        var end = lay.ends[i];
+                        placeText(endGroup, end.text, end.x, end.y, 8, 100, end.above ? 1 : -1);
+                    }
+                }
+
+                var gb = group.geometricBounds;
+                moveItem(group, centerX - (gb[0] + gb[2]) / 2, centerY - (gb[1] + gb[3]) / 2);
+                return group;
+            }
+
+            function toPage(x, y) {
+                return [centerX + x * MM_TO_PT, centerY + y * MM_TO_PT];
+            }
+
+            function buildHelixPath(container, pts) {
+                var path = container.pathItems.add();
+                for (var i = 0; i < pts.length; i++) {
+                    var q = pts[i];
+                    var p = path.pathPoints.add();
+                    p.anchor = toPage(q.x, q.y);
+                    p.leftDirection = toPage(q.lx, q.ly);
+                    p.rightDirection = toPage(q.rx, q.ry);
+                    var smooth = (q.lx !== q.x || q.ly !== q.y) && (q.rx !== q.x || q.ry !== q.y);
+                    p.pointType = smooth ? PointType.SMOOTH : PointType.CORNER;
+                }
+                path.closed = true;
+                return path;
+            }
+
+            function strokeBlack(path) {
+                path.stroked = true;
+                path.strokeWidth = STROKE_PT;
+                path.strokeColor = makeGray(100);
+            }
+
+            function drawBond(container, bond) {
+                var path = container.pathItems.add();
+                path.setEntirePath([toPage(bond[0], bond[1]), toPage(bond[2], bond[3])]);
+                path.closed = false;
+                path.filled = false;
+                strokeBlack(path);
+                // 1-1 파선을 결합 길이에 맞춘다
+                var dash = alignedDash(Math.abs(bond[2] - bond[0]) * MM_TO_PT, 1, 1);
+                if (dash !== null) path.strokeDashes = dash;
+                return path;
+            }
+
+            // 앞면: 가로 그라디언트를 원통 폭(-R ~ R) 전체에 맞춘다. 반 바퀴가 안 되는 끝 조각도 같은 자리의 밝기가 된다.
+            // 일러는 그라디언트의 각도·원점 대입을 무시하므로 읽어 온 값과의 차이만큼 채움만 돌리고·늘이고·옮긴다(AGENTS.md "Gradient Angle")
+            function fillFront(path, R) {
+                try {
+                    var color = new GradientColor();
+                    color.gradient = frontGradient();
+                    path.fillColor = color;
+                    path.rotate(0 - path.fillColor.angle, false, false, true, false, Transformation.CENTER);
+                    var current = path.fillColor.length;
+                    var want = 2 * R * MM_TO_PT;
+                    if (current > 1e-6) {
+                        path.resize(want / current * 100, want / current * 100, false, false, true, false, 100, Transformation.CENTER);
+                    }
+                    var origin = path.fillColor.origin;
+                    path.translate(toPage(-R, 0)[0] - origin[0], 0, false, false, true, false);
+                } catch (gradientError) {
+                    path.fillColor = makeGray(opt.frontK);
+                }
+            }
+
+            function frontGradientName() {
+                return "DNA 나선 앞면 " + opt.frontK + "-" + opt.edgeK;
+            }
+
+            // 같은 이름(같은 K) 견본이 문서에 있으면 다시 쓴다
+            function frontGradient() {
+                var name = frontGradientName();
+                var gradient = null;
+                try { gradient = doc.gradients.getByName(name); } catch (findError) { gradient = null; }
+                if (gradient !== null) return gradient;
+                var stops = [[0, opt.edgeK], [40, opt.frontK], [100, opt.edgeK]];
+                gradient = doc.gradients.add();
+                gradient.name = name;
+                gradient = doc.gradients.getByName(name);
+                gradient.type = GradientType.LINEAR;
+                while (gradient.gradientStops.length < stops.length) gradient.gradientStops.add();
+                // 새 견본의 정지점은 0·100에 있다. 뒤에서부터 써야 앞 점이 뒤 점을 넘어가며 순서가 바뀌지 않는다
+                var i;
+                for (i = stops.length - 1; i >= 0; i--) gradient.gradientStops[i].rampPoint = stops[i][0];
+                for (i = 0; i < stops.length; i++) gradient.gradientStops[i].color = makeGray(stops[i][1]);
+                createdGradients.push({name: name, gradient: gradient});
+                return gradient;
+            }
+
+            // 이번 실행에서 만든 견본 중 keep이 아닌 것을 지운다(미리보기에서 K를 바꿀 때 견본이 쌓이지 않게)
+            function pruneGradients(keep) {
+                var rest = [];
+                for (var i = 0; i < createdGradients.length; i++) {
+                    if (keep !== null && createdGradients[i].name === keep) {
+                        rest.push(createdGradients[i]);
+                        continue;
+                    }
+                    try { createdGradients[i].gradient.remove(); } catch (removeError) {}
+                }
+                createdGradients = rest;
+            }
+
+            // 글자 가운데를 (x, y)에 놓는다. side 1 = 글자 아래 끝을 y + 1mm에, -1 = 글자 위 끝을 y - 1mm에
+            function placeText(container, text, x, y, sizePt, k, side) {
+                var frame = container.textFrames.add();
+                frame.contents = text;
+                var attrs = frame.textRange.characterAttributes;
+                attrs.size = sizePt;
+                attrs.fillColor = makeGray(k);
+                applyFontRule(frame);
+                var target = toPage(x, y);
+                var gb = frame.geometricBounds;
+                var dy = target[1] - (gb[1] + gb[3]) / 2;
+                if (side > 0) dy = target[1] + MM_TO_PT - gb[3];
+                if (side < 0) dy = target[1] - MM_TO_PT - gb[1];
+                frame.translate(target[0] - (gb[0] + gb[2]) / 2, dy);
+                return frame;
+            }
+
+            function makeGray(k) {
+                if (doc.documentColorSpace === DocumentColorSpace.CMYK) {
+                    var cmyk = new CMYKColor();
+                    cmyk.cyan = 0;
+                    cmyk.magenta = 0;
+                    cmyk.yellow = 0;
+                    cmyk.black = k;
+                    return cmyk;
+                }
+                var value = Math.round(255 * (100 - k) / 100);
+                var rgb = new RGBColor();
+                rgb.red = value;
+                rgb.green = value;
+                rgb.blue = value;
+                return rgb;
+            }
+
+            // 서체 규칙(07_문자/한글·영문 서체 적용.jsx와 동일): 한글·공백은 Spoqa, 영문·숫자·기호는 GSMediumB1(기준선 +0.5pt)
+            function applyFontRule(frame) {
+                var chars = frame.characters;
+                for (var i = 0; i < chars.length; i++) {
+                    var code = chars[i].contents.charCodeAt(0);
+                    var korean = (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x3131 && code <= 0x318E);
+                    var space = (code === 32 || code === 160);
+                    var attrs = chars[i].characterAttributes;
+                    try {
+                        attrs.textFont = (korean || space) ? korFont : engFont;
+                        attrs.baselineShift = (korean || space) ? 0 : 0.5;
+                    } catch (e) {}
+                }
+            }
+
+            function findTextFont(names) {
+                for (var i = 0; i < names.length; i++) {
+                    try { return app.textFonts.getByName(names[i]); } catch (e) {}
+                }
+                return app.textFonts[0];
+            }
+
+            function moveItem(item, deltaX, deltaY) {
+                if (item === null || (deltaX === 0 && deltaY === 0)) return;
+                try { item.translate(deltaX, deltaY); } catch (e) {}
+            }
+
+            // -------------------------------------------------------
+            // 미리보기 · 입력
+            // -------------------------------------------------------
+            function updatePreview() {
+                removePreviewGroup();
+                if (!previewEnabled || !readFields(false)) {
+                    pruneGradients(null);
+                    app.redraw();
+                    return;
+                }
+                previewGroup = drawHelix();
+                moveItem(previewGroup, opt.offsetXmm * MM_TO_PT, opt.offsetYmm * MM_TO_PT);
+                previewGroup.name = "DNA Helix Preview";
+                pruneGradients(frontGradientName());
+                app.redraw();
+            }
+
+            function removePreviewGroup() {
+                if (previewGroup === null) return;
+                try { previewGroup.remove(); } catch (e) {}
+                previewGroup = null;
+            }
+
+            function readFields(showAlert) {
+                var cleaned = String(sequenceInput.text).toUpperCase().replace(/[^ATGC]/g, "");
+                if (cleaned.length > MAX_SEQUENCE) {
+                    if (showAlert) alert("염기서열은 A·T·G·C로 " + MAX_SEQUENCE + "개 이하로 입력해주세요.");
+                    return false;
+                }
+                var next = {};
+                for (var key in fields) {
+                    if (!fields.hasOwnProperty(key)) continue;
+                    var field = fields[key];
+                    if (key === "heightMm" && lockCheck.value) continue;
+                    var value = parseNumber(field.input.text);
+                    if (value === null || value < field.minimum || value > field.maximum) {
+                        if (showAlert) alert(field.name + "은(는) " + field.minimum + "부터 " + field.maximum + " 사이로 입력해주세요.");
+                        return false;
+                    }
+                    next[key] = value;
+                }
+                next.basePairs = Math.round(next.basePairs);
+                next.seed = Math.round(next.seed);
+                next.sequence = cleaned;
+                next.lockRatio = lockCheck.value;
+                next.showLetters = lettersCheck.value;
+                next.showHBonds = hbondCheck.value;
+                next.countHBonds = countCheck.value;
+                next.showPrimes = primeCheck.value;
+                next.heightMm = next.lockRatio ? helixHeight(next) : next.heightMm;
+                var problem = helixProblem(next);
+                if (problem !== null) {
+                    if (showAlert) alert(problem);
+                    return false;
+                }
+                opt = next;
+                syncDependentControls();
+                return true;
+            }
+
+            // 높이 자동이면 높이 칸에 계산값을 보이고 잠근다. 시드는 서열이 비었을 때만, 결합 수는 수소 결합을 그릴 때만 쓴다
+            function syncDependentControls() {
+                var heightField = fields.heightMm;
+                if (lockCheck.value) {
+                    var height = Math.round(helixHeight(opt) * 100) / 100;
+                    heightField.input.text = formatValue(height);
+                    heightField.syncing = true;
+                    heightField.slider.value = clampField(heightField, height);
+                    heightField.syncing = false;
+                }
+                heightField.row.enabled = !lockCheck.value;
+                fields.seed.row.enabled = (opt.sequence === "");
+                countCheck.enabled = hbondCheck.value;
+            }
+
+            // -------------------------------------------------------
+            // 다이얼로그 부품
+            // -------------------------------------------------------
+            function addPanel(parent, title) {
+                var panel = parent.add("panel", undefined, title);
+                panel.orientation = "column";
+                panel.alignChildren = "left";
+                panel.spacing = 4;
+                panel.margins = [10, 14, 10, 8];
+                return panel;
+            }
+
+            // 라벨 | 입력창 | 스크롤바 | R. 단위·설명은 툴팁
+            function addNumberRow(parent, key, labelText, tip) {
+                var spec = specs[key];
+                var row = parent.add("group");
+                row.alignChildren = ["left", "center"];
+                var label = row.add("statictext", undefined, labelText);
+                label.preferredSize.width = 64;
+                label.helpTip = tip;
+                var input = row.add("edittext", undefined, formatValue(opt[key]));
+                input.characters = 4;
+                input.preferredSize.width = 46;
+                input.justify = "center";
+                input.helpTip = tip;
+                var slider = row.add("scrollbar", undefined, Math.max(spec[0], Math.min(spec[1], opt[key])), spec[0], spec[1]);
+                slider.stepdelta = spec[2];
+                slider.jumpdelta = spec[2] * 10;
+                slider.preferredSize.width = 118;
+                var reset = row.add("button", undefined, "R");
+                reset.preferredSize.width = 34;
+                reset.helpTip = "처음 값으로 되돌리기";
+
+                var field = {name: labelText, row: row, input: input, slider: slider, step: spec[2],
+                    minimum: spec[0], maximum: spec[1], syncing: false};
+                slider.onChanging = function() {
+                    if (field.syncing) return;
+                    // 단계는 스크롤바의 것을 따른다: 화면 값 덮어쓰기(ui_overrides.json)로 단계를 바꾸면 그 단계로 맞춘다
+                    var sliderStep = Number(slider.stepdelta);
+                    if (!(sliderStep > 0)) sliderStep = field.step;
+                    var stepped = Math.round(slider.value / sliderStep) * sliderStep;
+                    input.text = formatValue(clampField(field, stepped));
+                    commitField(field);
+                };
+                input.onChanging = function() { commitField(field); };
+                input.onChange = function() {
+                    var parsed = parseNumber(input.text);
+                    if (parsed === null) parsed = field.minimum;
+                    parsed = clampField(field, parsed);
+                    input.text = formatValue(parsed);
+                    field.syncing = true;
+                    slider.value = parsed;
+                    field.syncing = false;
+                    commitField(field);
+                };
+                // 입력창에 처음 값을 친 것과 같은 경로로 되돌린다
+                reset.onClick = function() {
+                    input.text = formatValue(INITIAL[key]);
+                    input.onChange();
+                };
+                fields[key] = field;
+                return field;
+            }
+
+            // 값이 바뀌었을 때 할 일은 필드마다 다르다. 지정이 없으면 미리보기만 다시 그린다.
+            function commitField(field) {
+                if (field.onCommit) field.onCommit();
+                else updatePreview();
+            }
+
+            // 위치 필드는 모형을 다시 만들지 않고 미리보기만 옮긴다
+            function bindOffsetField(field, isX) {
+                field.onCommit = function() {
+                    var value = parseNumber(field.input.text);
+                    if (value === null) return;
+                    value = clampField(field, value);
+                    var delta = (value - (isX ? opt.offsetXmm : opt.offsetYmm)) * MM_TO_PT;
+                    if (isX) opt.offsetXmm = value;
+                    else opt.offsetYmm = value;
+                    if (delta === 0 || previewGroup === null) return;
+                    moveItem(previewGroup, isX ? delta : 0, isX ? 0 : delta);
+                    app.redraw();
+                };
+            }
+
+            function clampField(field, value) {
+                if (value < field.minimum) value = field.minimum;
+                if (value > field.maximum) value = field.maximum;
+                return value;
+            }
+
+            function parseNumber(text) {
+                var normalized = String(text).replace(/,/g, ".").replace(/^\s+|\s+$/g, "");
+                if (normalized === "") return null;
+                var value = Number(normalized);
+                return isFinite(value) ? value : null;
+            }
+
+            function formatValue(value) {
+                return String(Math.round(value * 100) / 100);
             }
             return null;
         }
