@@ -770,7 +770,11 @@ try {
             }
 
             // 닫힌 패스는 마지막 앵커에서 첫 앵커로 돌아오는 구간까지 포함한다.
+            // 길이가 거의 없는 구간(겹친 앵커, 자른 원을 다시 연결할 때 양 끝 사이에 생기는 짧은 곧은 구간)은 뺀다.
+            // 구간마다 샘플을 같은 수만큼 찍으므로 그런 구간에 샘플이 몰려 그 자리의 방향이 구간을 따라 꺾이고,
+            // 거리를 준 배열은 거기서 길이가 늘어나 단위체가 엉뚱한 곳에 겹쳐 쌓였다.
             function getCubicSegments(path) {
+                var TINY_SEGMENT = 0.5; // pt(약 0.18 mm). 보이지 않을 만큼 짧아 단위체를 놓을 자리가 못 된다
                 var points = path.pathPoints;
                 var segments = [];
                 for (var index = 0; index < points.length - 1; index++) {
@@ -790,7 +794,15 @@ try {
                         p3: pointFromArray(points[0].anchor)
                     });
                 }
-                return segments;
+                var kept = [];
+                for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+                    var segment = segments[segmentIndex];
+                    // 조절점을 이은 길이는 곡선 길이보다 짧지 않다
+                    var span = distanceBetween(segment.p0, segment.p1) + distanceBetween(segment.p1, segment.p2) +
+                        distanceBetween(segment.p2, segment.p3);
+                    if (span >= TINY_SEGMENT) kept.push(segment);
+                }
+                return kept;
             }
 
             // 열린 패스의 첫 앵커와 마지막 앵커 사이 거리

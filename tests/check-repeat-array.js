@@ -363,6 +363,39 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
     const across = {x: ring.samples[1].x - ring.samples[lastIndex - 1].x, y: ring.samples[1].y - ring.samples[lastIndex - 1].y};
     assert.ok(Math.abs(across.x) / Math.hypot(across.x, across.y) > 0.5, "the gap would tilt a tangent taken across it");
   }
+  // 자른 원을 다시 '연결'한 선: 일러는 양 끝이 조금이라도 떨어져 있으면 합치지 않고 그 사이를 짧은 곧은 구간으로 잇는다
+  // (일러 Beta 31.1에서 확인). 원을 가로지르는 그 구간에 샘플 60개가 몰려 이음매의 방향이 원의 법선 쪽으로 꺾이자,
+  // 이음매 간격이 좁아지고 거리를 준 배열은 단위체 여럿이 이음매에서 법선이 아닌 쪽으로 밀려 한자리에 쌓였다.
+  for (const piece of [0.01, 0.3]) {
+    const points = circlePoints(false);
+    points[0] = Object.assign({}, points[0], {leftDirection: points[0].anchor.slice()});
+    const joined = {closed: true, pathPoints: points.concat([{
+      anchor: [10 + piece, 0], leftDirection: [10 + piece, -10 * KAPPA], rightDirection: [10 + piece, 0],
+    }])};
+    const ring = g.buildPathMetrics(joined, 60);
+    const sign = g.getUpSideSign(true, ring.samples);
+    for (const base of [0, 2, -6]) {
+      const lengths = g.offsetPolylineLengths(ring, sign * base, sign * base, 0);
+      const clean = g.offsetPolylineLengths(ccw, sign * base, sign * base, 0);
+      const total = lengths[lengths.length - 1];
+      near(total, clean[clean.length - 1], `joined circle (${piece} pt), offset ${base}: same parallel length as the circle`, 0.5);
+      const layout = g.layoutBySpacing(total, 2, 0.5, true, 1, 300);
+      const centers = layout.positions.map((position) => {
+        const frame = g.getFrameAtLength(ring, g.centerDistanceAt(ring, lengths, position));
+        return {x: frame.x + sign * frame.nx * base, y: frame.y + sign * frame.ny * base};
+      });
+      for (const center of centers) {
+        near(Math.hypot(center.x, center.y), 10 + base, `joined circle (${piece} pt), offset ${base}: every unit on the parallel circle`,
+          0.05 + piece);
+      }
+      const gaps = centers.map((center, index) => {
+        const next = centers[(index + 1) % centers.length];
+        return Math.hypot(next.x - center.x, next.y - center.y);
+      });
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.05 + piece,
+        `joined circle (${piece} pt), offset ${base}: even gaps, seam included (${Math.min(...gaps)}..${Math.max(...gaps)})`);
+    }
+  }
   // 양 끝이 거의 맞닿은 열린 선은 고리로 본다
   assert.strictEqual(g.isRingLike(false, metrics.samples), false, "a straight line is not a ring");
   assert.strictEqual(g.isRingLike(true, metrics.samples), true, "a closed path is a ring");
