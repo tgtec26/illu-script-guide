@@ -614,7 +614,8 @@ try {
     // ==== 폼 탭 공용 부품 ====
     // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o), check()→오류문(선택)
     // 컨트롤: {panel: "제목"} 새 패널 / {key, label, unit, min, max, step, value} 숫자 행 /
-    //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운
+    //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운 /
+    //         {key, label, text: true, value: "글"} 글 입력
     // 위치 패널(가로·세로 이동)은 끝에 저절로 붙고, 이동은 다시 그리지 않고 그룹만 옮긴다.
     // draw는 어디에 그려도 된다. 그린 뒤 그룹을 화면 가운데로 옮긴다.
     function makeFormEngine(spec) {
@@ -650,7 +651,9 @@ try {
                     addCheck(checkRow, ctl);
                 } else {
                     checkRow = null;
-                    if (ctl.items) addChoice(panel, ctl); else addNumber(panel, ctl);
+                    if (ctl.items) addChoice(panel, ctl);
+                    else if (ctl.text) addText(panel, ctl);
+                    else addNumber(panel, ctl);
                 }
             }
             api.setPreview = function(on) { previewOn = on; redraw(); };
@@ -762,6 +765,24 @@ try {
             };
         }
 
+        function addText(panel, ctl) {
+            var row = panel.add("group");
+            row.alignChildren = ["left", "center"];
+            row.add("statictext", undefined, ctl.label + ":").preferredSize.width = 100;
+            var input = row.add("edittext", undefined, o[ctl.key]);
+            input.characters = 22;
+            input.onChange = function() {
+                o[ctl.key] = String(input.text).replace(/\|/g, "");
+                redraw();
+            };
+            // 글자마다 다시 그리지 않는다. [완료]를 누르거나 포커스를 옮기거나 Enter를 칠 때 반영한다
+            var apply = row.add("button", undefined, "완료");
+            apply.preferredSize.width = 44;
+            apply.helpTip = "입력한 글을 미리보기에 반영";
+            apply.applyTo = input;   // ui_tab_helper: 이 단추는 이 입력칸을 확정한다
+            apply.onClick = input.onChange;
+        }
+
         function addCheck(row, ctl) {
             var box = row.add("checkbox", undefined, ctl.check);
             box.value = o[ctl.key];
@@ -825,6 +846,9 @@ try {
                 if (ctl.check) {
                     if (text !== "0" && text !== "1") return;
                     values.push(text === "1");
+                } else if (ctl.text) {
+                    if (text.length > 200) return;
+                    values.push(text);
                 } else {
                     var value = Number(text);
                     if (text === "" || isNaN(value)) return;
