@@ -16,6 +16,7 @@ try {
  * 규칙:
  *   +, -, − → 윗첨자
  *   +/- 바로 앞 연속 숫자 → 윗첨자 (이온 전하: Ca2+, SO42-)
+ *   가운뎃점 뒤의 수 → 보통 크기 (물 분자의 계수: CuSO4·5H2O의 5)
  *   나머지 숫자 → 아래첨자 (원소 개수: H2O, CO2)
  * 
  * 사용법: 텍스트 프레임을 선택한 후 스크립트 실행
@@ -188,9 +189,11 @@ try {
         }
 
         // 2단계: 기호와 연결되지 않은 나머지 독립적인 숫자는 모두 아래첨자 (예: H2O, CO2)
+        // 가운뎃점(· ∙ ⋅ • ㆍ) 바로 뒤의 수는 계수라 보통 크기로 둔다 (예: CuSO4·5H2O, CaSO4·0.5H2O)
+        var coefficientRegex = /[\u00B7\u2219\u22C5\u2022\u318D]\s*[0-9.\/]*$/;
         for (var i = 0; i < len; i++) {
             if (isDigit(text.charAt(i)) && roles[i] === "normal") {
-                roles[i] = "sub";
+                roles[i] = coefficientRegex.test(text.substring(0, i)) ? "base" : "sub";
             }
         }
 
@@ -203,6 +206,9 @@ try {
                     tf.textRange.characters[i].baselinePosition = FontBaselineOption.SUPERSCRIPT;
                 } else if (roles[i] === "sub") {
                     tf.textRange.characters[i].baselinePosition = FontBaselineOption.SUBSCRIPT;
+                } else {
+                    // 전에 아래첨자가 된 계수도 다시 실행하면 돌아온다
+                    tf.textRange.characters[i].baselinePosition = FontBaselineOption.NORMALBASELINE;
                 }
             } catch (e) {}
         }
