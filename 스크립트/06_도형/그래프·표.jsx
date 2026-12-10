@@ -937,6 +937,38 @@ function graphBreakMark(value, across, alongX) {
                     return tf;
                 }
 
+                // Y 범례(세로쓰기, ;는 세로줄 나눔)의 괄호: 한글 없는 단위 괄호 (℃)·(m/s)는 좌우 괄호째 가로 한 줄로 눕히고,
+                // 한글이 든 괄호 (상댓값)은 세로쓰기 괄호 ︵ ︶로 바꾼다 (다른 스크립트의 legendRows와 같은 규칙)
+                function createVerticalLegend(text) {
+                    var title = text.replace(/;/g, "\r");
+                    var unitPattern = /[（(][^（()）\r\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]+[）)]/g;
+                    var units = [], contents = "", from = 0, match;
+                    function turnBrackets(part) { return part.replace(/[（(]/g, "︵").replace(/[）)]/g, "︶"); }
+                    while ((match = unitPattern.exec(title)) !== null) {
+                        contents += turnBrackets(title.substring(from, match.index)) + match[0];
+                        from = match.index + match[0].length;
+                        units.push([match.index, from]);
+                    }
+                    var tf = createLegendText(contents + turnBrackets(title.substring(from)), legendFont, true);
+                    var widest = 0;
+                    for (var u = 0; u < units.length; u++) {
+                        for (var k = units[u][0]; k < units[u][1]; k++) {
+                            tf.textRange.characters[k].characterAttributes.baselineDirection = BaselineDirectionType.TateChuYoko;
+                        }
+                        if (title.indexOf("\r") < 0) continue;
+                        var flat = createLegendText(title.substring(units[u][0], units[u][1]), legendFont, false);
+                        var fb = glyphBounds(flat);
+                        flat.remove();
+                        widest = Math.max(widest, fb[2] - fb[0]);
+                    }
+                    // 세로줄이 여럿이면 눕힌 단위가 옆 줄을 덮지 않게 벌린다. 1.6은 글자 크기 8의 자동 행간(9.6)이 두는 틈이다
+                    if (widest > 0) {
+                        tf.textRange.characterAttributes.autoLeading = false;
+                        tf.textRange.characterAttributes.leading = (widest + (units.length > 1 ? widest : 8)) / 2 + 1.6;
+                    }
+                    return tf;
+                }
+
                 // X축 눈금 (갯수 0이면 눈금 없는 축)
                 for (var i = 0; xCount > 0 && i <= xCount; i++) {
                     var xPos = originX + xSpacing * i;
@@ -1001,8 +1033,7 @@ function graphBreakMark(value, across, alongX) {
                     // side가 "left"면 base 왼쪽으로, "right"면 오른쪽으로 간격만큼 띄운다
                     function addYLegend(text, side, base) {
                         if (text === "") return;
-                        var verticalTitle = text.replace(/;/g, "\r").replace(/[（(]/g, "︵").replace(/[）)]/g, "︶");
-                        var yLegend = createLegendText(verticalTitle, legendFont, true);
+                        var yLegend = createVerticalLegend(text);
                         var yb = glyphBounds(yLegend);
                         // 끝: Y축 위 끝 정렬 / 중앙: 축 가운데 정렬
                         var yLegendTop = legendAtCenter

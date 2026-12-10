@@ -47,16 +47,39 @@ function group() {
     return item;
 }
 
-// 글자 윤곽: 가로쓰기는 글자마다 폭 4·높이 6, 세로쓰기는 폭 8·글자마다 높이 8
-function textFrame(contents = '', left = 0, top = 0, orientation = null) {
-    const frame = { contents, left, top, orientation };
-    frame.textRange = { characterAttributes: {}, characters: [{ remove() { frame.contents = frame.contents.slice(1); } }] };
-    frame.bounds = () => {
-        const n = frame.contents.length;
-        const [w, h] = frame.orientation === 'vertical' ? [8, 8 * n] : [4 * n, 6];
-        return [frame.left, frame.top, frame.left + w, frame.top - h];
+// 글자 윤곽: 가로쓰기는 글자마다 폭 4·높이 6. 세로쓰기는 글자마다 폭 8·높이 8이고, 가로로 눕힌 글자(TateChuYoko)는
+// 이어진 것끼리 한 칸(높이 8)에 글자마다 폭 4로 놓인다. 세로줄(\r)은 왼쪽으로 행간(자동이면 9.6)만큼씩 간다
+function textFrame(contents = '', left = 0, top = 0, orientation = null, attributes = {}, flat = []) {
+    const frame = { contents, left, top, orientation, flat };
+    frame.textRange = {
+        characterAttributes: attributes,
+        get characters() {
+            return [...frame.contents].map((c, i) => ({
+                characterAttributes: { set baselineDirection(value) { frame.flat[i] = value === 'tate-chu-yoko'; } },
+                remove() { frame.contents = frame.contents.slice(0, i) + frame.contents.slice(i + 1); },
+            }));
+        },
     };
-    frame.duplicate = () => textFrame(frame.contents, frame.left, frame.top, frame.orientation);
+    // 세로줄마다 [가운데 x(첫 줄이 0), 폭, 칸 수]
+    frame.columns = () => {
+        const columns = [[0, 8, 0]];
+        let run = 0;
+        [...frame.contents].forEach((c, i) => {
+            const column = columns[columns.length - 1];
+            if (c === '\r') { run = 0; columns.push([column[0] - (attributes.autoLeading === false ? attributes.leading : 9.6), 8, 0]); return; }
+            run = frame.flat[i] ? run + 1 : 0;
+            if (run <= 1) column[2]++;
+            column[1] = Math.max(column[1], 4 * run);
+        });
+        return columns;
+    };
+    frame.bounds = () => {
+        if (frame.orientation !== 'vertical') return [frame.left, frame.top, frame.left + 4 * frame.contents.length, frame.top - 6];
+        const columns = frame.columns();
+        const width = Math.max(...columns.map(([x, w]) => x + w / 2)) - Math.min(...columns.map(([x, w]) => x - w / 2));
+        return [frame.left, frame.top, frame.left + width, frame.top - 8 * Math.max(...columns.map((c) => c[2]))];
+    };
+    frame.duplicate = () => textFrame(frame.contents, frame.left, frame.top, frame.orientation, { ...attributes }, [...frame.flat]);
     frame.createOutline = () => ({ geometricBounds: frame.bounds(), remove() {} });
     frame.remove = () => {};
     frame.translate = (dx, dy) => { frame.left += dx; frame.top += dy; };
@@ -86,7 +109,7 @@ function openAxisTab(settings, source = engineSource) {
         alert: (text) => alerts.push(text),
         applyDashPatternToItems() {},
         CMYKColor: function () {},
-        ElementPlacement: {}, ZOrderMethod: {}, TextOrientation: { VERTICAL: 'vertical' },
+        ElementPlacement: {}, ZOrderMethod: {}, TextOrientation: { VERTICAL: 'vertical' }, BaselineDirectionType: { TateChuYoko: 'tate-chu-yoko' },
         noSelection: true,
         loadFrame: (key, w, h) => ({ w, h }),
         artboardCenter: () => [X_LENGTH / 2, Y_LENGTH / 2],
