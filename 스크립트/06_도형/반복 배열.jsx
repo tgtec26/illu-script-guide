@@ -16,8 +16,9 @@ try {
   선택: 두 탭 모두 개체 두 개. 선택이 맞지 않는 탭은 꺼집니다(둘 중 더 긴 쪽이 패스가 아니면 '선 따라'가 꺼집니다).
 
   [선 따라] 기준선을 따라 단위체를 선 방향으로 돌려 가며 놓습니다.
-    - 배열: 단일(한 줄) 또는 이중(두 줄). 이중은 "마주보게"(둘째 줄을 거울처럼 뒤집어 두 줄의
-      아래쪽이 서로 마주봄, 인지질 2중층)와 "단순"(두 줄 모두 같은 방향) 중에 고릅니다.
+    - 배열: 단일(한 줄) 또는 이중(두 줄). 이중은 둘째 줄(아래·안쪽 줄)을 "좌우 반전"(선 방향으로 거울)·
+      "상하 반전"(선을 축으로 거울) 체크로 뒤집습니다. 상하 반전만 켜면 두 줄의 아래쪽이 서로 마주보고(인지질 2중층),
+      둘 다 끄면 두 줄이 같은 방향, 둘 다 켜면 둘째 줄이 180° 돈 모양입니다.
     - 정렬: 중심(선이 배열의 가운데) / 위(배열 전체가 선 위쪽) / 아래(선 아래쪽).
       닫힌 선은 위 = 바깥, 아래 = 안쪽이고 열린 선은 화면 위쪽이 위입니다. 선을 그린 방향과는 상관없습니다.
     - 거리: 배열 전체를 선에서 밀어냅니다. +는 위·바깥, -는 아래·안쪽입니다.
@@ -31,7 +32,7 @@ try {
     - 곡선 보정(간격 배치일 때): 줄마다 그 줄의 바깥 끝을 지나는 평행 곡선 위에서 간격을 재므로
       굽은 구간에서 바깥 줄에 몇 개 더 들어가고 안쪽 줄이 겹치지 않습니다.
       "시작 반지름"보다 완만한 굽이는 보정하지 않고 가운데 선에서 잽니다.
-    - 인지질 2중층 = 이중 · 마주보게 · 중심 · 줄 간격 0.4 · 거리 0.
+    - 인지질 2중층 = 이중 · 상하 반전 · 중심 · 줄 간격 0.4 · 거리 0.
     사용법: 기준선 하나와 단위체 하나를 함께 선택한 뒤 실행. 둘 중 더 긴 쪽을 기준선으로 봅니다.
 
   [원형] 큰 개체의 둘레(외곽 상자에 맞춘 타원)에 작은 개체를 같은 각도로 복제해 놓고, 원본 작은 개체를 지웁니다.
@@ -218,7 +219,8 @@ try {
             var upSign = getUpSideSign(ringLike, pathMetrics.samples);
 
             var rowsMode = "single";        // "single" 한 줄 | "double" 두 줄
-            var doubleStyle = "facing";     // "facing" 마주보게 | "plain" 단순
+            var flipH = false;              // 이중 배열의 둘째 줄 좌우 반전
+            var flipV = true;               // 이중 배열의 둘째 줄 상하 반전(켜면 두 줄이 마주봄)
             var alignMode = "center";       // "center" 중심 | "above" 위·바깥 | "below" 아래·안쪽
             var keepLine = true;
             var placeMode = "spacing";      // "spacing" 간격 | "count" 개수
@@ -254,9 +256,20 @@ try {
             var arrangePanel = addPanel(page, "배열");
             var rowsRadio = addRadioRow(arrangePanel, "배열", ["단일", "이중"], ["single", "double"], rowsMode,
                 function(value) { rowsMode = value; });
-            var styleRadio = addRadioRow(arrangePanel, "이중", ["마주보게", "단순"], ["facing", "plain"], doubleStyle,
-                function(value) { doubleStyle = value; });
-            setRadioTip(styleRadio, "마주보게: 둘째 줄을 거울처럼 뒤집음(인지질 2중층). 단순: 두 줄 모두 같은 방향");
+            var flipRow = arrangePanel.add("group");
+            flipRow.alignChildren = ["left", "center"];
+            flipRow.spacing = 6;
+            var flipLabel = flipRow.add("statictext", undefined, "이중");
+            flipLabel.preferredSize.width = LABEL_WIDTH;
+            var flipHCheck = flipRow.add("checkbox", undefined, "좌우 반전");
+            flipHCheck.value = flipH;
+            flipHCheck.onClick = function() { flipH = flipHCheck.value; updatePreview(); };
+            var flipVCheck = flipRow.add("checkbox", undefined, "상하 반전");
+            flipVCheck.value = flipV;
+            flipVCheck.onClick = function() { flipV = flipVCheck.value; updatePreview(); };
+            // 라디오 줄과 같은 모양({label, buttons})이라 툴팁·끄고 켜기 함수를 같이 쓴다
+            var flipControls = {label: flipLabel, buttons: [flipHCheck, flipVCheck]};
+            setRadioTip(flipControls, "둘째 줄(아래·안쪽 줄)을 뒤집습니다. 상하 반전만 켜면 두 줄이 마주봅니다(인지질 2중층). 둘 다 끄면 두 줄이 같은 방향");
             var alignRadio = addRadioRow(arrangePanel, "정렬", ["중심", "위", "아래"], ["center", "above", "below"], alignMode,
                 function(value) { alignMode = value; });
             setRadioTip(alignRadio, "선을 기준으로 배열을 놓을 곳. 닫힌 선은 위 = 바깥, 아래 = 안쪽");
@@ -368,7 +381,7 @@ try {
                 return group;
             }
 
-            // 줄마다 거울 뒤집기 여부와 중심 위치를 정한다.
+            // 줄마다 좌우·상하 반전 여부와 중심 위치를 정한다.
             // 선에서 중심까지의 거리(위·바깥이 +) = k × (크기를 반영한 단위체 높이) + base
             // mid는 같은 식으로 나타낸 배열의 가운데 선이다(단일은 그 줄의 중심, 이중은 두 줄 사이).
             // 이중 배열의 첫 줄은 위·바깥 쪽 줄, 둘째 줄은 아래·안쪽 줄이다.
@@ -379,18 +392,17 @@ try {
                     var k = 0;
                     if (alignMode === "above") k = 0.5;
                     else if (alignMode === "below") k = -0.5;
-                    return [{flip: false, k: k, base: shift, mid: {k: k, base: shift}}];
+                    return [{flipH: false, flipV: false, k: k, base: shift, mid: {k: k, base: shift}}];
                 }
-                var flipInner = doubleStyle === "facing";
                 if (alignMode === "above") {
-                    return withMiddle([{flip: false, k: 1.5, base: gap + shift}, {flip: flipInner, k: 0.5, base: shift}],
+                    return withMiddle([{flipH: false, flipV: false, k: 1.5, base: gap + shift}, {flipH: flipH, flipV: flipV, k: 0.5, base: shift}],
                         {k: 1, base: gap / 2 + shift});
                 }
                 if (alignMode === "below") {
-                    return withMiddle([{flip: false, k: -0.5, base: shift}, {flip: flipInner, k: -1.5, base: -gap + shift}],
+                    return withMiddle([{flipH: false, flipV: false, k: -0.5, base: shift}, {flipH: flipH, flipV: flipV, k: -1.5, base: -gap + shift}],
                         {k: -1, base: -gap / 2 + shift});
                 }
-                return withMiddle([{flip: false, k: 0.5, base: gap / 2 + shift}, {flip: flipInner, k: -0.5, base: -gap / 2 + shift}],
+                return withMiddle([{flipH: false, flipV: false, k: 0.5, base: gap / 2 + shift}, {flipH: flipH, flipV: flipV, k: -0.5, base: -gap / 2 + shift}],
                     {k: 0, base: shift});
             }
 
@@ -431,7 +443,7 @@ try {
                     if (frame === null) continue;
                     var scale = layout.scales[index];
                     var centerOffset = row.k * unitHeight * scale + row.base;
-                    placeUnit(group, scratch, frame.x, frame.y, upSign * frame.nx, upSign * frame.ny, centerOffset, scale, row.flip);
+                    placeUnit(group, scratch, frame.x, frame.y, upSign * frame.nx, upSign * frame.ny, centerOffset, scale, row.flipH, row.flipV);
                 }
             }
 
@@ -447,7 +459,7 @@ try {
                 var away = center - middle;
                 var direction;
                 if (Math.abs(away) > 0.0001) direction = away > 0 ? 1 : -1;
-                else direction = row.flip ? -1 : 1;
+                else direction = row.flipV ? -1 : 1;
                 var edge = center + direction * height / 2;
                 return {base: middle, measure: middle + (curvatureFixPercent / 100) * (edge - middle)};
             }
@@ -542,12 +554,12 @@ try {
             }
 
             // 원본의 위쪽(0, 1)이 (dirX, dirY)를 향하도록 돌린 뒤 중심을 선에서 centerOffset만큼 옮긴다.
-            // flip이면 먼저 위아래를 거울처럼 뒤집어 원본의 위쪽이 반대(-dir)를 향한다.
-            function placeUnit(group, scratch, pointX, pointY, dirX, dirY, centerOffset, scale, flip) {
+            // 돌리기 전에 원본 기준으로 뒤집는다: flipH는 좌우(선 방향으로 거울), flipV는 위아래(원본의 위쪽이 -dir을 향함).
+            function placeUnit(group, scratch, pointX, pointY, dirX, dirY, centerOffset, scale, flipH, flipV) {
                 var copy = duplicateUnit(group, scratch);
                 if (copy === null) return null;
                 // resize와 rotate는 모두 중심을 축으로 하므로 복제본의 중심은 원본 중심에 머문다.
-                if (flip) copy.resize(100, -100);
+                if (flipH || flipV) copy.resize(flipH ? -100 : 100, flipV ? -100 : 100);
                 if (Math.abs(scale - 1) > 0.000001) copy.resize(scale * 100, scale * 100);
                 var angle = unitAngleDegrees(dirX, dirY);
                 if (Math.abs(angle) > 0.0001) {
@@ -949,7 +961,7 @@ try {
             function updateEnabled() {
                 var isDouble = rowsMode === "double";
                 var bySpacing = placeMode === "spacing";
-                setRadioEnabled(styleRadio, isDouble);
+                setRadioEnabled(flipControls, isDouble);
                 setFieldEnabled(rowGapField, isDouble);
                 setFieldEnabled(spacingField, bySpacing);
                 setFieldEnabled(countField, !bySpacing);
@@ -1147,7 +1159,7 @@ try {
             }
 
             function saveSettings() {
-                var parts = ["v6", rowsMode, doubleStyle, alignMode, keepLine ? 1 : 0, placeMode,
+                var parts = ["v7", rowsMode, flipH ? 1 : 0, flipV ? 1 : 0, alignMode, keepLine ? 1 : 0, placeMode,
                     spacingMm, countValue, offsetMm, rowGapMm, curvatureFixPercent, startRadiusMm,
                     scaleMode, endScalePercent, offsetXmm, offsetYmm];
                 try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
@@ -1159,21 +1171,26 @@ try {
                 try { raw = app.preferences.getStringPreference(PREF_KEY); } catch (e) { return; }
                 if (!raw) return;
                 var p = String(raw).split("|");
-                // v5 이하는 인지질 2중층 시절의 형식이라 버리고 처음 값을 쓴다
-                if (p[0] !== "v6" || p.length !== 16) return;
+                // v6은 이중 방식 한 칸(마주보게 facing / 단순 plain)을 좌우·상하 반전 두 칸으로 바꿔 읽는다.
+                // 마주보게 = 상하 반전만, 단순 = 반전 없음. v5 이하는 인지질 2중층 시절의 형식이라 버리고 처음 값을 쓴다
+                if (p[0] === "v6" && p.length === 16) {
+                    if (!isOneOf(p[2], ["facing", "plain"])) return;
+                    p = ["v7", p[1], "0", p[2] === "facing" ? "1" : "0"].concat(p.slice(3));
+                }
+                if (p[0] !== "v7" || p.length !== 17) return;
 
-                var spacing = parseFloat(p[6]);
-                var count = parseFloat(p[7]);
-                var offset = parseFloat(p[8]);
-                var rowGap = parseFloat(p[9]);
-                var curvatureFix = parseFloat(p[10]);
-                var startRadius = parseFloat(p[11]);
-                var endScale = parseFloat(p[13]);
-                var offX = parseFloat(p[14]);
-                var offY = parseFloat(p[15]);
-                if (!isOneOf(p[1], ["single", "double"]) || !isOneOf(p[2], ["facing", "plain"]) ||
-                    !isOneOf(p[3], ["center", "above", "below"]) || !isOneOf(p[4], ["0", "1"]) ||
-                    !isOneOf(p[5], ["spacing", "count"]) || !isOneOf(p[12], ["none", "geometric"])) return;
+                var spacing = parseFloat(p[7]);
+                var count = parseFloat(p[8]);
+                var offset = parseFloat(p[9]);
+                var rowGap = parseFloat(p[10]);
+                var curvatureFix = parseFloat(p[11]);
+                var startRadius = parseFloat(p[12]);
+                var endScale = parseFloat(p[14]);
+                var offX = parseFloat(p[15]);
+                var offY = parseFloat(p[16]);
+                if (!isOneOf(p[1], ["single", "double"]) || !isOneOf(p[2], ["0", "1"]) || !isOneOf(p[3], ["0", "1"]) ||
+                    !isOneOf(p[4], ["center", "above", "below"]) || !isOneOf(p[5], ["0", "1"]) ||
+                    !isOneOf(p[6], ["spacing", "count"]) || !isOneOf(p[13], ["none", "geometric"])) return;
                 if (!inRange(spacing, 0, 30) || !inRange(count, 1, MAX_PER_ROW) || count !== Math.round(count) ||
                     !inRange(offset, -50, 50) || !inRange(rowGap, 0, 20) || !inRange(curvatureFix, 0, 100) ||
                     !inRange(startRadius, 1, 200) || !inRange(endScale, 5, 500) ||
@@ -1181,17 +1198,18 @@ try {
                     !inRange(offY, -POSITION_LIMIT_MM, POSITION_LIMIT_MM)) return;
 
                 rowsMode = p[1];
-                doubleStyle = p[2];
-                alignMode = p[3];
-                keepLine = p[4] === "1";
-                placeMode = p[5];
+                flipH = p[2] === "1";
+                flipV = p[3] === "1";
+                alignMode = p[4];
+                keepLine = p[5] === "1";
+                placeMode = p[6];
                 spacingMm = spacing;
                 countValue = count;
                 offsetMm = offset;
                 rowGapMm = rowGap;
                 curvatureFixPercent = curvatureFix;
                 startRadiusMm = startRadius;
-                scaleMode = p[12];
+                scaleMode = p[13];
                 endScalePercent = endScale;
                 offsetXmm = offX;
                 offsetYmm = offY;

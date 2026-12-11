@@ -1,5 +1,5 @@
 // 반복 배열.jsx (옛 인지질 2중층.jsx + 옛 원형 배열.jsx를 탭으로 묶음): 배치 계산 함수를 잘라 가짜 값으로 좌표를 검사한다.
-// 옛 check-script-safety.js의 인지질 2중층 검사를 옮기고 새 옵션(이중 방식·정렬·개수·등비) 검사를 더했다.
+// 옛 check-script-safety.js의 인지질 2중층 검사를 옮기고 새 옵션(둘째 줄 반전·정렬·개수·등비) 검사를 더했다.
 const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
@@ -43,7 +43,7 @@ const names = [
 // 대화상자 상태(옵션 변수)를 cfg로 넣어 함수들을 만든다
 function load(cfg = {}) {
   const state = Object.assign({
-    rowsMode: "single", doubleStyle: "facing", alignMode: "center", offsetMm: 0, rowGapMm: 0.4,
+    rowsMode: "single", flipH: false, flipV: true, alignMode: "center", offsetMm: 0, rowGapMm: 0.4,
     unitHeight: 10, curvatureFixPercent: 100, startRadiusMm: 15,
   }, cfg);
   const prefix = `var MM = ${MM};\n` + Object.keys(state).map((key) => `var ${key} = ${JSON.stringify(state[key])};`).join("\n");
@@ -70,12 +70,16 @@ for (const token of [
   "smallItem.remove();",
   'footer.add("checkbox", undefined, "미리보기")',
   'addRadioRow(arrangePanel, "배열", ["단일", "이중"]',
-  'addRadioRow(arrangePanel, "이중", ["마주보게", "단순"]',
+  // 이중 배열의 둘째 줄 반전: 마주보게/단순 라디오 대신 좌우·상하 반전 체크
+  'flipRow.add("statictext", undefined, "이중")',
+  'flipRow.add("checkbox", undefined, "좌우 반전")',
+  'flipRow.add("checkbox", undefined, "상하 반전")',
+  "setRadioEnabled(flipControls, isDouble);",
   'addRadioRow(arrangePanel, "정렬", ["중심", "위", "아래"]',
   'addRadioRow(arrangePanel, "기준선", ["유지", "삭제"]',
   'addRadioRow(placePanel, "방식", ["간격", "개수"]',
   'addRadioRow(sizePanel, "변화", ["없음", "등비"]',
-  'if (flip) copy.resize(100, -100)',
+  'if (flipH || flipV) copy.resize(flipH ? -100 : 100, flipV ? -100 : 100);',
   'copy.rotate(angle, true, true, true, true, Transformation.CENTER)',
   // 양 끝이 맞닿은 열린 선은 닫힌 선처럼 한 바퀴로 놓는다
   "var endsMeet = !linePath.closed && endGapOf(linePath) < unitWidth;",
@@ -87,8 +91,8 @@ for (const token of [
   "if (keepLine) linePath.hidden = lineWasHidden;",
   "else linePath.remove();",
   "unitItem.remove()",
-  'if (p[0] !== "v6" || p.length !== 16) return;',
-  'var parts = ["v6",',
+  'if (p[0] !== "v7" || p.length !== 17) return;',
+  'var parts = ["v7",',
   // 일러가 가끔 쓸 수 없는 복사본을 돌려준다(31.1). 임시 그룹에 복제해 쓸 수 있는 것만 옮기고 다시 복제한다
   "var copy = unitItem.duplicate(scratch, ElementPlacement.PLACEATEND);",
   "copy.move(group, ElementPlacement.PLACEATEND);",
@@ -114,9 +118,9 @@ assert.ok(/if\s*\(path\.closed\s*&&\s*points\.length\s*>\s*2\)/.test(source), "c
   }
   const commit = lineOf(/if \(!engine\.commit\(\)\) return;/);
   assert.ok(/setStringPreference\(TAB_PREF_KEY/.test(lines[commit]), "the last tab must be saved right after a successful commit");
-  // 저장 필드 수(16)와 읽기 검사가 맞아야 복원된다
-  const parts = source.slice(source.indexOf('var parts = ["v6",'), source.indexOf("];", source.indexOf('var parts = ["v6",')));
-  assert.strictEqual(parts.split(",").length, 16, "saved field count must match the v6 reader");
+  // 저장 필드 수(17)와 읽기 검사가 맞아야 복원된다
+  const parts = source.slice(source.indexOf('var parts = ["v7",'), source.indexOf("];", source.indexOf('var parts = ["v7",')));
+  assert.strictEqual(parts.split(",").length, 17, "saved field count must match the v7 reader");
 }
 
 const g = load();
@@ -401,16 +405,16 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
   assert.strictEqual(g.isRingLike(true, metrics.samples), true, "a closed path is a ring");
 }
 
-// --- 줄 구성(정렬·이중 방식·거리) -----------------------------------------
+// --- 줄 구성(정렬·둘째 줄 반전·거리) ---------------------------------------
 {
   const h = 10;
   const centerOf = (row, scale = 1) => row.k * h * scale + row.base;
-  // 인지질 2중층 = 이중 · 마주보게 · 중심 · 줄 간격 0.4 · 거리 0: 옛 스크립트와 같은 자리·같은 보정선
-  const bilayer = load({rowsMode: "double", doubleStyle: "facing", alignMode: "center", rowGapMm: 0.4, offsetMm: 0, unitHeight: h});
+  // 인지질 2중층 = 이중 · 상하 반전 · 중심 · 줄 간격 0.4 · 거리 0: 옛 스크립트와 같은 자리·같은 보정선
+  const bilayer = load({rowsMode: "double", flipH: false, flipV: true, alignMode: "center", rowGapMm: 0.4, offsetMm: 0, unitHeight: h});
   const rows = bilayer.getRows();
   assert.strictEqual(rows.length, 2);
-  assert.strictEqual(rows[0].flip, false, "the outer leaflet keeps the original heading");
-  assert.strictEqual(rows[1].flip, true, "the inner leaflet is mirrored");
+  assert.ok(!rows[0].flipH && !rows[0].flipV, "the outer leaflet keeps the original heading");
+  assert.ok(!rows[1].flipH && rows[1].flipV, "the inner leaflet is mirrored top to bottom");
   near(centerOf(rows[0]), 0.2 * MM + h / 2, "old bilayer center offset (gap + half height)");
   near(centerOf(rows[1]), -(0.2 * MM + h / 2), "old bilayer center offset (gap + half height)");
   for (const [index, sign] of [[0, 1], [1, -1]]) {
@@ -419,8 +423,19 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
     near(line.measure, sign * (0.2 * MM + h), "old bilayer measured at the head tip");
   }
 
-  const plain = load({rowsMode: "double", doubleStyle: "plain", unitHeight: h}).getRows();
-  assert.strictEqual(plain[1].flip, false, "plain double rows keep the same heading");
+  // 둘째 줄만 체크대로 뒤집고, 첫 줄과 단일 줄은 늘 그대로다. 줄 자리는 반전과 상관없다
+  for (const alignMode of ["center", "above", "below"]) {
+    for (const flipH of [false, true]) {
+      for (const flipV of [false, true]) {
+        const both = load({rowsMode: "double", flipH, flipV, alignMode, unitHeight: h}).getRows();
+        assert.deepStrictEqual([both[0].flipH, both[0].flipV, both[1].flipH, both[1].flipV], [false, false, flipH, flipV], `${alignMode} H${flipH} V${flipV}`);
+        const ref = load({rowsMode: "double", alignMode, unitHeight: h}).getRows();
+        near(centerOf(both[1]), centerOf(ref[1]), "flipping does not move the second row");
+        const one = load({rowsMode: "single", flipH, flipV, alignMode, unitHeight: h}).getRows()[0];
+        assert.ok(!one.flipH && !one.flipV, "a single row is never flipped");
+      }
+    }
+  }
 
   // 단일: 중심 / 위 / 아래, 거리는 부호대로 민다
   const single = (alignMode, offsetMm = 0) => load({alignMode, offsetMm, unitHeight: h}).getRows()[0];
@@ -497,6 +512,56 @@ assert.deepStrictEqual(g.layoutBySpacing(10, 2, 0, false, 1, 300).positions, [0,
   created = make(40, 20).arrange(4, 0, 0);
   near(created[0].center[0], 50, "타원: 0도는 긴 반지름");
   near(created[1].center[1], 40, "타원: 90도는 짧은 반지름");
+}
+
+// --- 둘째 줄 반전: 돌리기 전에 원본 기준으로 뒤집는다 ------------------------------
+{
+  const placeUnit = new Function("duplicateUnit", "unitAngleDegrees", "unitCenterX", "unitCenterY", "Transformation",
+    `${extractFunction("placeUnit")}\nreturn placeUnit;`);
+  for (const [flipH, flipV, want] of [[false, false, []], [false, true, [[100, -100]]], [true, false, [[-100, 100]]], [true, true, [[-100, -100]]]]) {
+    const calls = [];
+    const copy = { resize: (x, y) => calls.push([x, y]), rotate() {}, translate() {} };
+    placeUnit(() => copy, () => 0, 0, 0, { CENTER: "c" })(null, null, 0, 0, 0, 1, 0, 1, flipH, flipV);
+    assert.deepStrictEqual(calls, want, `H${flipH} V${flipV} resize`);
+  }
+}
+
+// --- 저장·복원: v7은 반전 두 칸, v6의 마주보게/단순은 상하 반전 켬/끔으로 읽는다 -----------------
+{
+  const vars = ["rowsMode", "flipH", "flipV", "alignMode", "keepLine", "placeMode", "spacingMm", "countValue", "offsetMm",
+    "rowGapMm", "curvatureFixPercent", "startRadiusMm", "scaleMode", "endScalePercent", "offsetXmm", "offsetYmm"];
+  const run = (raw, start = {}) => {
+    const prefs = { value: raw };
+    const app = { preferences: { getStringPreference: () => prefs.value, setStringPreference: (k, v) => { prefs.value = v; } } };
+    const init = Object.assign({ rowsMode: "single", flipH: false, flipV: true, alignMode: "center", keepLine: true, placeMode: "spacing",
+      spacingMm: 0, countValue: 12, offsetMm: 0, rowGapMm: 0.4, curvatureFixPercent: 100, startRadiusMm: 15, scaleMode: "none",
+      endScalePercent: 50, offsetXmm: 0, offsetYmm: 0 }, start);
+    const body = `${vars.map((v) => `var ${v} = ${JSON.stringify(init[v])};`).join("\n")}
+      var PREF_KEY = "k", MAX_PER_ROW = 300, POSITION_LIMIT_MM = 100;
+      ${["applySavedSettings", "saveSettings", "isOneOf", "inRange"].map(extractFunction).join("\n")}
+      applySavedSettings();
+      return {state: {${vars.map((v) => `${v}: ${v}`).join(", ")}}, save: function() { saveSettings(); }};`;
+    const out = new Function("app", body)(app);
+    return { state: out.state, saved: () => { out.save(); return prefs.value; } };
+  };
+  const v6 = (style) => ["v6", "double", style, "above", 0, "count", 1.5, 20, 2, 0.8, 50, 30, "geometric", 80, 3, -4].join("|");
+  const facing = run(v6("facing")).state;
+  assert.deepStrictEqual([facing.rowsMode, facing.flipH, facing.flipV, facing.alignMode, facing.keepLine, facing.placeMode, facing.countValue, facing.offsetYmm],
+    ["double", false, true, "above", false, "count", 20, -4], "v6 facing → 상하 반전만, 나머지 칸은 한 칸씩 밀려 그대로");
+  const plain = run(v6("plain")).state;
+  assert.deepStrictEqual([plain.flipH, plain.flipV, plain.scaleMode, plain.endScalePercent], [false, false, "geometric", 80], "v6 plain → 반전 없음");
+  assert.strictEqual(run(v6("mirror"), { flipV: true, rowsMode: "single" }).state.rowsMode, "single", "a bad v6 style keeps the defaults");
+  // v7 저장 후 다시 읽으면 같은 값이다
+  const first = run(v6("facing"));
+  const savedText = first.saved();
+  assert.ok(savedText.startsWith("v7|double|0|1|above|0|count|"), savedText);
+  for (const [h, v] of [[true, false], [true, true], [false, false]]) {
+    const raw = savedText.split("|"); raw[2] = h ? "1" : "0"; raw[3] = v ? "1" : "0";
+    const back = run(raw.join("|")).state;
+    assert.deepStrictEqual([back.flipH, back.flipV, back.rowGapMm, back.offsetXmm], [h, v, 0.8, 3], `v7 H${h} V${v} round trip`);
+  }
+  const badFlip = savedText.split("|"); badFlip[2] = "2";
+  assert.strictEqual(run(badFlip.join("|")).state.rowsMode, "single", "an out-of-range flip value keeps the defaults");
 }
 
 console.log("check-repeat-array: ok");
