@@ -170,9 +170,10 @@ try {
         t.axisLegendX("기온(°C)", F, 0, W + ARROW_MARGIN, "right");
     }
 
-    // 끝 tip, 방향 단위 벡터 d(바깥쪽), 배율 k로 갈고리 촉의 베지어 점 [{a, l, r}]
-    function braceHeadPoints(kind, tip, d, k) {
-        var n = [-d[1], d[0]], poly = BRACE_HEADS[kind], out = [];
+    // 끝 tip, 방향 단위 벡터 d(바깥쪽), 배율 k로 갈고리 촉의 베지어 점 [{a, l, r}].
+    // 일러스트레이터는 시작 화살촉을 끝 화살촉의 거울상으로 놓으므로 패스의 시작 끝(mirror)은 옆 방향을 뒤집는다
+    function braceHeadPoints(kind, tip, d, k, mirror) {
+        var n = mirror ? [d[1], -d[0]] : [-d[1], d[0]], poly = BRACE_HEADS[kind], out = [];
         function at(p) {
             return [tip[0] - d[0] * p[1] * k + n[0] * p[0] * k, tip[1] - d[1] * p[1] * k + n[1] * p[0] * k];
         }
@@ -206,7 +207,7 @@ try {
                 }
                 var head = container.pathItems.add();
                 if (isBrace) {
-                    var pts = braceHeadPoints(end.kind, end.tip, d, unit), anchors = [], q;
+                    var pts = braceHeadPoints(end.kind, end.tip, d, unit, e === 0), anchors = [], q;
                     for (q = 0; q < pts.length; q++) anchors.push(pts[q].a);
                     head.setEntirePath(anchors);
                     for (q = 0; q < pts.length; q++) {

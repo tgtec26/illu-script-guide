@@ -97,6 +97,37 @@ const corner = (x, y) => ({a: [x, y], l: [x, y], r: [x, y]});
   // 바깥·안쪽 갈고리는 서로 거울상(옆 방향 반대)이다
   const lateral = (kind) => data.BRACE_HEADS[kind].map((p) => p.a[0]);
   lateral("inner").forEach((v, i) => assert.ok(Math.abs(v + lateral("outer")[i]) < 0.011, `mirror ${i}`));
+
+  // 일러스트레이터는 시작 화살촉을 끝 화살촉의 거울상으로 놓는다. 그래서 위 조각(바깥→가운데, 7·6)과 아래 조각(가운데→바깥, 6·7)이
+  // 한 중괄호가 된다. 세로선을 반전 없이 그리면 위·아래 끝은 왼쪽으로, 가운데 두 끝은 오른쪽으로 굽는 "}"다(웹 weather bracePoints와 같다).
+  // 2026-12-11: 시작 끝을 뒤집지 않아 위 조각은 둘 다 오른쪽, 아래 조각은 둘 다 왼쪽으로 굽는 S자가 나왔다
+  const fakeHeads = () => {
+    const heads = [];
+    const pathItems = {add() { const head = {setEntirePath(p) { this.points = p; this.pathPoints = p.map(() => ({})); }}; heads.push(head); return head; }};
+    return {heads, pathItems};
+  };
+  const fakeLine = (a, b, parent) => ({pathPoints: [a, b].map((p) => ({anchor: p, leftDirection: p, rightDirection: p})), strokeColor: "K", parent});
+  // 갈고리 끝(옆으로 가장 벌어진 점)이 선(x = 0)의 어느 쪽에 있는지: +1 오른쪽, -1 왼쪽
+  const hookSide = (head) => Math.sign(head.points.reduce((m, q) => (Math.abs(q[0]) > Math.abs(m) ? q[0] : m), 0));
+  const drawRegion = new Function(`${grabBrace("영역 중괄호.jsx")}\nvar STROKE_WIDTH = 0.5, headScale = 100;\n${["braceHeadPoints", "addBraceHead", "addBraceHeads"].map((n) => grabFunction(read("영역 중괄호.jsx"), n)).join("\n")}\nreturn addBraceHeads;`)();
+  const drawWeather = new Function(`var HEAD_CATALOG = [];\n${grabBrace("날씨.jsx")}\n${["braceHeadPoints", "setStrokeArrowheads"].map((n) => grabFunction(read("날씨.jsx"), n)).join("\n")}\nreturn setStrokeArrowheads;`)();
+  const braceSides = (file, upperKinds, lowerKinds) => {
+    const box = fakeHeads(), upper = fakeLine([0, 100], [0, 50], box), lower = fakeLine([0, 50], [0, 0], box);
+    if (file === "영역 중괄호.jsx") {
+      drawRegion(box, upper, upperKinds[0], upperKinds[1]);
+      drawRegion(box, lower, lowerKinds[0], lowerKinds[1]);
+    } else {
+      drawWeather([upper], upperKinds[0], upperKinds[1], 0.5, 100);
+      drawWeather([lower], lowerKinds[0], lowerKinds[1], 0.5, 100);
+    }
+    assert.strictEqual(box.heads.length, 4, `${file}: four hooks`);
+    return box.heads.map(hookSide);   // 위 끝, 가운데(위 조각), 가운데(아래 조각), 아래 끝
+  };
+  for (const file of ["영역 중괄호.jsx", "날씨.jsx"]) {
+    assert.deepStrictEqual(braceSides(file, ["outer", "inner"], ["inner", "outer"]), [-1, 1, 1, -1], `${file}: "}" (ends curl left, middle points right)`);
+  }
+  // 좌우 반전(영역 중괄호는 바깥·가운데 촉을 맞바꾼다)은 "{"
+  assert.deepStrictEqual(braceSides("영역 중괄호.jsx", ["inner", "outer"], ["outer", "inner"]), [1, -1, -1, 1], 'flipped: "{"');
 }
 
 // 6) 모양 목록과 기본값(작살형)

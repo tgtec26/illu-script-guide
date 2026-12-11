@@ -436,9 +436,10 @@ try {
         return clamp(value, -POSITION_LIMIT_MM, POSITION_LIMIT_MM);
     }
 
-    // 끝 tip, 방향 단위 벡터 d(바깥쪽), 배율 k로 갈고리 촉의 베지어 점 [{a, l, r}]
-    function braceHeadPoints(kind, tip, d, k) {
-        var n = [-d[1], d[0]], poly = BRACE_HEADS[kind], out = [];
+    // 끝 tip, 방향 단위 벡터 d(바깥쪽), 배율 k로 갈고리 촉의 베지어 점 [{a, l, r}].
+    // 일러스트레이터는 시작 화살촉을 끝 화살촉의 거울상으로 놓으므로 패스의 시작 끝(mirror)은 옆 방향을 뒤집는다
+    function braceHeadPoints(kind, tip, d, k, mirror) {
+        var n = mirror ? [d[1], -d[0]] : [-d[1], d[0]], poly = BRACE_HEADS[kind], out = [];
         function at(p) {
             return [tip[0] - d[0] * p[1] * k + n[0] * p[0] * k, tip[1] - d[1] * p[1] * k + n[1] * p[0] * k];
         }
@@ -447,8 +448,8 @@ try {
     }
 
     // 갈고리 촉 도형 하나를 group에 채워 그린다
-    function addBraceHead(group, kind, tip, d, k, color) {
-        var pts = braceHeadPoints(kind, tip, d, k), anchors = [], i;
+    function addBraceHead(group, kind, tip, d, k, color, mirror) {
+        var pts = braceHeadPoints(kind, tip, d, k, mirror), anchors = [], i;
         for (i = 0; i < pts.length; i++) anchors.push(pts[i].a);
         var head = group.pathItems.add();
         head.setEntirePath(anchors);
@@ -479,8 +480,8 @@ try {
             segment.pathPoints[1].leftDirection = last;
             segment.pathPoints[1].rightDirection = last;
         }
-        addBraceHead(group, startKind, a, [-u[0], -u[1]], k, color).name = "중괄호 촉";
-        addBraceHead(group, endKind, b, u, k, color).name = "중괄호 촉";
+        addBraceHead(group, startKind, a, [-u[0], -u[1]], k, color, true).name = "중괄호 촉";
+        addBraceHead(group, endKind, b, u, k, color, false).name = "중괄호 촉";
     }
 
 })();
