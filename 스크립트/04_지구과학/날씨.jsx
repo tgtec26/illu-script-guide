@@ -70,7 +70,7 @@ try {
                 {key: "arrows", check: "축 화살표", value: true},
                 {key: "braces", check: "층 묶음 기호", value: false},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 20, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "축 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headScale", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],
@@ -256,7 +256,7 @@ try {
                 {key: "shade", check: "층 음영", value: true},
                 {key: "arrows", check: "축 화살표", value: true},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 20, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "축 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headScale", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],
@@ -615,7 +615,7 @@ try {
 
     // ==== 폼 탭 공용 부품 ====
     // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o), check()→오류문(선택)
-    // 컨트롤: {panel: "제목"} 새 패널 / {key, label, unit, min, max, step, value} 숫자 행 /
+    // 컨트롤: {panel: "제목", fold: true} 새 패널(fold면 기본으로 접힘) / {key, label, unit, min, max, step, value} 숫자 행 /
     //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운 /
     //         {key, label, text: true, value: "글"} 글 입력
     // 위치 패널(가로·세로 이동)은 끝에 저절로 붙고, 이동은 다시 그리지 않고 그룹만 옮긴다.
@@ -647,6 +647,8 @@ try {
                     panel.alignChildren = ["left", "top"];
                     panel.margins = [12, 16, 12, 10];
                     panel.spacing = 4;
+                    // fold: true면 기본으로 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+                    if (ctl.fold) panel.__foldDefault = true;
                     checkRow = null;
                 } else if (ctl.check) {
                     if (checkRow === null || checkRow.children.length >= 3) checkRow = panel.add("group");

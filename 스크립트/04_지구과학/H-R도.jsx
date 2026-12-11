@@ -71,7 +71,7 @@ try {
                 {key: "stars", label: "별 (이름 가로 세로)", text: true, value: "A 18 80, B 60 40, C 80 70"},
                 {key: "starMm", label: "별 지름", unit: "mm", min: 0.8, max: 3, step: 0.1, value: 1.4},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 14, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],

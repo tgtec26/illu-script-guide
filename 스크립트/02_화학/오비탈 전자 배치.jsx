@@ -60,7 +60,7 @@ try {
                 {key: "showLabels", check: "부분 껍질 이름", value: true},
                 {key: "names", label: "줄 이름", text: true, value: ""},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 14, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 80}
             ],

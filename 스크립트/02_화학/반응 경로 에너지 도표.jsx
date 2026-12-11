@@ -72,7 +72,7 @@ try {
                 {key: "eaText", label: "Ea 문구", text: true, value: ""},
                 {key: "catText", label: "촉매 Ea 문구", text: true, value: ""},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 14, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "축 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "축 화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100},
                 {key: "rangeHeadShape", label: "구간 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},

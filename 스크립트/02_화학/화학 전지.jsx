@@ -67,7 +67,7 @@ try {
                 {key: "rightSol", label: "오른쪽 수용액", text: true, value: "1 M B^2+(aq)"},
                 {key: "bridgeName", label: "염다리 글자", text: true, value: "염다리"},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 14, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],

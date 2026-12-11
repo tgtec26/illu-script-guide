@@ -72,7 +72,7 @@ try {
                 {key: "xName", label: "가로축 글자", text: true, value: "온도"},
                 {key: "yName", label: "세로축 글자", text: true, value: "압력"},
                 {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 14, step: 0.5, value: 8},
-                {panel: "화살촉"},
+                {panel: "화살촉", fold: true},
                 {key: "headShape", label: "화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],
