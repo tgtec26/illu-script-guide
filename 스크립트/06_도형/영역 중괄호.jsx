@@ -12,7 +12,9 @@ try {
 
 // 어떤 영역을 묶어서 가리키는 중괄호 선을 만든다.
 // 직선 선택 → 0.5pt로 맞추고 가운데를 잘라 두 선으로 나눈 뒤,
-// 바깥 끝에는 갈고리 촉(화살표 7 모양), 가운데(자른) 끝에는 갈고리 촉(화살표 6 모양)을 직접 그려 붙이고 그룹으로 묶는다.
+// 바깥 끝에는 일러스트레이터 화살표 7, 가운데(자른) 끝에는 화살표 6을 획 화살촉으로 붙이고 그룹으로 묶는다.
+// 미리보기는 같은 모양(측정한 갈고리)을 직접 그려 보여 주고, 확인으로 닫은 뒤 액션 한 번으로 획 화살촉으로 바꾼다.
+// 화살촉 이름이 한글판 이름이라 다른 언어판이거나 액션이 실패하면 그린 갈고리를 그대로 둔다.
 // 가로선은 왼쪽·오른쪽, 세로선은 위쪽·아래쪽을 바깥으로 본다.
 
 (function() {
@@ -55,6 +57,9 @@ try {
         outer: [{a: [-0.4934, 2.1707], l: [-0.4934, 2.1707], r: [-0.4934, 2.1707]}, {a: [0.5043, 2.1707], l: [0.5043, 2.1707], r: [0.5043, 2.1707]}, {a: [0.5043, 2.0155], l: [0.5043, 2.0155], r: [0.5043, 1.4577]}, {a: [-2.8826, 0.0], l: [0.1851, 0.3105], r: [-2.8826, 0.0]}, {a: [-2.8826, 0.1668], l: [-2.8826, 0.1668], r: [-0.9908, 0.4744]}, {a: [-0.4934, 2.1679], l: [-0.4934, 1.127], r: [-0.4934, 2.1679]}]
     };
     var HEAD_RANGE = [30, 300];
+    // 확인 뒤 붙이는 획 화살촉(획 패널 이름, 한글판). 파일 인코딩을 타지 않게 이스케이프로 적는다: "화살표 7"·"화살표 6"
+    var NATIVE_ARROW_NAMES = {outer: "\uD654\uC0B4\uD45C 7", inner: "\uD654\uC0B4\uD45C 6"};
+    var BRACE_ACTION_SET = "RegionBrace_Arrowheads";
 
     // 다이얼로그가 다루는 옵션 값
     // 가로선은 상하로, 세로선은 좌우로 뒤집힌다
@@ -66,6 +71,7 @@ try {
     var headScale = ARROW_SCALE;
 
     var previewGroups = [];
+    var previewParts = [];   // 조각마다 {segment, heads, startKind, endKind, back}: 확인 뒤 획 화살촉으로 바꿀 때 쓴다
 
     // -------------------------------------------------------
     // 다이얼로그
@@ -151,6 +157,12 @@ try {
         clearPreview();
         restoreOriginals();
         app.redraw();
+    } else {
+        applyNativeBraceHeads();
+        doc.selection = null;
+        for (var s = 0; s < previewGroups.length; s++) {
+            try { previewGroups[s].selected = true; } catch (reselectError) {}
+        }
     }
 
     // -------------------------------------------------------
@@ -181,6 +193,7 @@ try {
             try { previewGroups[i].remove(); } catch (e) {}
         }
         previewGroups = [];
+        previewParts = [];
     }
 
     function movePreview(deltaX, deltaY) {
@@ -242,8 +255,10 @@ try {
         var tail = makeSegment(path, group, mid, second);
 
         // 시작점이 바깥, 끝점이 가운데인 조각 / 그 반대인 조각
-        addBraceHeads(group, head, outerKind, innerKind);
-        addBraceHeads(group, tail, innerKind, outerKind);
+        var parts = [addBraceHeads(group, head, outerKind, innerKind), addBraceHeads(group, tail, innerKind, outerKind)];
+        for (var p = 0; p < parts.length; p++) {
+            if (parts[p] !== null) previewParts.push(parts[p]);
+        }
 
         return group;
     }
@@ -464,11 +479,12 @@ try {
         return head;
     }
 
-    // 두 점 직선(segment)의 양 끝에 갈고리 촉을 단다: 선 끝을 촉 뿌리까지 줄이고 같은 그룹에 촉 도형을 더한다
+    // 두 점 직선(segment)의 양 끝에 갈고리 촉을 단다: 선 끝을 촉 뿌리까지 줄이고 같은 그룹에 촉 도형을 더한다.
+    // 확인 뒤 획 화살촉으로 바꿀 때 쓰도록 조각 정보(줄인 길이 back, 그린 촉)를 돌려준다
     function addBraceHeads(group, segment, startKind, endKind) {
         var a = segment.pathPoints[0].anchor, b = segment.pathPoints[1].anchor;
         var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy);
-        if (len === 0) return;
+        if (len === 0) return null;
         var u = [dx / len, dy / len], k = STROKE_WIDTH * headScale / 100, back = BRACE_HEAD_BACK * k;
         var color = segment.strokeColor;
         if (len > 2 * back) {
@@ -480,8 +496,126 @@ try {
             segment.pathPoints[1].leftDirection = last;
             segment.pathPoints[1].rightDirection = last;
         }
-        addBraceHead(group, startKind, a, [-u[0], -u[1]], k, color, true).name = "중괄호 촉";
-        addBraceHead(group, endKind, b, u, k, color, false).name = "중괄호 촉";
+        var startHead = addBraceHead(group, startKind, a, [-u[0], -u[1]], k, color, true);
+        var endHead = addBraceHead(group, endKind, b, u, k, color, false);
+        startHead.name = "중괄호 촉";
+        endHead.name = "중괄호 촉";
+        return {segment: segment, heads: [startHead, endHead], startKind: startKind, endKind: endKind, back: len > 2 * back ? back : 0};
+    }
+
+    // -------------------------------------------------------
+    // 확인 뒤: 그린 갈고리를 일러스트레이터 화살표 7·6(획 화살촉)으로 바꾼다 (2026-12-11)
+    // 일러는 시작 화살촉을 끝 화살촉의 거울상으로 놓아 화살표 6은 두 끝 모두 진행 방향 왼쪽, 7은 오른쪽으로 굽는다.
+    // 그래서 그린 갈고리의 종류(바깥 7·가운데 6)를 시작·끝 그대로 획 화살촉 이름으로 쓴다
+    // -------------------------------------------------------
+    function applyNativeBraceHeads() {
+        if (previewParts.length === 0 || String(app.locale).indexOf("ko") !== 0) return;
+        var actions = [], byName = {}, i, j;
+        for (i = 0; i < previewParts.length; i++) {
+            var name = previewParts[i].startKind + "_" + previewParts[i].endKind;
+            if (!byName[name]) {
+                byName[name] = {name: name, start: NATIVE_ARROW_NAMES[previewParts[i].startKind], end: NATIVE_ARROW_NAMES[previewParts[i].endKind], parts: []};
+                actions.push(byName[name]);
+            }
+            byName[name].parts.push(previewParts[i]);
+        }
+        // 획 화살촉은 끝이 패스 끝에 오므로 뿌리까지 줄였던 선을 원래 끝까지 늘린다
+        for (i = 0; i < previewParts.length; i++) {
+            previewParts[i].done = false;
+            extendSegment(previewParts[i].segment, previewParts[i].back);
+        }
+        var file = new File(Folder.temp + "/RegionBrace_Arrowheads.aia");
+        try {
+            try { app.unloadAction(BRACE_ACTION_SET, ""); } catch (staleError) {}
+            file.encoding = "UTF-8";
+            file.lineFeed = "Unix";
+            if (!file.open("w")) throw new Error("action file");
+            file.write(braceActionText(BRACE_ACTION_SET, actions, headScale));
+            file.close();
+            app.loadAction(file);
+            for (i = 0; i < actions.length; i++) {
+                doc.selection = null;
+                for (j = 0; j < actions[i].parts.length; j++) actions[i].parts[j].segment.selected = true;
+                app.doScript(actions[i].name, BRACE_ACTION_SET);
+                for (j = 0; j < actions[i].parts.length; j++) actions[i].parts[j].done = true;
+            }
+        } catch (actionError) {
+            // 실패한 조각은 아래에서 그린 갈고리로 되돌린다
+        } finally {
+            try { app.unloadAction(BRACE_ACTION_SET, ""); } catch (unloadError) {}
+            try { file.remove(); } catch (removeError) {}
+        }
+        for (i = 0; i < previewParts.length; i++) {
+            var part = previewParts[i];
+            if (part.done) {
+                for (j = 0; j < part.heads.length; j++) {
+                    try { part.heads[j].remove(); } catch (headError) {}
+                }
+            } else {
+                extendSegment(part.segment, -part.back);
+            }
+        }
+    }
+
+    // 두 점 직선의 양 끝을 방향을 따라 back만큼 늘인다(음수면 줄인다)
+    function extendSegment(segment, back) {
+        if (!back) return;
+        var a = segment.pathPoints[0].anchor, b = segment.pathPoints[1].anchor;
+        var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy);
+        if (len === 0) return;
+        var u = [dx / len, dy / len];
+        setSegmentPoint(segment.pathPoints[0], [a[0] - u[0] * back, a[1] - u[1] * back]);
+        setSegmentPoint(segment.pathPoints[1], [b[0] + u[0] * back, b[1] + u[1] * back]);
+    }
+
+    function setSegmentPoint(point, p) {
+        point.anchor = p;
+        point.leftDirection = p;
+        point.rightDirection = p;
+    }
+
+    // 획 설정 액션(.aia) 글: 액션마다 시작·끝 화살촉 이름, 크기 %, 촉 정렬 "패스 끝의 팁"(0)
+    function braceActionText(setName, actions, scale) {
+        var lines = ["/version 3", "/name [ " + utf8Hex(setName).bytes, "\t" + utf8Hex(setName).hex, "]", "/isOpen 1", "/actionCount " + actions.length];
+        function ustring(index, key, text) {
+            var u = utf8Hex(text);
+            lines.push("\t\t/parameter-" + index + " {", "\t\t\t/key " + key, "\t\t\t/showInPalette -1", "\t\t\t/type (ustring)",
+                "\t\t\t/value [ " + u.bytes, "\t\t\t\t" + u.hex, "\t\t\t]", "\t\t}");
+        }
+        function real(index, key, value) {
+            lines.push("\t\t/parameter-" + index + " {", "\t\t\t/key " + key, "\t\t\t/showInPalette -1", "\t\t\t/type (real)", "\t\t\t/value " + value, "\t\t}");
+        }
+        for (var i = 0; i < actions.length; i++) {
+            var actionName = utf8Hex(actions[i].name), tip = utf8Hex("\uD328\uC2A4 \uB05D\uC758 \uD301");   // 패스 끝의 팁
+            lines.push("/action-" + (i + 1) + " {", "\t/name [ " + actionName.bytes, "\t\t" + actionName.hex, "\t]",
+                "\t/keyIndex 0", "\t/colorIndex 0", "\t/isOpen 1", "\t/eventCount 1", "\t/event-1 {",
+                "\t\t/useRulersIn1stQuadrant 0", "\t\t/internalName (ai_plugin_setStroke)", "\t\t/localizedName [ 10", "\t\t\t536574205374726f6b65", "\t\t]",
+                "\t\t/isOpen 1", "\t\t/isOn 1", "\t\t/hasDialog 0", "\t\t/parameterCount 5");
+            ustring(1, 1634231345, actions[i].start);   // 시작 화살촉
+            ustring(2, 1634231346, actions[i].end);     // 끝 화살촉
+            real(3, 1634951985, scale);                 // 시작 크기 %
+            real(4, 1634951986, scale);                 // 끝 크기 %
+            lines.push("\t\t/parameter-5 {", "\t\t\t/key 1634230636", "\t\t\t/showInPalette -1", "\t\t\t/type (enumerated)",
+                "\t\t\t/name [ " + tip.bytes, "\t\t\t\t" + tip.hex, "\t\t\t]", "\t\t\t/value 0", "\t\t}");
+            lines.push("\t}", "}");
+        }
+        return lines.join("\n") + "\n";
+    }
+
+    // 문자열의 UTF-8 바이트를 소문자 hex로 (액션 파일의 이름·문자열 값 형식)
+    function utf8Hex(text) {
+        var encoded = encodeURIComponent(text), hex = "", bytes = 0;
+        for (var i = 0; i < encoded.length; i++) {
+            if (encoded.charAt(i) === "%") {
+                hex += encoded.substr(i + 1, 2);
+                i += 2;
+            } else {
+                var h = encoded.charCodeAt(i).toString(16);
+                hex += (h.length < 2 ? "0" : "") + h;
+            }
+            bytes++;
+        }
+        return {hex: hex.toLowerCase(), bytes: bytes};
     }
 
 })();
