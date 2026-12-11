@@ -24,7 +24,8 @@ try {
     var FORM_ENG_FONT = formFindFont(["GSMediumB1", "SpoqaHanSansNeo-Regular"]);
     var FORM_MATH_FONT = formFindFont(["HancomEQN", "HancomEQN-Regular", "HancomEQNRegular", "GSMediumB1"]);
     // 화살촉 모양 4종류(tools/arrowheads.json과 같은 순서). 작살형(평가원식)이 1번이다.
-    // 층 묶음 기호는 중괄호용 갈고리 촉(바깥 끝 화살표 7 모양, 가운데 끝 화살표 6 모양)으로 고정이다
+    // 층 묶음 기호는 중괄호용 갈고리 촉(바깥 끝 화살표 7 모양, 가운데 끝 화살표 6 모양)으로 고정이다.
+    // 미리보기는 갈고리를 그리고, 확인으로 닫은 뒤 획 화살촉 화살표 7·6으로 바꾼다(영역 중괄호.jsx와 같다, 2026-12-11)
     var HEAD_SHAPES = ["삼각형", "꺾쇠 (열린 V)", "제비꼬리", "작살형 (평가원식)"];
 
     // 화살촉 4종류: 일러스트레이터 화살촉을 선 두께 1pt·100%로 확장해 잰 외곽(사용자가 준 SVG). 끝이 원점, 뒤쪽이 +y, 가로는 방향의 직각. 단위 pt.
@@ -47,6 +48,10 @@ try {
         outer: [{a: [-0.4934, 2.1707], l: [-0.4934, 2.1707], r: [-0.4934, 2.1707]}, {a: [0.5043, 2.1707], l: [0.5043, 2.1707], r: [0.5043, 2.1707]}, {a: [0.5043, 2.0155], l: [0.5043, 2.0155], r: [0.5043, 1.4577]}, {a: [-2.8826, 0.0], l: [0.1851, 0.3105], r: [-2.8826, 0.0]}, {a: [-2.8826, 0.1668], l: [-2.8826, 0.1668], r: [-0.9908, 0.4744]}, {a: [-0.4934, 2.1679], l: [-0.4934, 1.127], r: [-0.4934, 2.1679]}]
     };
     var BRACE_PT = 0.5;
+    // 확인 뒤 붙이는 획 화살촉(획 패널 이름, 한글판). 파일 인코딩을 타지 않게 이스케이프로 적는다(화살표 7·화살표 6)
+    var NATIVE_ARROW_NAMES = {outer: "\uD654\uC0B4\uD45C 7", inner: "\uD654\uC0B4\uD45C 6"};
+    var BRACE_ACTION_SET = "WeatherBrace_Arrowheads";
+    var atmosphereBraceParts = [];   // 기권을 마지막으로 그릴 때의 묶음 기호 조각: 확인 뒤 획 화살촉으로 바꾼다
 
     runFormHost("날씨", [makeAtmosphereEngine(), makePressureEngine(), makeBreezeEngine(), makeOceanEngine()], "Weather/tab");
 
@@ -74,7 +79,8 @@ try {
                 {key: "headShape", label: "축 화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headScale", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100}
             ],
-            draw: drawAtmosphere
+            draw: drawAtmosphere,
+            finish: function(o) { applyNativeBraceHeads(atmosphereBraceParts, o.headScale); }
         });
     }
 
@@ -152,7 +158,9 @@ try {
         if (o.arrows) setStrokeArrowheads([axis], headKindOf(o.headShape), headKindOf(o.headShape), AXIS_PT, o.headScale);
 
         // 층 묶음 기호 (영역 중괄호.jsx): 층 높이만큼의 세로선을 가운데에서 잘라
-        // 바깥 끝에 갈고리 촉(7 모양), 가운데 끝에 갈고리 촉(6 모양). 이웃한 기호가 붙지 않게 0.2mm씩 띄운다
+        // 바깥 끝에 갈고리 촉(7 모양), 가운데 끝에 갈고리 촉(6 모양). 이웃한 기호가 붙지 않게 0.2mm씩 띄운다.
+        // 조각은 atmosphereBraceParts에 남겨 확인 뒤 획 화살촉으로 바꾼다
+        atmosphereBraceParts = [];
         if (o.braces) {
             var bx = W + ARROW_MARGIN + 2 * mm, inset = 0.2 * mm;
             var heads = [], tails = [];
@@ -162,8 +170,8 @@ try {
                 tails.push(t.line([bx, ym], [bx, y0], BRACE_PT));
                 if (o.names) t.text(NAMES[b], bx + 2 * mm, ym, F, "left");
             }
-            setStrokeArrowheads(heads, HEAD_BRACE_OUTER, HEAD_BRACE_INNER, BRACE_PT, o.headScale);
-            setStrokeArrowheads(tails, HEAD_BRACE_INNER, HEAD_BRACE_OUTER, BRACE_PT, o.headScale);
+            setStrokeArrowheads(heads, HEAD_BRACE_OUTER, HEAD_BRACE_INNER, BRACE_PT, o.headScale, atmosphereBraceParts);
+            setStrokeArrowheads(tails, HEAD_BRACE_INNER, HEAD_BRACE_OUTER, BRACE_PT, o.headScale, atmosphereBraceParts);
         }
         // 축 범례(그림 제작 규칙): 화살촉 있는 축이라 X는 오른쪽 끝, Y는 위 끝에 맞추고 축에서 1mm. 눈금 숫자와 겹치면 그 숫자에서 1mm
         t.axisLegendY("높이(km)", F, 0, H + ARROW_MARGIN, "top");
@@ -183,12 +191,13 @@ try {
 
     // 직선·꺾은선 패스들의 끝에 화살촉을 직접 그려 단다: 선 끝을 촉 뿌리까지 줄이고 같은 그룹에 촉 도형을 더한다.
     // startKind·endKind는 headKindOf(카탈로그 번호) 또는 HEAD_BRACE_*, null이면 그 끝에는 달지 않는다. width는 선 두께(pt), scale은 촉 크기 %.
-    // 두 끝이 모서리인 패스(직선, 축처럼 꺾인 선)에만 쓴다
-    function setStrokeArrowheads(paths, startKind, endKind, width, scale) {
+    // 두 끝이 모서리인 패스(직선, 축처럼 꺾인 선)에만 쓴다. parts를 주면 패스마다 {segment, heads, startKind, endKind, moves(끝마다 줄인 만큼 바깥으로 되돌리는 벡터)}를 남긴다
+    function setStrokeArrowheads(paths, startKind, endKind, width, scale, parts) {
         for (var i = 0; i < paths.length; i++) {
             var path = paths[i], pp = path.pathPoints, n = pp.length;
             if (n < 2) continue;
             var color = path.strokeColor, container = path.parent;
+            var record = parts ? {segment: path, heads: [], startKind: startKind, endKind: endKind, moves: [[0, 0], [0, 0]]} : null;
             var ends = [{kind: startKind, tip: pp[0].anchor, from: pp[1].anchor, index: 0},
                 {kind: endKind, tip: pp[n - 1].anchor, from: pp[n - 2].anchor, index: n - 1}];
             for (var e = 0; e < ends.length; e++) {
@@ -204,6 +213,7 @@ try {
                     pp[end.index].anchor = cut;
                     pp[end.index].leftDirection = cut;
                     pp[end.index].rightDirection = cut;
+                    if (record) record.moves[e] = [d[0] * back, d[1] * back];
                 }
                 var head = container.pathItems.add();
                 if (isBrace) {
@@ -222,8 +232,121 @@ try {
                 head.filled = true;
                 head.fillColor = color;
                 head.name = "화살촉";
+                if (record) record.heads.push(head);
+            }
+            if (record) parts.push(record);
+        }
+    }
+
+    // 확인 뒤: 묶음 기호의 그린 갈고리를 일러스트레이터 화살표 7·6(획 화살촉)으로 바꾼다 (영역 중괄호.jsx와 같은 순서, 2026-12-11).
+    // 일러는 시작 화살촉을 끝 화살촉의 거울상으로 놓아 그린 갈고리의 종류(바깥 7·가운데 6)를 시작·끝 그대로 쓴다.
+    // 화살촉 이름이 한글판 이름이라 다른 언어판이거나 액션이 실패한 조각은 그린 갈고리를 둔다
+    function applyNativeBraceHeads(parts, scale) {
+        if (parts.length === 0 || String(app.locale).indexOf("ko") !== 0) return;
+        var actions = [], byName = {}, i, j;
+        for (i = 0; i < parts.length; i++) {
+            var name = parts[i].startKind + "_" + parts[i].endKind;
+            if (!byName[name]) {
+                byName[name] = {name: name, start: NATIVE_ARROW_NAMES[parts[i].startKind], end: NATIVE_ARROW_NAMES[parts[i].endKind], parts: []};
+                actions.push(byName[name]);
+            }
+            byName[name].parts.push(parts[i]);
+        }
+        // 획 화살촉은 끝이 패스 끝에 오므로 뿌리까지 줄였던 선을 원래 끝까지 늘린다
+        for (i = 0; i < parts.length; i++) {
+            parts[i].done = false;
+            moveSegmentEnds(parts[i].segment, parts[i].moves, 1);
+        }
+        var file = new File(Folder.temp + "/" + BRACE_ACTION_SET + ".aia");
+        try {
+            try { app.unloadAction(BRACE_ACTION_SET, ""); } catch (staleError) {}
+            file.encoding = "UTF-8";
+            file.lineFeed = "Unix";
+            if (!file.open("w")) throw new Error("action file");
+            file.write(braceActionText(BRACE_ACTION_SET, actions, scale));
+            file.close();
+            app.loadAction(file);
+            for (i = 0; i < actions.length; i++) {
+                doc.selection = null;
+                for (j = 0; j < actions[i].parts.length; j++) actions[i].parts[j].segment.selected = true;
+                app.doScript(actions[i].name, BRACE_ACTION_SET);
+                for (j = 0; j < actions[i].parts.length; j++) actions[i].parts[j].done = true;
+            }
+        } catch (actionError) {
+            // 실패한 조각은 아래에서 그린 갈고리로 되돌린다
+        } finally {
+            try { app.unloadAction(BRACE_ACTION_SET, ""); } catch (unloadError) {}
+            try { file.remove(); } catch (removeError) {}
+        }
+        for (i = 0; i < parts.length; i++) {
+            if (parts[i].done) {
+                for (j = 0; j < parts[i].heads.length; j++) {
+                    try { parts[i].heads[j].remove(); } catch (headError) {}
+                }
+            } else {
+                moveSegmentEnds(parts[i].segment, parts[i].moves, -1);
             }
         }
+    }
+
+    // 직선의 시작·끝을 moves[0]·moves[1]만큼 옮긴다(sign이 -1이면 거꾸로). 그린 뒤 그룹을 옮겨도 맞고,
+    // 짧은 선이라 두 끝을 줄이며 서로 지나쳤어도 지금 방향이 아니라 기록한 벡터로 옮기므로 맞다
+    function moveSegmentEnds(segment, moves, sign) {
+        var pp = segment.pathPoints, idx = [0, pp.length - 1];
+        for (var e = 0; e < 2; e++) {
+            var a = pp[idx[e]].anchor;
+            setSegmentPoint(pp[idx[e]], [a[0] + moves[e][0] * sign, a[1] + moves[e][1] * sign]);
+        }
+    }
+
+    function setSegmentPoint(point, p) {
+        point.anchor = p;
+        point.leftDirection = p;
+        point.rightDirection = p;
+    }
+
+    // 획 설정 액션(.aia) 글: 액션마다 시작·끝 화살촉 이름, 크기 %, 촉 정렬 "패스 끝의 팁"(0)
+    function braceActionText(setName, actions, scale) {
+        var lines = ["/version 3", "/name [ " + utf8Hex(setName).bytes, "\t" + utf8Hex(setName).hex, "]", "/isOpen 1", "/actionCount " + actions.length];
+        function ustring(index, key, text) {
+            var u = utf8Hex(text);
+            lines.push("\t\t/parameter-" + index + " {", "\t\t\t/key " + key, "\t\t\t/showInPalette -1", "\t\t\t/type (ustring)",
+                "\t\t\t/value [ " + u.bytes, "\t\t\t\t" + u.hex, "\t\t\t]", "\t\t}");
+        }
+        function real(index, key, value) {
+            lines.push("\t\t/parameter-" + index + " {", "\t\t\t/key " + key, "\t\t\t/showInPalette -1", "\t\t\t/type (real)", "\t\t\t/value " + value, "\t\t}");
+        }
+        for (var i = 0; i < actions.length; i++) {
+            var actionName = utf8Hex(actions[i].name), tip = utf8Hex("\uD328\uC2A4 \uB05D\uC758 \uD301");   // 패스 끝의 팁
+            lines.push("/action-" + (i + 1) + " {", "\t/name [ " + actionName.bytes, "\t\t" + actionName.hex, "\t]",
+                "\t/keyIndex 0", "\t/colorIndex 0", "\t/isOpen 1", "\t/eventCount 1", "\t/event-1 {",
+                "\t\t/useRulersIn1stQuadrant 0", "\t\t/internalName (ai_plugin_setStroke)", "\t\t/localizedName [ 10", "\t\t\t536574205374726f6b65", "\t\t]",
+                "\t\t/isOpen 1", "\t\t/isOn 1", "\t\t/hasDialog 0", "\t\t/parameterCount 5");
+            ustring(1, 1634231345, actions[i].start);   // 시작 화살촉
+            ustring(2, 1634231346, actions[i].end);     // 끝 화살촉
+            real(3, 1634951985, scale);                 // 시작 크기 %
+            real(4, 1634951986, scale);                 // 끝 크기 %
+            lines.push("\t\t/parameter-5 {", "\t\t\t/key 1634230636", "\t\t\t/showInPalette -1", "\t\t\t/type (enumerated)",
+                "\t\t\t/name [ " + tip.bytes, "\t\t\t\t" + tip.hex, "\t\t\t]", "\t\t\t/value 0", "\t\t}");
+            lines.push("\t}", "}");
+        }
+        return lines.join("\n") + "\n";
+    }
+
+    // 문자열의 UTF-8 바이트를 소문자 hex로 (액션 파일의 이름·문자열 값 형식)
+    function utf8Hex(text) {
+        var encoded = encodeURIComponent(text), hex = "", bytes = 0;
+        for (var i = 0; i < encoded.length; i++) {
+            if (encoded.charAt(i) === "%") {
+                hex += encoded.substr(i + 1, 2);
+                i += 2;
+            } else {
+                var h = encoded.charCodeAt(i).toString(16);
+                hex += (h.length < 2 ? "0" : "") + h;
+            }
+            bytes++;
+        }
+        return {hex: hex.toLowerCase(), bytes: bytes};
     }
 
     // ==== 해수 ====
@@ -610,6 +733,7 @@ try {
         win.onShow = function() { engines[tabIndex].setPreview(previewCheck.value); };
         if (typeof bindTabOrder === "function") bindTabOrder(win);
         if (win.show() !== 1) engines[tabIndex].clearPreview();
+        else engines[tabIndex].finish();
         try { app.redraw(); } catch (redrawError) {}
     }
 
@@ -622,7 +746,7 @@ try {
     // draw는 어디에 그려도 된다. 그린 뒤 그룹을 화면 가운데로 옮긴다.
     function makeFormEngine(spec) {
         var api = {label: spec.label, error: null, addRows: addRows,
-            setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, commit: function() { return false; }};
+            setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, finish: function() {}, commit: function() { return false; }};
         var controls = spec.controls.concat([
             {panel: "위치"},
             {key: "offsetX", label: "가로", unit: "mm", min: -100, max: 100, step: 0.1, value: 0, move: 0},
@@ -663,6 +787,12 @@ try {
             api.setPreview = function(on) { previewOn = on; redraw(); };
             api.updatePreview = redraw;
             api.clearPreview = function() { if (!committed) removeGroup(); };
+            // 창이 확인으로 닫힌 뒤 탭별 마무리(spec.finish, 예: 액션으로 획 화살촉 붙이기). 끝나면 결과 그룹을 다시 선택한다
+            api.finish = function() {
+                if (!(committed && group !== null && spec.finish)) return;
+                spec.finish(o);
+                try { doc.selection = null; group.selected = true; } catch (selectError) {}
+            };
             api.commit = function() {
                 if (group === null) build();
                 if (group === null) return false;

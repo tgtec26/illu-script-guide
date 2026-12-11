@@ -99,8 +99,9 @@ function load(file, names) {
     // 갈고리가 옆으로 가장 벌어진 폭은 2.88pt(1pt·100%) × 0.5
     const spread = Math.max(...brace2.heads[1].points.map((q) => Math.abs(q[0])));
     near(spread, 2.8881 * 0.5, "hook width");
-    // 날씨는 액션을 쓰지 않는다
-    assert.ok(!source.includes("doScript") && !source.includes("loadAction"), "weather: no actions");
+    // 날씨의 액션은 기권 층 묶음 기호를 확인 뒤 획 화살촉으로 바꾸는 applyNativeBraceHeads 하나뿐이다(2026-12-11, check-region-brace-native.js)
+    const rest = source.replace(grab("applyNativeBraceHeads"), "");
+    assert.ok(!rest.includes("doScript") && !rest.includes("loadAction"), "weather: no other actions");
   }
 }
 

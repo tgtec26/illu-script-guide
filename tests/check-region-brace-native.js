@@ -156,4 +156,109 @@ assert.ok(/if \(dlg\.show\(\) !== 1\) \{[\s\S]*?\} else \{\s*applyNativeBraceHea
 assert.ok(/function clearPreview\(\) \{[\s\S]*?previewParts = \[\];/.test(grabFunction("clearPreview")), "clearPreview resets parts");
 assert.ok(/previewParts\.push\(/.test(grabFunction("makeBrace")), "makeBrace records parts");
 
+// 6) 날씨 기권의 층 묶음 기호도 확인 뒤 같은 획 화살촉으로 바꾼다 (사용자 결정 2026-12-11)
+{
+  const weather = fs.readFileSync(require("./script-path")(root, "날씨.jsx"), "utf8");
+  const grabIn = (src, name) => {
+    const i = src.indexOf(`function ${name}(`);
+    assert.ok(i >= 0, `날씨.jsx: missing ${name}`);
+    let depth = 0;
+    for (let k = src.indexOf("{", i); k < src.length; k++) {
+      if (src[k] === "{") depth++;
+      if (src[k] === "}" && --depth === 0) return src.slice(i, k + 1);
+    }
+    throw new Error(`unbalanced ${name}`);
+  };
+  const lineIn = (src, prefix) => src.split("\n").find((l) => l.trim().startsWith(prefix)).trim();
+  // 이름·액션 글·점 옮기기는 영역 중괄호와 글자 그대로 같다
+  assert.strictEqual(lineIn(weather, "var NATIVE_ARROW_NAMES"), NAMES_LINE, "same arrowhead names");
+  for (const name of ["utf8Hex", "braceActionText", "setSegmentPoint"]) assert.strictEqual(grabIn(weather, name), grabFunction(name), `날씨.jsx: ${name} same as 영역 중괄호.jsx`);
+  // 최상위 var는 runFormHost(...)보다 위에 있어야 창이 떠 있는 동안 쓸 수 있다 (KNOWHOW J1)
+  const call = weather.indexOf("\n    runFormHost(");
+  for (const v of ["var NATIVE_ARROW_NAMES", "var BRACE_ACTION_SET", "var atmosphereBraceParts"]) {
+    const at = weather.indexOf(`\n    ${v}`);
+    assert.ok(at >= 0 && at < call, `날씨.jsx: ${v} above runFormHost`);
+  }
+
+  // setStrokeArrowheads(…, parts)는 묶음 기호 조각마다 종류·그린 촉·끝마다 줄인 만큼의 바깥 벡터를 남긴다. parts가 없으면(축·바람) 남기지 않는다
+  const W_BRACE = weather.slice(weather.indexOf("var BRACE_HEAD_BACK"), weather.indexOf("    };", weather.indexOf("var BRACE_HEADS")) + 7);
+  const setHeads = new Function(`var HEAD_CATALOG = [{lineEnd: 7.7, poly: [[0, 0], [1, 1], [-1, 1]]}];\n${W_BRACE}\n${["catalogPoints", "braceHeadPoints", "setStrokeArrowheads"].map((n) => grabIn(weather, n)).join("\n")}\nreturn setStrokeArrowheads;`)();
+  const box = () => ({pathItems: {add() { return {removed: false, setEntirePath(p) { this.pathPoints = p.map(() => ({})); }, remove() { this.removed = true; }}; }}});
+  const wline = (a, b, parent) => ({parent, strokeColor: "K", selected: false, pathPoints: [a, b].map((p) => ({anchor: p.slice(), leftDirection: p.slice(), rightDirection: p.slice()}))});
+  {
+    const parent = box(), parts = [];
+    const up = wline([0, 100], [0, 50], parent), axis = wline([0, 0], [100, 0], parent);
+    setHeads([up], "outer", "inner", 0.5, 100, parts);
+    setHeads([axis], 3 - 3, 0, 0.4, 100);
+    assert.strictEqual(parts.length, 1, "only brace pieces are recorded");
+    assert.strictEqual(parts[0].segment, up);
+    assert.deepStrictEqual([parts[0].startKind, parts[0].endKind], ["outer", "inner"]);
+    assert.strictEqual(parts[0].heads.length, 2);
+    const r5 = (v) => v.map((p) => p.map((x) => +x.toFixed(5) + 0));
+    assert.deepStrictEqual(r5(parts[0].moves), [[0, 1.08535], [0, -1.08535]]);
+    assert.deepStrictEqual(ends(up), [[0, 98.91465], [0, 51.08535]]);
+    // 촉 두 개보다 짧은 선은 두 끝이 서로 지나친다: 그래도 벡터는 원래 바깥 방향이다
+    const shortParts = [], short = wline([0, 0], [0, 2], box());
+    setHeads([short], "inner", "outer", 0.5, 100, shortParts);
+    assert.ok(ends(short)[0][1] > ends(short)[1][1], "short line ends crossed");
+    assert.deepStrictEqual(r5(shortParts[0].moves), [[0, -1.08535], [0, 1.08535]]);
+  }
+
+  // applyNativeBraceHeads(parts, scale): 영역 중괄호와 같은 순서(늘리기 → 종류별 액션 → 된 조각만 그린 촉 지우기)
+  const W_APPLY = [lineIn(weather, "var BRACE_ACTION_SET"), NAMES_LINE, ...["utf8Hex", "braceActionText", "setSegmentPoint", "moveSegmentEnds", "applyNativeBraceHeads"].map((n) => grabIn(weather, n))].join("\n");
+  function runWeather({locale = "ko_KR", failOn = null} = {}) {
+    const log = {doScript: [], loaded: 0, removedFile: false, written: ""};
+    const mk = (cut, moves, kinds) => ({segment: fakeSegment(cut[0], cut[1]), heads: [{removed: false, remove() { this.removed = true; }}, {removed: false, remove() { this.removed = true; }}], startKind: kinds[0], endKind: kinds[1], moves});
+    // 두 번째 조각은 그린 뒤 그룹과 함께 x로 10 옮겨졌고, 두 끝이 서로 지나친 짧은 선(원래 [10,50]→[10,48])
+    const parts = [mk([[0, 98.91465], [0, 51.08535]], [[0, 1.08535], [0, -1.08535]], ["outer", "inner"]),
+      mk([[10, 48.91465], [10, 49.08535]], [[0, 1.08535], [0, -1.08535]], ["inner", "outer"])];
+    const doc = {};
+    Object.defineProperty(doc, "selection", {get() { return []; }, set(v) { if (v === null) parts.forEach((p) => { p.segment.selected = false; }); }});
+    const app = {
+      locale,
+      loadAction(file) { log.loaded++; log.written = file.text; },
+      unloadAction() { if (!log.loaded) throw new Error("not loaded"); },
+      doScript(name, set) {
+        if (name === failOn) throw new Error("action failed");
+        log.doScript.push({name, set, selected: parts.filter((p) => p.segment.selected).length, ends: parts.map((p) => ends(p.segment))});
+      }
+    };
+    function File(pathName) { this.path = pathName; this.text = ""; }
+    File.prototype.open = function () { return true; };
+    File.prototype.write = function (t) { this.text += t; };
+    File.prototype.close = function () {};
+    File.prototype.remove = function () { log.removedFile = true; return true; };
+    new Function("app", "doc", "File", "Folder", "parts", `${W_APPLY}\napplyNativeBraceHeads(parts, 200);`)(app, doc, File, {temp: "/tmp"}, parts);
+    return {log, parts};
+  }
+  {
+    const {log, parts} = runWeather();
+    assert.deepStrictEqual(log.doScript.map((d) => d.name), ["outer_inner", "inner_outer"]);
+    assert.deepStrictEqual(log.doScript.map((d) => d.selected), [1, 1]);
+    assert.deepStrictEqual(log.doScript[0].ends, [[[0, 100], [0, 50]], [[10, 50], [10, 48]]], "extended to the original ends before the action (moved group, crossed short line)");
+    assert.ok(parts.every((p) => p.heads.every((h) => h.removed)));
+    assert.ok(log.written.includes("/value 200") && log.written.includes(hex("화살표 7")), "size % and names in the action");
+    assert.ok(log.removedFile);
+  }
+  {
+    const {log, parts} = runWeather({failOn: "inner_outer"});
+    assert.strictEqual(log.doScript.length, 1);
+    assert.ok(parts[0].heads.every((h) => h.removed) && parts[1].heads.every((h) => !h.removed));
+    assert.deepStrictEqual(ends(parts[1].segment), [[10, 48.91465], [10, 49.08535]], "failed piece trimmed back");
+  }
+  {
+    const {log, parts} = runWeather({locale: "en_US"});
+    assert.strictEqual(log.doScript.length + log.loaded, 0);
+    assert.ok(parts.every((p) => p.heads.every((h) => !h.removed)));
+  }
+
+  // 흐름: 창이 확인으로 닫히면 그 탭의 finish → 기권은 마지막으로 그린 묶음 기호 조각을 바꾼다. 다시 그릴 때마다 조각 목록을 비운다
+  assert.ok(/if \(win\.show\(\) !== 1\) engines\[tabIndex\]\.clearPreview\(\);\s*else engines\[tabIndex\]\.finish\(\);/.test(weather), "finish after OK");
+  assert.ok(/api\.finish = function\(\) \{\s*if \(!\(committed && group !== null && spec\.finish\)\) return;\s*spec\.finish\(o\);/.test(weather), "engine finish calls spec.finish(o) only after commit");
+  assert.ok(/finish: function\(o\) \{ applyNativeBraceHeads\(atmosphereBraceParts, o\.headScale\); \}/.test(weather), "atmosphere finish");
+  const drawAtmosphere = grabIn(weather, "drawAtmosphere");
+  assert.ok(/atmosphereBraceParts = \[\];/.test(drawAtmosphere), "reset parts on every draw");
+  assert.strictEqual((drawAtmosphere.match(/BRACE_PT, o\.headScale, atmosphereBraceParts\)/g) || []).length, 2, "both brace halves recorded");
+}
+
 console.log("region brace native arrowheads ok");

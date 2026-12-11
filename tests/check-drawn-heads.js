@@ -13,10 +13,12 @@ const CONVERTED = ["대류.jsx", "먹이 사슬.jsx", "별의 일주 운동.jsx"
   "세포분열.jsx", "단계 흐름도.jsx", "영역 중괄호.jsx", "날씨.jsx", "열기관 순환.jsx", "에너지 준위.jsx"];
 
 // 1) 액션으로 화살촉을 붙이는 코드가 없다
-// 예외: 영역 중괄호는 미리보기만 그린 갈고리이고 확인 뒤 획 화살촉(화살표 7·6)으로 바꾼다(사용자 결정 2026-12-11, check-region-brace-native.js)
+// 예외: 영역 중괄호는 미리보기만 그린 갈고리이고 확인 뒤 획 화살촉(화살표 7·6)으로 바꾼다(사용자 결정 2026-12-11, check-region-brace-native.js).
+// 날씨도 기권 층 묶음 기호만 그렇게 바꾸므로 그 두 함수를 빼고 검사한다(축·바람 화살촉은 계속 직접 그린다)
 for (const file of CONVERTED) {
-  const source = read(file);
   if (file === "영역 중괄호.jsx") continue;
+  let source = read(file);
+  if (file === "날씨.jsx") for (const name of ["braceActionText", "applyNativeBraceHeads"]) source = source.replace(grabFunction(source, name), "");
   assert.ok(!/ARROW_NATIVE|ARROW_NUMBER|writeArrowheadAction|toActionHex|ai_plugin_setStroke|1634231346|applyArrowActionToPaths/.test(source), `${file}: no arrowhead action code`);
   assert.ok(!/화살표 [0-9]+"|Arrow [0-9]+"/.test(source), `${file}: no custom arrow names`);
   // 남은 doScript는 설치된 확장·병합 액션(최종훈 > 확장/도형 합치기)뿐이다
