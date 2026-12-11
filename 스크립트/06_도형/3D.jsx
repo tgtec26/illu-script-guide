@@ -21,7 +21,8 @@ function foldPanel(parent, title, collapsed, key) {
 // 라이노에서 3D를 만들고 2D로 뽑던 작업을 일러스트레이터 안에서 끝내기 위한 스크립트.
 //   입체 도형: 선택 없이(또는 기준 개체 하나) 실행. 모든 도형이 볼록이라 "면이 앞을 보는가"만으로 숨은선을 가른다.
 //   돌출: 패스 하나 이상 선택. 닫힌 패스는 뚜껑 있는 기둥, 열린 패스는 띠. 겹친 깊이가 홀수인 곳이 구멍이다.
-//   회전체: 단면 패스 + 축(앵커 2개 직선) 선택. 사각형에 접한 선 → 원기둥, 원과 떨어진 선 → 도넛.
+//   회전체: 단면 패스 하나(회전축은 창에서 좌·우·상·하·가중·세중 중 고름) 또는 단면 패스 + 축(앵커 2개 직선) 선택.
+//     사각형에 접한 선 → 원기둥, 원과 떨어진 선 → 도넛. 가중(가로 가운데선)·세중(세로 가운데선)은 축 한쪽 절반만 돌린다.
 //   돌출·회전체는 볼록이 아닐 수 있어 숨은선을 눈 쪽으로 쏜 광선이 막히는지로 가른다.
 // 선택에 맞지 않는 탭은 흐리게 두고, 마지막에 쓴 탭이 선택에 맞으면 그 탭을 연다.
 (function() {
@@ -162,7 +163,7 @@ function foldPanel(parent, title, collapsed, key) {
         var radio = tabBar.add("radiobutton", undefined, engines[engineIndex].label);
         radio.helpTip = engines[engineIndex].hint;
         radios.push(radio);
-        // 엔진 행이 없는 탭(회전체)만 안내문을 글줄로 둔다. 있으면 첫 패널 제목이 안내문이다
+        // 엔진 행이 없는 탭만 안내문을 글줄로 둔다. 있으면 첫 패널 제목이 안내문이다
         if (!engines[engineIndex].addRows(page)) addNote(page, engines[engineIndex].hint);
         if (engines[engineIndex].error) {
             page.enabled = false;
@@ -750,7 +751,7 @@ function foldPanel(parent, title, collapsed, key) {
 
     // 공통 항목 뒤에 엔진별 항목을 순서대로 잇는다. 엔진 항목 수가 바뀌면 v를 올린다
     function saveSettings() {
-        var parts = ["v7", tabIndex, rotY, rotX, rotZ, perspectiveOn ? 1 : 0, perspectiveMm, hiddenMode,
+        var parts = ["v8", tabIndex, rotY, rotX, rotZ, perspectiveOn ? 1 : 0, perspectiveMm, hiddenMode,
             offsetXmm, offsetYmm, fillMode, brightness, contrast, lightAzimuth, lightElevation,
             angleR, angleL, depthPercent, previewEnabled ? 1 : 0, fillHue, fillSaturation];
         for (var i = 0; i < engines.length; i++) parts = parts.concat(engines[i].saveFields());
@@ -763,16 +764,17 @@ function foldPanel(parent, title, collapsed, key) {
         if (!raw) return;
         var p = String(raw).split("|");
         // v4까지는 색상·채도가 없다(회색). v3은 미리보기 항목도 없다. 입체 도형 엔진은 v5까지 치수 글자가 없고(legacyFieldCount),
-        // v6까지 회전축·단면이 없다(v6FieldCount)
+        // v6까지 회전축·단면이 없다(v6FieldCount). 회전체 엔진은 v7까지 항목이 없다(v7FieldCount)
         var sharedCount = p[0] === "v3" ? 18 : (p[0] === "v4" ? 19 : 21);
         function countOf(e) {
-            if (p[0] === "v7") return e.fieldCount;
+            if (p[0] === "v8") return e.fieldCount;
+            if (p[0] === "v7") return e.v7FieldCount !== undefined ? e.v7FieldCount : e.fieldCount;
             if (p[0] === "v6") return e.v6FieldCount !== undefined ? e.v6FieldCount : e.fieldCount;
             return e.legacyFieldCount !== undefined ? e.legacyFieldCount : e.fieldCount;
         }
         var expected = sharedCount;
         for (var i = 0; i < engines.length; i++) expected += countOf(engines[i]);
-        if ((p[0] !== "v3" && p[0] !== "v4" && p[0] !== "v5" && p[0] !== "v6" && p[0] !== "v7") || p.length !== expected) return;
+        if ((p[0] !== "v3" && p[0] !== "v4" && p[0] !== "v5" && p[0] !== "v6" && p[0] !== "v7" && p[0] !== "v8") || p.length !== expected) return;
         tabIndex = restoreInteger(p[1], tabIndex, 0, p[0] === "v3" ? 3 : engines.length - 1);
         rotY = restoreNumber(p[2], rotY, -180, 180);
         rotX = restoreNumber(p[3], rotX, -180, 180);
@@ -791,7 +793,7 @@ function foldPanel(parent, title, collapsed, key) {
         angleL = restoreNumber(p[16], angleL, 91, 179);
         depthPercent = restoreNumber(p[17], depthPercent, 40, 160);
         // p[18](미리보기)은 저장만 하고 되살리지 않는다. 열 때는 항상 꺼진 상태로 시작한다
-        if (p[0] === "v5" || p[0] === "v6" || p[0] === "v7") {
+        if (p[0] === "v5" || p[0] === "v6" || p[0] === "v7" || p[0] === "v8") {
             fillHue = restoreNumber(p[19], fillHue, 0, 360);
             fillSaturation = restoreNumber(p[20], fillSaturation, 0, 100);
         }
@@ -4587,30 +4589,48 @@ function foldPanel(parent, title, collapsed, key) {
         var axisB = null;
         var axisU = null;
         var axisW = null;
+        // 패스 하나만 골랐을 때 쓰는 회전축: 도형 테두리 상자의 변 또는 가운데 선.
+        // 가운데 선은 도형을 가로지르므로 가중은 위쪽, 세중은 오른쪽 절반만 돌린다
+        var AXIS_MODES = ["좌", "우", "상", "하", "가중", "세중"];
+        var AXIS_TIPS = ["도형 왼쪽 변 (세로선)", "도형 오른쪽 변 (세로선)", "도형 위 변 (가로선)", "도형 아래 변 (가로선)",
+            "도형 가운데를 지나는 가로선. 위쪽 절반을 돌린다", "도형 가운데를 지나는 세로선. 오른쪽 절반을 돌린다"];
+        var axisMode = 0;
+        var axisFromLine = false;     // 축 직선을 함께 골랐으면 그 직선이 축이고 회전축 줄은 꺼진다
+        var axisRadios = [];
 
         var api = {
             label: "회전체",
-            hint: "단면 패스 + 축 직선(앵커 2개) 선택. 확인하면 둘 다 지운다",
+            hint: "회전축. 패스 하나만 고르면 아래에서 고른 선이, 단면 패스와 축 직선(앵커 2개)을 함께 고르면 그 직선이 축이다. 확인하면 원본은 지운다",
             usesRotY: false,
             usesViewAngles: false,
             liveWireframe: false,
             originX: 0,
             originY: 0,
-            fieldCount: 0,
+            fieldCount: 1,
+            v7FieldCount: 0,
+            v6FieldCount: 0,
+            legacyFieldCount: 0,
             prepare: prepare,
-            addRows: function() { return false; },
+            addRows: addRows,
             sync: function() {},
             create: createSolid,
             previewFills: function() { return previewModel === null ? null : collectFills(previewModel); },
             finish: finish,
-            saveFields: function() { return []; },
-            restoreFields: function() {}
+            saveFields: function() { return [axisMode]; },
+            restoreFields: restoreFields
         };
 
-        // 단면 패스 하나와 축(앵커 2개짜리 열린 직선) 하나
+        // 단면 패스 하나(회전축은 창에서 고름), 또는 단면 패스와 축(앵커 2개짜리 열린 직선) 하나
         function prepare(items) {
+            profileItem = null;
+            axisItem = null;
+            if (items.length === 1 && items[0].typename === "PathItem") {
+                profileItem = items[0];
+                axisFromLine = false;
+                return setupProfile();
+            }
             if (items.length !== 2 || items[0].typename !== "PathItem" || items[1].typename !== "PathItem") {
-                return "단면 패스와 축이 될 직선, 두 개를 선택한 뒤 실행해주세요.";
+                return "단면 패스 하나, 또는 단면 패스와 축이 될 직선 두 개를 선택한 뒤 실행해주세요.";
             }
             var firstIsAxis = isAxisPath(items[0]);
             var secondIsAxis = isAxisPath(items[1]);
@@ -4621,9 +4641,33 @@ function foldPanel(parent, title, collapsed, key) {
             }
             axisItem = firstIsAxis ? items[0] : items[1];
             profileItem = firstIsAxis ? items[1] : items[0];
+            axisFromLine = true;
+            return setupProfile();
+        }
 
-            axisA = axisItem.pathPoints[0].anchor;
-            axisB = axisItem.pathPoints[1].anchor;
+        // 축 양끝(axisA·axisB)을 정하고 단면을 축 좌표로 편다. 오류가 있으면 안내문
+        function setupProfile() {
+            var clipSign = 0;
+            if (axisFromLine) {
+                axisA = axisItem.pathPoints[0].anchor;
+                axisB = axisItem.pathPoints[1].anchor;
+            } else {
+                var b = profileItem.geometricBounds;   // [왼, 위, 오른, 아래]
+                var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+                var ends = [
+                    [[b[0], b[3]], [b[0], b[1]]], [[b[2], b[3]], [b[2], b[1]]],
+                    [[b[0], b[1]], [b[2], b[1]]], [[b[0], b[3]], [b[2], b[3]]],
+                    [[b[0], cy], [b[2], cy]], [[cx, b[3]], [cx, b[1]]]
+                ][axisMode];
+                axisA = ends[0];
+                axisB = ends[1];
+                if (Math.abs(axisB[0] - axisA[0]) + Math.abs(axisB[1] - axisA[1]) < 1e-6) {
+                    return "도형의 폭이나 높이가 0이라 '" + AXIS_MODES[axisMode] + "' 회전축을 쓸 수 없습니다.";
+                }
+                // 가중(가로선)은 위쪽(r > 0), 세중(세로선)은 오른쪽(r < 0)만 남긴다. r은 축의 왼쪽이 +
+                if (axisMode === 4) clipSign = 1;
+                else if (axisMode === 5) clipSign = -1;
+            }
             axisU = normalize2([axisB[0] - axisA[0], axisB[1] - axisA[1]]);
             // 어느 쪽으로 그렸든 축의 + 방향은 화면 위쪽(가로면 오른쪽). 그래야 "위아래 기울기 +"가 늘 위에서 내려다보는 시점이 된다
             if (axisU[1] < 0 || (axisU[1] === 0 && axisU[0] < 0)) {
@@ -4641,7 +4685,7 @@ function foldPanel(parent, title, collapsed, key) {
                 anchors.push({anchor: toAxisSpace(pp.anchor), left: toAxisSpace(pp.leftDirection), right: toAxisSpace(pp.rightDirection)});
             }
             profileClosed = profileItem.closed;
-            var flattened = flattenProfile(anchors, profileClosed);
+            var flattened = flattenProfile(anchors, profileClosed, clipSign);
             if (flattened.error) return flattened.error;
             profilePoints = flattened.points;
             api.originX = axisA[0] + axisU[0] * flattened.yMid;
@@ -4649,11 +4693,58 @@ function foldPanel(parent, title, collapsed, key) {
             return null;
         }
 
+        function restoreFields(f) {
+            if (!f.length) return;
+            var mode = parseInt(f[0], 10);
+            if (!(mode >= 0 && mode < AXIS_MODES.length) || mode === axisMode) return;
+            axisMode = mode;
+            if (profileItem !== null && !axisFromLine) api.error = setupProfile();
+        }
+
+        function addRows(page) {
+            var axisPanel = page.add("panel", undefined, api.hint);
+            axisPanel.orientation = "column";
+            axisPanel.alignChildren = "fill";
+            var axisRow = axisPanel.add("group");
+            axisRow.alignChildren = ["left", "center"];
+            for (var i = 0; i < AXIS_MODES.length; i++) {
+                var radio = axisRow.add("radiobutton", undefined, AXIS_MODES[i]);
+                radio.helpTip = AXIS_TIPS[i];
+                radio.value = (i === axisMode);
+                radio.onClick = makeAxisHandler(i);
+                axisRadios.push(radio);
+            }
+            if (axisFromLine) {
+                axisRow.enabled = false;
+                axisRow.helpTip = "함께 고른 축 직선을 회전축으로 쓴다";
+            }
+            return true;
+        }
+
+        function makeAxisHandler(index) {
+            return function() {
+                if (index === axisMode) return;
+                var previous = axisMode;
+                axisMode = index;
+                var problem = setupProfile();
+                if (problem) {
+                    axisMode = previous;
+                    setupProfile();
+                    for (var i = 0; i < axisRadios.length; i++) axisRadios[i].value = (i === axisMode);
+                    alert(problem);
+                    return;
+                }
+                originX = api.originX;
+                originY = api.originY;
+                updatePreview();
+            };
+        }
+
         function finish(group) {
             group.name = "Revolve3D";
             try { group.move(profileItem, ElementPlacement.PLACEBEFORE); } catch (moveError) {}
             try { profileItem.remove(); } catch (removeProfileError) {}
-            try { axisItem.remove(); } catch (removeAxisError) {}
+            if (axisItem !== null) { try { axisItem.remove(); } catch (removeAxisError) {} }
         }
 
         function isAxisPath(item) {
@@ -4676,7 +4767,7 @@ function foldPanel(parent, title, collapsed, key) {
         // anchors[i] = {anchor: [r, y], left: [r, y], right: [r, y]} 축 좌표의 패스 점.
         // 결과 점의 corner가 true면 접선이 꺾이는 곳(테두리 원을 그린다). 곡선 구간은 CURVE_PIECES개 직선으로 편다
 
-        function flattenProfile(anchors, closed) {
+        function flattenProfile(anchors, closed, clipSign) {
             var n = anchors.length;
             if (n < 2) return {error: "단면 패스에 앵커가 2개 이상 있어야 합니다."};
             var points = [];
@@ -4696,6 +4787,11 @@ function foldPanel(parent, title, collapsed, key) {
             if (!closed) {
                 var last = anchors[n - 1];
                 points.push({r: last.anchor[0], y: last.anchor[1], corner: true});
+            }
+            if (clipSign) {
+                var clipped = clipToSide(points, closed, clipSign);
+                if (clipped.error) return clipped;
+                points = clipped.points;
             }
 
             // 단면은 축의 한쪽에만 있어야 한다. 왼쪽이면 r을 뒤집어 +로 맞춘다
@@ -4720,6 +4816,52 @@ function foldPanel(parent, title, collapsed, key) {
                 points[i].y -= yMid;
             }
             return {points: points, yMid: yMid};
+        }
+
+        // 가운데 회전축이 단면을 가로지를 때 축의 한쪽(sign·r ≥ 0)만 남긴다. 축과 만나는 자리는 모서리 점
+        function clipToSide(points, closed, sign) {
+            var n = points.length;
+            var segmentCount = closed ? n : n - 1;
+            var runs = [];
+            var run = [];
+            function inside(p) { return sign * p.r >= 0; }
+            function cut(p, q) {
+                var t = Math.max(0, Math.min(1, p.r / (p.r - q.r)));
+                return {r: 0, y: p.y + (q.y - p.y) * t, corner: true};
+            }
+            function push(p) {
+                var last = run.length ? run[run.length - 1] : null;
+                if (last !== null && Math.abs(last.r - p.r) < 1e-9 && Math.abs(last.y - p.y) < 1e-9) {
+                    last.corner = last.corner || p.corner;
+                    return;
+                }
+                run.push(p);
+            }
+            if (inside(points[0])) push(points[0]);
+            for (var i = 0; i < segmentCount; i++) {
+                var p = points[i];
+                var q = points[(i + 1) % n];
+                var pIn = inside(p);
+                var qIn = inside(q);
+                if (pIn !== qIn) {
+                    push(cut(p, q));
+                    if (!qIn && !closed) { runs.push(run); run = []; }
+                }
+                if (qIn && (!closed || i + 1 < n)) push(q);
+            }
+            if (run.length) runs.push(run);
+            if (closed) {
+                var ring = runs.length ? runs[0] : [];
+                if (ring.length > 1) {
+                    var head = ring[0], tail = ring[ring.length - 1];
+                    if (Math.abs(head.r - tail.r) < 1e-9 && Math.abs(head.y - tail.y) < 1e-9) ring.pop();
+                }
+                if (ring.length < 3) return {error: "회전축 한쪽에 남는 도형이 없습니다."};
+                return {points: ring};
+            }
+            if (runs.length === 0 || runs[0].length < 2) return {error: "회전축 한쪽에 남는 도형이 없습니다."};
+            if (runs.length > 1) return {error: "열린 패스가 회전축을 여러 번 지나 한쪽이 한 줄로 이어지지 않습니다. 축 직선을 따로 골라주세요."};
+            return {points: runs[0]};
         }
 
         // 들어오는 접선과 나가는 접선이 2° 넘게 다르면 모서리. 열린 패스의 양끝도 모서리

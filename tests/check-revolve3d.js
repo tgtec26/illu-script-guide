@@ -52,7 +52,7 @@ function loadEngine(state) {
     prelude + body + `
     ${Object.keys(s).map((k) => `${k} = ${JSON.stringify(s[k])};`).join("\n")}
     return { flattenProfile, buildModel, beginView, collectParts, createSolid, projectModel, occluded, silhouetteRoots,
-      findSilhouettes, locallyHidden, jointNormal, outwardNormal, viewDirectionAt, probeInside, chainCurve, splitCurve, mergeShortSpans, spanScreenLength, insideProfile, collectFills, paths, setState(next) { ${Object.keys(s).map((k) => `if ("${k}" in next) ${k} = next.${k};`).join(" ")} } };`
+      findSilhouettes, locallyHidden, jointNormal, outwardNormal, viewDirectionAt, probeInside, chainCurve, splitCurve, mergeShortSpans, spanScreenLength, insideProfile, collectFills, paths, prepare, restoreFields, getApi: () => api, getProfile: () => profilePoints, setState(next) { ${Object.keys(s).map((k) => `if ("${k}" in next) ${k} = next.${k};`).join(" ")} } };`
   )({ redraw() {} }, { SMOOTH: "smooth", CORNER: "corner" }, { BUTTENDCAP: 1 }, { MITERENDJOIN: 1 }, { CMYK: "CMYK" }, function () {}, function () {});
   return api;
 }
@@ -369,6 +369,58 @@ function circleAnchors(cx, cy, R) {
   assert.ok(engine.projectModel([10, 0, 10])[0] > 10, 'revolve must enable requested perspective');
   engine.setState({ perspectiveOn: false }); engine.beginView(model);
   assert.ok(near(engine.projectModel([10, 0, 10])[0], 10), 'revolve must disable perspective independently');
+}
+
+// 회전축 옵션: 패스 하나만 고르면 테두리 상자의 변(좌·우·상·하) 또는 가운데 선(가중=가로선, 세중=세로선)이 축이다.
+// 가운데 선은 도형을 가로지르므로 가중은 위쪽, 세중은 오른쪽 절반만 남긴다
+{
+  const engine = loadEngine({});
+  // 축 좌표 [r, y]: r은 축의 왼쪽이 +. 원 중심이 축 위면 세중(-1)은 오른쪽(r < 0) 반원만 남겨 뒤집는다
+  const half = engine.flattenProfile(circleAnchors(0, 0, 10), true, -1);
+  assert.ok(!half.error, half.error);
+  assert.ok(half.points.every((p) => p.r >= 0 && p.r <= 10 + 1e-6), "right half mirrored to r >= 0");
+  assert.ok(half.points.some((p) => near(p.r, 10, 0.05)), "half keeps the far edge");
+  assert.strictEqual(half.points.filter((p) => p.r === 0 && p.corner).length, 2, "two cut corners on the axis");
+  // 축을 가로지르는 사각형: 가중(+1)은 r > 0 쪽 [0, 10]만
+  const rect = engine.flattenProfile([corner(-5, -10), corner(10, -10), corner(10, 10), corner(-5, 10)], true, 1);
+  assert.ok(!rect.error, rect.error);
+  assert.strictEqual(rect.points.length, 4);
+  assert.ok(rect.points.every((p) => p.r === 0 || near(p.r, 10)), "rect clipped at the axis");
+  // 한쪽에 남는 것이 없으면 오류, 열린 패스가 축을 여러 번 지나면 오류
+  assert.ok(engine.flattenProfile([corner(-5, -10), corner(-1, -10), corner(-1, 10), corner(-5, 10)], true, 1).error);
+  assert.ok(engine.flattenProfile([corner(-5, 0), corner(5, 5), corner(-5, 10), corner(5, 15)], false, 1).error);
+  const bowl = engine.flattenProfile([corner(-10, 10), corner(0, 0), corner(10, 10)], false, 1);
+  assert.ok(!bowl.error && bowl.points.length === 2, "open path crossing once keeps one run");
+
+  // 문서 패스 하나: 사각형 왼쪽 위 (10, 50) ~ 오른쪽 아래 (30, 20)
+  const rectPath = (closed) => ({
+    typename: "PathItem", closed, geometricBounds: [10, 50, 30, 20],
+    pathPoints: [[10, 20], [30, 20], [30, 50], [10, 50]].map((a) => ({ anchor: a, leftDirection: a, rightDirection: a })),
+  });
+  const radii = () => engine.getProfile().map((p) => Math.round(p.r * 1e6) / 1e6);
+  const heights = () => engine.getProfile().map((p) => p.y);
+  assert.strictEqual(engine.prepare([rectPath(true)]), null);
+  assert.deepStrictEqual([...new Set(radii())].sort((a, b) => a - b), [0, 20], "좌: cylinder of radius = width");
+  assert.ok(near(engine.getApi().originX, 10) && near(engine.getApi().originY, 35), "좌: origin on the left edge, mid height");
+  const expect = { 1: [[0, 20], 30, 35], 2: [[0, 30], 20, 50], 3: [[0, 30], 20, 20], 4: [[0, 15], 20, 35], 5: [[0, 10], 20, 35] };
+  for (const mode of [1, 2, 3, 4, 5]) {
+    engine.restoreFields([String(mode)]);
+    assert.ok(!engine.getApi().error, engine.getApi().error);
+    const [rs, ox, oy] = expect[mode];
+    assert.deepStrictEqual([...new Set(radii())].sort((a, b) => a - b), rs, "mode " + mode + " radii");
+    const span = Math.max(...heights()) - Math.min(...heights());
+    assert.ok(near(span, mode === 2 || mode === 3 || mode === 4 ? 20 : 30), "mode " + mode + " axial span");
+    assert.ok(near(engine.getApi().originX, ox) && near(engine.getApi().originY, oy), "mode " + mode + " origin");
+  }
+  // 폭이 0인 패스(세로 직선)에 상·하·가중 축은 길이가 0이라 오류
+  const vline = { typename: "PathItem", closed: false, geometricBounds: [10, 50, 10, 20],
+    pathPoints: [[10, 20], [10, 50]].map((a) => ({ anchor: a, leftDirection: a, rightDirection: a })) };
+  engine.restoreFields(["2"]);
+  assert.ok(engine.prepare([vline]), "zero-width path with a horizontal axis is rejected");
+  // 축 직선을 함께 고르면 그 직선이 축이다 (회전축 옵션과 무관)
+  const axisLine = { typename: "PathItem", closed: false, pathPoints: [[0, 0], [0, 100]].map((a) => ({ anchor: a, leftDirection: a, rightDirection: a })) };
+  assert.strictEqual(engine.prepare([rectPath(true), axisLine]), null);
+  assert.deepStrictEqual([...new Set(radii())].sort((a, b) => a - b), [10, 30], "axis line: tube between r 10 and 30");
 }
 
 console.log("check-revolve3d: ok");
