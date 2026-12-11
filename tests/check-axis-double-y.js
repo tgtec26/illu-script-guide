@@ -150,7 +150,7 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
     const old = ['v11', ...settings({ yBreak: 30 }).split('|').slice(1, 26)].join('|');
     const d = draw(old);
     assert.equal(d.right.length, 0); assert.equal(d.rightTicks.length, 0);
-    assert.equal(d.tab.panel('오른쪽 Y축').enabled, false);
+    assert.equal(d.tab.row('눈금', '오른쪽').group.enabled, false);
     assert.deepEqual(d.tab.saved().split('|').slice(0, 26), ['v12', ...old.split('|').slice(1)]);
     assert.deepEqual(d.tab.saved().split('|').slice(26), ['0', '5', '1', '1', '1', '0', '속력', '1', '0']);
     // Y축 2개를 끈 사각형에는 오른쪽 Y축 옵션이 끼어들지 않는다
@@ -158,29 +158,30 @@ const sorted = (values) => [...values].sort((a, b) => a - b);
 }
 
 // 창: 'Y축 2개'는 형태(L자·사각형)와 따로 켜고 끈다. 오른쪽 칸의 잘못된 숫자는 Y축 2개일 때만 막는다
+// 오른쪽 축의 눈금 칸은 눈금 표의 '오른쪽' 줄(첫 입력칸이 시작값), 축 생략은 축 생략 패널의 '오른쪽' 줄이다
 {
     const tab = openAxisTab(settings({}, { on: 0 }));
     const [, lShape, box, double] = tab.page.children[0].children;
     assert.deepEqual([lShape.value, box.value, double.value, double.text, double.type], [true, false, false, 'Y축 2개', 'checkbox']);
-    tab.row('오른쪽 Y축', '시작 숫자').input.text = '가';
+    tab.row('눈금', '오른쪽').input.text = '가';
     assert.equal(tab.engine.commit(), true);
     double.value = true; double.onClick();
-    assert.equal(tab.panel('오른쪽 Y축').enabled, true);
+    assert.equal(tab.row('눈금', '오른쪽').group.enabled, true);
     assert.equal(tab.engine.commit(), false);
     assert.equal(tab.alerts.length, 1);
-    const start = tab.row('오른쪽 Y축', '시작 숫자').input;
+    const start = tab.row('눈금', '오른쪽').input;
     start.text = '-5'; start.onChanging();
     assert.ok(texts(tab.last().texts).includes('-5'));
-    const at = tab.row('오른쪽 Y축', '축 생략');
+    const at = tab.row('축 생략', '오른쪽');
     at.slider.value = 40; at.slider.onChanging();
     assert.equal(at.input.text, '40'); assert.equal(tab.waves().right.length, 2); assert.equal(tab.waves().y.length, 0);
     at.reset.onClick();
     assert.equal(at.input.text, '0'); assert.equal(tab.waves().right.length, 0);
     lShape.value = false; box.value = true; box.onClick();
-    assert.equal(double.value, true); assert.equal(tab.panel('오른쪽 Y축').enabled, true);
+    assert.equal(double.value, true); assert.equal(tab.row('눈금', '오른쪽').group.enabled, true);
     assert.ok(tab.last().items.some((line) => line.closed)); assert.ok(texts(tab.last().texts).includes('-5'));
     double.value = false; double.onClick();
-    assert.equal(box.value, true); assert.equal(tab.panel('오른쪽 Y축').enabled, false);
+    assert.equal(box.value, true); assert.equal(tab.row('눈금', '오른쪽').group.enabled, false);
     assert.ok(!texts(tab.last().texts).includes('-5'));
 }
 console.log('PASS: two Y axes (L and box shape, independent ticks, labels, legend, zero, breaks, grid, settings, dialog)');

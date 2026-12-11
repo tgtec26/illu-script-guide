@@ -15,7 +15,12 @@ const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected
 function control(type, args) {
     const item = { type, children: [], value: undefined, text: '', enabled: true, preferredSize: {} };
     if (type === 'scrollbar') [item.value, item.minvalue, item.maxvalue] = args.slice(1);
-    else if (type === 'dropdownlist') item.selection = null;
+    else if (type === 'dropdownlist') {
+        // 번호를 넣으면 그 항목(ListItem)이 된다
+        item.items = (args[1] || []).map((text, index) => ({ text, index }));
+        let selected = null;
+        Object.defineProperty(item, 'selection', { get: () => selected, set: (v) => { selected = typeof v === 'number' ? item.items[v] : v; } });
+    }
     else item.text = args[1] === undefined ? '' : args[1];
     if (type === 'radiobutton' || type === 'checkbox') item.value = false;
     item.add = (childType, ...childArgs) => {
@@ -130,7 +135,7 @@ function openAxisTab(settings, source = engineSource) {
         const found = panel(title).children.find((r) => r.children[0] && r.children[0].text === label);
         assert.ok(found, `${title} 패널에 '${label}' 행이 있어야 한다`);
         const pick = (type) => found.children.find((c) => c.type === type);
-        return { input: pick('edittext'), slider: pick('scrollbar'), reset: pick('button') };
+        return { group: found, input: pick('edittext'), slider: pick('scrollbar'), reset: pick('button') };
     };
     const last = () => drawn[drawn.length - 1];
     // 마지막으로 그린 그림의 물결: 점 2개짜리 선 중 손잡이가 나온 것. 가운데가 축을 지나는 곳이다

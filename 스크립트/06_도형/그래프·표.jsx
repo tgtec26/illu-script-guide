@@ -322,91 +322,81 @@ function graphBreakMark(value, across, alongX) {
 
             var shapeGroup = dlg.add("group");
             shapeGroup.add("statictext", undefined, "형태:");
-            var axisShapeRadio = shapeGroup.add("radiobutton", undefined, "축 2개 (L자 + 화살촉)");
+            var axisShapeRadio = shapeGroup.add("radiobutton", undefined, "축 2개");
+            axisShapeRadio.helpTip = "축 2개 (L자 + 화살촉)";
             var boxShapeRadio = shapeGroup.add("radiobutton", undefined, "사각형 유지");
             var rightAxisCheck = shapeGroup.add("checkbox", undefined, "Y축 2개");
-            rightAxisCheck.helpTip = "오른쪽 끝에 Y축을 하나 더 세운다(사각형은 오른쪽 변이 Y축이 된다). 옵션은 '오른쪽 Y축' 패널에서 왼쪽과 따로 정한다";
+            rightAxisCheck.helpTip = "오른쪽 끝에 Y축을 하나 더 세운다(사각형은 오른쪽 변이 Y축이 된다). 옵션은 눈금 표의 '오른쪽' 줄에서 왼쪽과 따로 정한다";
             axisShapeRadio.value = true;
 
             // 0 = 그 축에 눈금 없음
             var TICK_COUNT_OPTIONS = [0, 2, 3, 4, 5, 6, 7, 8];
 
-            dlg.add("statictext", undefined, "Y축(왼쪽) 눈금 갯수:");
-            var yGroup = dlg.add("group");
-            var yBtns = [];
-            for (var m = 0; m < TICK_COUNT_OPTIONS.length; m++) {
-                var btn2 = yGroup.add("radiobutton", undefined, String(TICK_COUNT_OPTIONS[m]));
-                if (TICK_COUNT_OPTIONS[m] === 5) btn2.value = true;
-                yBtns.push(btn2);
+            // 눈금 표: 축마다 한 줄. 칸은 눈금 수 · 시작값 · 간격 · 축과 숫자 사이 · 보조선
+            var TICK_COL = [40, 56, 46, 46, 76, 40];
+            var TICK_HEADS = ["", "눈금 수", "시작값", "간격", "축–숫자", "보조선"];
+            var tickPanel = dlg.add("panel", undefined, "눈금");
+            tickPanel.alignChildren = "left";
+            var tickHead = tickPanel.add("group");
+            for (var th = 0; th < TICK_HEADS.length; th++) tickHead.add("statictext", undefined, TICK_HEADS[th]).preferredSize.width = TICK_COL[th];
+            function addTickRow(label, axisName) {
+                var row = tickPanel.add("group");
+                row.alignChildren = ["left", "center"];
+                row.add("statictext", undefined, label).preferredSize.width = TICK_COL[0];
+                var names = [];
+                for (var t = 0; t < TICK_COUNT_OPTIONS.length; t++) names.push(String(TICK_COUNT_OPTIONS[t]));
+                var count = row.add("dropdownlist", undefined, names);
+                count.selection = 4;
+                count.preferredSize.width = TICK_COL[1];
+                count.helpTip = axisName + "의 눈금 갯수. 0이면 눈금 없음";
+                var start = row.add("edittext", undefined, "1");
+                start.preferredSize.width = TICK_COL[2];
+                start.helpTip = axisName + " 시작 숫자";
+                var step = row.add("edittext", undefined, "1");
+                step.preferredSize.width = TICK_COL[3];
+                step.helpTip = axisName + " 숫자 간격";
+                var offset = row.add("dropdownlist", undefined, ["0.5mm", "1mm"]);
+                offset.selection = 1;
+                offset.preferredSize.width = TICK_COL[4];
+                offset.helpTip = axisName + "과 숫자 사이 간격";
+                var grid = row.add("checkbox", undefined, "");
+                grid.helpTip = axisName + " 보조선";
+                return {row: row, count: count, start: start, step: step, offset: offset, grid: grid};
             }
-
-            var yValueGroup = dlg.add("group");
-            yValueGroup.add("statictext", undefined, "Y축 시작 숫자:");
-            var yStartInput = yValueGroup.add("edittext", undefined, "1");
-            yStartInput.characters = 6;
-            yValueGroup.add("statictext", undefined, "간격:");
-            var yStepInput = yValueGroup.add("edittext", undefined, "1");
-            yStepInput.characters = 6;
-
-            var yOffsetGroup = dlg.add("group");
-            yOffsetGroup.add("statictext", undefined, "Y축과 숫자 간격:");
-            var yOffsetHalfBtn = yOffsetGroup.add("radiobutton", undefined, "0.5mm");
-            var yOffsetOneBtn = yOffsetGroup.add("radiobutton", undefined, "1mm");
-            yOffsetOneBtn.value = true;
-
-            dlg.add("statictext", undefined, "X축(아래쪽) 눈금 갯수:");
-            var xGroup = dlg.add("group");
-            var xBtns = [];
-            for (var n = 0; n < TICK_COUNT_OPTIONS.length; n++) {
-                var btn = xGroup.add("radiobutton", undefined, String(TICK_COUNT_OPTIONS[n]));
-                if (TICK_COUNT_OPTIONS[n] === 5) btn.value = true;
-                xBtns.push(btn);
-            }
-
-            var xValueGroup = dlg.add("group");
-            xValueGroup.add("statictext", undefined, "X축 시작 숫자:");
-            var xStartInput = xValueGroup.add("edittext", undefined, "1");
-            xStartInput.characters = 6;
-            xValueGroup.add("statictext", undefined, "간격:");
-            var xStepInput = xValueGroup.add("edittext", undefined, "1");
-            xStepInput.characters = 6;
-
-            var xOffsetGroup = dlg.add("group");
-            xOffsetGroup.add("statictext", undefined, "X축과 숫자 간격:");
-            var xOffsetHalfBtn = xOffsetGroup.add("radiobutton", undefined, "0.5mm");
-            var xOffsetOneBtn = xOffsetGroup.add("radiobutton", undefined, "1mm");
-            xOffsetOneBtn.value = true;
-
-            var gridGroupRow = dlg.add("group");
-            gridGroupRow.add("statictext", undefined, "보조선:");
-            var xGridCheck = gridGroupRow.add("checkbox", undefined, "X축 보조선");
-            var yGridCheck = gridGroupRow.add("checkbox", undefined, "Y축 보조선");
+            var yTick = addTickRow("Y축", "Y축(왼쪽)"), xTick = addTickRow("X축", "X축(아래쪽)"), rightTick = addTickRow("오른쪽", "오른쪽 Y축");
+            var yCountList = yTick.count, yStartInput = yTick.start, yStepInput = yTick.step, yOffsetList = yTick.offset, yGridCheck = yTick.grid;
+            var xCountList = xTick.count, xStartInput = xTick.start, xStepInput = xTick.step, xOffsetList = xTick.offset, xGridCheck = xTick.grid;
+            var rightCountList = rightTick.count, rightStartInput = rightTick.start, rightStepInput = rightTick.step, rightOffsetList = rightTick.offset, rightGridCheck = rightTick.grid;
 
             var legendPanel = dlg.add("panel", undefined, "축 범례");
             legendPanel.orientation = "column";
             legendPanel.alignChildren = "left";
             legendPanel.margins = 10;
 
-            var legendCheck = legendPanel.add("checkbox", undefined, "축 범례 넣기");
+            var legendTopGroup = legendPanel.add("group");
+            var legendCheck = legendTopGroup.add("checkbox", undefined, "축 범례 넣기");
             legendCheck.value = true;
-
-            var legendTextGroup = legendPanel.add("group");
-            legendTextGroup.add("statictext", undefined, "X축:");
-            var xLegendInput = legendTextGroup.add("edittext", undefined, "시간");
-            xLegendInput.characters = 8;
-            legendTextGroup.add("statictext", undefined, "Y축:");
-            var yLegendInput = legendTextGroup.add("edittext", undefined, "거리");
-            yLegendInput.characters = 8;
-
-            var legendPosGroup = legendPanel.add("group");
-            legendPosGroup.add("statictext", undefined, "범례 위치:");
+            var legendPosGroup = legendTopGroup.add("group");
+            legendPosGroup.margins = [12, 0, 0, 0];
+            legendPosGroup.add("statictext", undefined, "위치").helpTip = "범례 위치";
             var legendEndRadio = legendPosGroup.add("radiobutton", undefined, "끝");
             var legendCenterRadio = legendPosGroup.add("radiobutton", undefined, "중앙");
             legendEndRadio.value = true;
 
+            var legendTextGroup = legendPanel.add("group");
+            legendTextGroup.add("statictext", undefined, "X축");
+            var xLegendInput = legendTextGroup.add("edittext", undefined, "시간");
+            xLegendInput.characters = 5;
+            legendTextGroup.add("statictext", undefined, "Y축");
+            var yLegendInput = legendTextGroup.add("edittext", undefined, "거리");
+            yLegendInput.characters = 5;
+            var rightLegendLabel = legendTextGroup.add("statictext", undefined, "오른쪽");
+            var rightLegendInput = legendTextGroup.add("edittext", undefined, "속력");
+            rightLegendInput.characters = 5;
+
             var legendGapGroup = legendPanel.add("group");
             legendGapGroup.alignChildren = ["left", "center"];
-            legendGapGroup.add("statictext", undefined, "숫자와 범례 간격 (mm):");
+            legendGapGroup.add("statictext", undefined, "범례 간격").helpTip = "숫자와 범례 간격 (mm)";
             var legendGapInput = legendGapGroup.add("edittext", undefined, "1");
             legendGapInput.characters = 6;
             legendGapInput.justify = "center";
@@ -420,16 +410,21 @@ function graphBreakMark(value, across, alongX) {
             // 저장된 값을 덮기 전의 값이 R 버튼의 초기값이다
             var legendGapInitial = legendGapInput.text;
 
-            var zeroCheck = legendPanel.add("checkbox", undefined, "원점에 0 넣기 (대각선 2mm)");
+            var markPanel = dlg.add("panel", undefined, "원점 · 화살촉");
+            markPanel.alignChildren = "left";
+            var zeroGroup = markPanel.add("group");
+            var zeroCheck = zeroGroup.add("checkbox", undefined, "원점 0");
             zeroCheck.value = true;
+            zeroCheck.helpTip = "원점에 0 넣기 (대각선 2mm)";
+            var rightZeroCheck = zeroGroup.add("checkbox", undefined, "오른쪽 0");
+            rightZeroCheck.value = true;
+            rightZeroCheck.helpTip = "오른쪽 Y축 맨 아래(X축 높이)에 0을 넣는다";
 
-            var arrowCheck = legendPanel.add("checkbox", undefined, "축 양 끝에 화살촉 넣기");
+            var headShapeGroup = markPanel.add("group");
+            headShapeGroup.alignChildren = ["left", "center"];
+            var arrowCheck = headShapeGroup.add("checkbox", undefined, "화살촉");
             arrowCheck.value = true;
             arrowCheck.helpTip = "축의 두 끝에 화살촉 도형을 넣는다";
-
-            var headShapeGroup = legendPanel.add("group");
-            headShapeGroup.alignChildren = ["left", "center"];
-            headShapeGroup.add("statictext", undefined, "화살촉 종류:");
             var headShapeList = headShapeGroup.add("dropdownlist", undefined, [HEAD_SHAPES[3], HEAD_SHAPES[2], HEAD_SHAPES[0], HEAD_SHAPES[1]]);
             headShapeList.selection = [2, 3, 1, 0][headShape];
             headShapeList.helpTip = "화살촉 모양. 작살형이 평가원식(기본). 측정한 일러스트레이터 화살촉 모양을 그린다";
@@ -438,7 +433,7 @@ function graphBreakMark(value, across, alongX) {
                 headShape = [3, 2, 0, 1][headShapeList.selection.index];
             };
 
-            var headScaleGroup = legendPanel.add("group");
+            var headScaleGroup = markPanel.add("group");
             headScaleGroup.alignChildren = ["left", "center"];
             headScaleGroup.add("statictext", undefined, "화살촉 크기 (%):");
             var headScaleInput = headScaleGroup.add("edittext", undefined, String(headScale));
@@ -485,9 +480,10 @@ function graphBreakMark(value, across, alongX) {
                 input.onChange = function() { set(parseNumber(input.text)); updatePreview(); };
                 slider.onChanging = slider.onChange = function() { set(slider.value); updatePreview(); };
                 reset.onClick = function() { set(0); updatePreview(); };
+                set.row = row;
                 return set;
             }
-            var setXBreak = addBreakInput(breakPanel, "가로", 0), setYBreak = addBreakInput(breakPanel, "세로", 1);
+            var setXBreak = addBreakInput(breakPanel, "가로", 0), setYBreak = addBreakInput(breakPanel, "세로", 1), setRightBreak = addBreakInput(breakPanel, "오른쪽", 2);
             // 폭은 모든 축이 같이 쓴다
             var breakWidthRow = breakPanel.add("group");
             breakWidthRow.add("statictext", undefined, "폭");
@@ -516,38 +512,6 @@ function graphBreakMark(value, across, alongX) {
             };
             breakWidthReset.onClick = function() { setBreakWidth(BREAK_WIDTH_MM.initial); updatePreview(); };
 
-            var rightPanel = dlg.add("panel", undefined, "오른쪽 Y축");
-            rightPanel.alignChildren = "left";
-            var rightCountGroup = rightPanel.add("group");
-            var rightBtns = [];
-            for (var r = 0; r < TICK_COUNT_OPTIONS.length; r++) {
-                var rightBtn = rightCountGroup.add("radiobutton", undefined, String(TICK_COUNT_OPTIONS[r]));
-                rightBtn.helpTip = "오른쪽 Y축의 눈금 갯수. 0이면 눈금 없음";
-                rightBtn.value = TICK_COUNT_OPTIONS[r] === 5;
-                rightBtns.push(rightBtn);
-            }
-            var rightValueGroup = rightPanel.add("group");
-            rightValueGroup.add("statictext", undefined, "시작 숫자");
-            var rightStartInput = rightValueGroup.add("edittext", undefined, "1");
-            rightStartInput.characters = 6;
-            rightValueGroup.add("statictext", undefined, "간격");
-            var rightStepInput = rightValueGroup.add("edittext", undefined, "1");
-            rightStepInput.characters = 6;
-            var rightOffsetGroup = rightPanel.add("group");
-            rightOffsetGroup.add("statictext", undefined, "축과 숫자 간격");
-            var rightOffsetHalfBtn = rightOffsetGroup.add("radiobutton", undefined, "0.5mm");
-            var rightOffsetOneBtn = rightOffsetGroup.add("radiobutton", undefined, "1mm");
-            rightOffsetOneBtn.value = true;
-            var rightLegendGroup = rightPanel.add("group");
-            rightLegendGroup.add("statictext", undefined, "범례");
-            var rightLegendInput = rightLegendGroup.add("edittext", undefined, "속력");
-            rightLegendInput.characters = 8;
-            var rightGridCheck = rightLegendGroup.add("checkbox", undefined, "보조선");
-            var rightZeroCheck = rightLegendGroup.add("checkbox", undefined, "0 넣기");
-            rightZeroCheck.value = true;
-            rightZeroCheck.helpTip = "오른쪽 Y축 맨 아래(X축 높이)에 0을 넣는다";
-            var setRightBreak = addBreakInput(rightPanel, "축 생략", 2);
-
             var positionPanel = dlg.add("panel", undefined, "위치");
             positionPanel.orientation = "column";
             positionPanel.alignChildren = "left";
@@ -558,7 +522,10 @@ function graphBreakMark(value, across, alongX) {
             function updateArrowEnabled() {
                 // 사각형 유지 모드에서는 축 끝이 없어 화살표를 붙일 수 없다
                 arrowCheck.enabled = !boxShapeRadio.value;
-                rightPanel.enabled = rightAxisCheck.value;
+                rightTick.row.enabled = rightAxisCheck.value;
+                rightLegendLabel.enabled = rightLegendInput.enabled = rightAxisCheck.value;
+                rightZeroCheck.enabled = rightAxisCheck.value;
+                setRightBreak.row.enabled = rightAxisCheck.value;
                 headShapeList.enabled = arrowCheck.enabled;
                 headScaleInput.enabled = arrowCheck.enabled;
                 headScaleSlider.enabled = arrowCheck.enabled;
@@ -574,15 +541,8 @@ function graphBreakMark(value, across, alongX) {
             axisShapeRadio.onClick = onOptionChanged;
             boxShapeRadio.onClick = onOptionChanged;
             rightAxisCheck.onClick = onOptionChanged;
-            for (var rb = 0; rb < yBtns.length; rb++) {
-                yBtns[rb].onClick = updatePreview;
-                xBtns[rb].onClick = updatePreview;
-                rightBtns[rb].onClick = updatePreview;
-            }
             rightStartInput.onChanging = updatePreview;
             rightStepInput.onChanging = updatePreview;
-            rightOffsetHalfBtn.onClick = updatePreview;
-            rightOffsetOneBtn.onClick = updatePreview;
             rightLegendInput.onChanging = updatePreview;
             rightGridCheck.onClick = updatePreview;
             rightZeroCheck.onClick = updatePreview;
@@ -590,10 +550,6 @@ function graphBreakMark(value, across, alongX) {
             yStepInput.onChanging = updatePreview;
             xStartInput.onChanging = updatePreview;
             xStepInput.onChanging = updatePreview;
-            yOffsetHalfBtn.onClick = updatePreview;
-            yOffsetOneBtn.onClick = updatePreview;
-            xOffsetHalfBtn.onClick = updatePreview;
-            xOffsetOneBtn.onClick = updatePreview;
             xGridCheck.onClick = updatePreview;
             yGridCheck.onClick = updatePreview;
             legendCheck.onClick = updatePreview;
@@ -655,6 +611,11 @@ function graphBreakMark(value, across, alongX) {
 
             applySettings();
             updateArrowEnabled();
+            // 드롭다운은 값을 넣을 때도 onChange가 불리므로 저장값을 되살린 뒤에 건다
+            var tickLists = [yCountList, xCountList, rightCountList, yOffsetList, xOffsetList, rightOffsetList];
+            for (var tl = 0; tl < tickLists.length; tl++) tickLists[tl].onChange = updatePreview;
+            // 축 생략은 쓰는 값이 없을 때만 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+            breakPanel.__foldDefault = !(breaks[0] || breaks[1] || breaks[2]);
 
             // -------------------------------------------------------
             // 옵션 읽기
@@ -683,10 +644,10 @@ function graphBreakMark(value, across, alongX) {
                 xStep = values[1];
                 yStart = values[2];
                 yStep = values[3];
-                xCount = getSelectedCount(xBtns);
-                yCount = getSelectedCount(yBtns);
-                yLabelOffset = (yOffsetHalfBtn.value ? 0.5 : 1.0) * mmToPt;
-                xLabelOffset = (xOffsetHalfBtn.value ? 0.5 : 1.0) * mmToPt;
+                xCount = getSelectedCount(xCountList);
+                yCount = getSelectedCount(yCountList);
+                yLabelOffset = (isHalfOffset(yOffsetList) ? 0.5 : 1.0) * mmToPt;
+                xLabelOffset = (isHalfOffset(xOffsetList) ? 0.5 : 1.0) * mmToPt;
                 useLegend = legendCheck.value;
                 useZero = zeroCheck.value;
                 xLegendText = xLegendInput.text;
@@ -702,8 +663,8 @@ function graphBreakMark(value, across, alongX) {
                     rightStart = values[4];
                     rightStep = values[5];
                 }
-                rightCount = getSelectedCount(rightBtns);
-                rightLabelOffset = (rightOffsetHalfBtn.value ? 0.5 : 1.0) * mmToPt;
+                rightCount = getSelectedCount(rightCountList);
+                rightLabelOffset = (isHalfOffset(rightOffsetList) ? 0.5 : 1.0) * mmToPt;
                 rightLegendText = rightLegendInput.text;
                 useRightGrid = rightGridCheck.value;
                 useRightZero = rightZeroCheck.value;
@@ -1156,11 +1117,12 @@ function graphBreakMark(value, across, alongX) {
                 tf.translate(targetLeft - gb[0], targetTop - gb[1]);
             }
 
-            function getSelectedCount(btns) {
-                for (var i = 0; i < btns.length; i++) {
-                    if (btns[i].value) return TICK_COUNT_OPTIONS[i];
-                }
-                return 5;
+            function getSelectedCount(list) {
+                return list.selection ? TICK_COUNT_OPTIONS[list.selection.index] : 5;
+            }
+
+            function isHalfOffset(list) {
+                return !!list.selection && list.selection.index === 0;
             }
 
             function parseNumber(text) {
@@ -1193,14 +1155,14 @@ function graphBreakMark(value, across, alongX) {
             function saveSettings() {
                 var parts = [
                     "v12",
-                    getSelectedCount(yBtns),
+                    getSelectedCount(yCountList),
                     yStartInput.text,
                     yStepInput.text,
-                    yOffsetHalfBtn.value ? "0.5" : "1",
-                    getSelectedCount(xBtns),
+                    isHalfOffset(yOffsetList) ? "0.5" : "1",
+                    getSelectedCount(xCountList),
                     xStartInput.text,
                     xStepInput.text,
-                    xOffsetHalfBtn.value ? "0.5" : "1",
+                    isHalfOffset(xOffsetList) ? "0.5" : "1",
                     legendCheck.value ? "1" : "0",
                     xLegendInput.text,
                     yLegendInput.text,
@@ -1218,10 +1180,10 @@ function graphBreakMark(value, across, alongX) {
                     breaks[0], breaks[1],
                     breakWidth,
                     rightAxisCheck.value ? "1" : "0",
-                    getSelectedCount(rightBtns),
+                    getSelectedCount(rightCountList),
                     rightStartInput.text,
                     rightStepInput.text,
-                    rightOffsetHalfBtn.value ? "0.5" : "1",
+                    isHalfOffset(rightOffsetList) ? "0.5" : "1",
                     rightGridCheck.value ? "1" : "0",
                     rightLegendInput.text,
                     rightZeroCheck.value ? "1" : "0",
@@ -1247,16 +1209,14 @@ function graphBreakMark(value, across, alongX) {
                 // v10은 폭을 가로·세로 따로 저장했다. 가로 폭을 쓴다
                 if (p.length >= 26) setBreakWidth(parseNumber(p[25]));
                 try {
-                    selectCount(yBtns, parseInt(p[1], 10));
+                    selectCount(yCountList, parseInt(p[1], 10));
                     yStartInput.text = p[2];
                     yStepInput.text = p[3];
-                    yOffsetHalfBtn.value = (p[4] === "0.5");
-                    yOffsetOneBtn.value = !yOffsetHalfBtn.value;
-                    selectCount(xBtns, parseInt(p[5], 10));
+                    yOffsetList.selection = (p[4] === "0.5") ? 0 : 1;
+                    selectCount(xCountList, parseInt(p[5], 10));
                     xStartInput.text = p[6];
                     xStepInput.text = p[7];
-                    xOffsetHalfBtn.value = (p[8] === "0.5");
-                    xOffsetOneBtn.value = !xOffsetHalfBtn.value;
+                    xOffsetList.selection = (p[8] === "0.5") ? 0 : 1;
                     legendCheck.value = (p[9] === "1");
                     xLegendInput.text = p[10];
                     yLegendInput.text = p[11];
@@ -1284,11 +1244,10 @@ function graphBreakMark(value, across, alongX) {
                         }
                     }
                     if (p.length >= 35) {
-                        selectCount(rightBtns, parseInt(p[27], 10));
+                        selectCount(rightCountList, parseInt(p[27], 10));
                         rightStartInput.text = p[28];
                         rightStepInput.text = p[29];
-                        rightOffsetHalfBtn.value = (p[30] === "0.5");
-                        rightOffsetOneBtn.value = !rightOffsetHalfBtn.value;
+                        rightOffsetList.selection = (p[30] === "0.5") ? 0 : 1;
                         rightGridCheck.value = (p[31] === "1");
                         rightLegendInput.text = p[32];
                         rightZeroCheck.value = (p[33] === "1");
@@ -1297,14 +1256,9 @@ function graphBreakMark(value, across, alongX) {
                 } catch (e) {}
             }
 
-            function selectCount(btns, count) {
-                for (var i = 0; i < btns.length; i++) {
-                    if (TICK_COUNT_OPTIONS[i] === count) {
-                        for (var j = 0; j < btns.length; j++) {
-                            btns[j].value = (j === i);
-                        }
-                        return;
-                    }
+            function selectCount(list, count) {
+                for (var i = 0; i < TICK_COUNT_OPTIONS.length; i++) {
+                    if (TICK_COUNT_OPTIONS[i] === count) { list.selection = i; return; }
                 }
             }
 
@@ -1823,6 +1777,10 @@ function fitLinkedSizes(sizes, flags, required) {
                 bindSizeField(colFields[c]);
             }
 
+            // 줄마다 크기를 따로 준 적이 없으면(균등 분할) 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+            rowPanel.__foldDefault = allFollow(rowLinked, rowCount);
+            colPanel.__foldDefault = allFollow(colLinked, colCount);
+
             var textPanel = addPanel(dlg, "셀·범례");
             var cellsInput = textPanel.add("edittext", undefined, cellText, {multiline:true});
             var legendInput = textPanel.add("edittext", undefined, legendText, {multiline:true});
@@ -2148,6 +2106,11 @@ function fitLinkedSizes(sizes, flags, required) {
             // 켜진 줄이면서 바로 앞 줄도 켜져 있으면 따라가는 줄이다
             function isFollower(linked, index) {
                 return index > 0 && linked[index] && linked[index - 1];
+            }
+
+            function allFollow(linked, count) {
+                for (var i = 1; i < count; i++) if (!isFollower(linked, i)) return false;
+                return true;
             }
 
             function leaderIndexOf(linked, index) {
@@ -3701,12 +3664,17 @@ function fitLinkedSizes(sizes, flags, required) {
             innerControls.input.helpTip = innerControls.slider.helpTip = "0이면 파이, 크면 도넛";
             var spinControls = addValueRow(shapePanel, "회전", "°", spinDeg, -180, 180, 1, 0, DEFAULTS.spinDeg);
             spinControls.input.helpTip = spinControls.slider.helpTip = "첫 항목이 시작하는 자리. 0이면 12시, +면 시계 방향";
-            var solidCheck = shapePanel.add("checkbox", undefined, "입체 (돌출·기울기)");
+            // 입체는 쓰지 않으면 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+            var solidPanel = addPanel(dlg, "입체");
+            solidPanel.__foldKey = "Fold/그래프·표/원/입체";
+            solidPanel.__foldDefault = !solidOn;
+            var solidCheck = solidPanel.add("checkbox", undefined, "입체로 그리기");
+            solidCheck.helpTip = "돌출·기울기";
             solidCheck.value = solidOn;
-            var depthControls = addValueRow(shapePanel, "돌출 깊이", "mm", depthMm, 0.5, 50, 0.5, 1, DEFAULTS.depthMm);
-            var tiltXControls = addValueRow(shapePanel, "위아래 기울기", "°", tiltXDeg, -85, 85, 1, 0, DEFAULTS.tiltXDeg);
+            var depthControls = addValueRow(solidPanel, "돌출 깊이", "mm", depthMm, 0.5, 50, 0.5, 1, DEFAULTS.depthMm);
+            var tiltXControls = addValueRow(solidPanel, "위 아래 기울기", "°", tiltXDeg, -85, 85, 1, 0, DEFAULTS.tiltXDeg);
             tiltXControls.input.helpTip = tiltXControls.slider.helpTip = "+면 위쪽 가장자리가 멀어지며 눕는다. 0이면 위에서 본 평면";
-            var tiltYControls = addValueRow(shapePanel, "좌우 기울기", "°", tiltYDeg, -85, 85, 1, 0, DEFAULTS.tiltYDeg);
+            var tiltYControls = addValueRow(solidPanel, "좌우 기울기", "°", tiltYDeg, -85, 85, 1, 0, DEFAULTS.tiltYDeg);
             tiltYControls.input.helpTip = tiltYControls.slider.helpTip = "+면 오른쪽 가장자리가 멀어진다";
 
             var positionPanel = addPanel(dlg, "위치");
