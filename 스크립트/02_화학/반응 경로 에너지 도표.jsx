@@ -58,7 +58,7 @@ try {
                 {key: "reactant", label: "반응물 높이", unit: "mm", min: 6, max: 40, step: 0.5, value: 16},
                 {key: "dH", label: "ΔH 크기", unit: "mm", min: 2, max: 25, step: 0.5, value: 8},
                 {key: "ea", label: "봉우리 높이 Ea", unit: "mm", min: 4, max: 30, step: 0.5, value: 14},
-                {panel: "촉매"},
+                {panel: "촉매", foldOff: "catalyst"},
                 {key: "catalyst", check: "촉매 곡선 (파선)", value: false},
                 {key: "catPct", label: "촉매 봉우리", unit: "%", min: 20, max: 90, step: 5, value: 55},
                 {panel: "표시"},
@@ -309,7 +309,7 @@ try {
 
     // ==== 폼 탭 공용 부품 ====
     // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o)
-    // 컨트롤: {panel: "제목", fold: true} 새 패널(fold면 기본으로 접힘) / {key, label, unit, min, max, step, value} 숫자 행 /
+    // 컨트롤: {panel: "제목", fold: true} 새 패널(fold면 기본으로 접힘, foldOff: "키"면 그 체크가 꺼져 있을 때만 접힘) / {key, label, unit, min, max, step, value} 숫자 행 /
     //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운 /
     //         {key, label, text: true, value: "글"} 글 입력
     // '선 두께' 패널(wBody 곡선, wRope 축·점선·화살표)과 '위치' 패널(가로·세로 이동)은 끝에 저절로 붙고,
@@ -346,6 +346,8 @@ try {
                         panel.alignChildren = ["left", "top"];
                         panel.margins = [12, 16, 12, 10];
                         panel.spacing = 4;
+                        // foldOff: "키"면 그 체크가 꺼져 있을 때만 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+                        if (ctl.foldOff) panel.__foldDefault = !o[ctl.foldOff];
                     }
                     checkRow = null;
                 } else if (ctl.check) {

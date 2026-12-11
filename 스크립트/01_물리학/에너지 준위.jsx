@@ -66,7 +66,7 @@ try {
                 {key: "absorb", check: "흡수(위로)", value: false},
                 {key: "headShape", label: "화살촉 모양", items: HEAD_SHAPES, order: [3, 2, 0, 1], value: 3},
                 {key: "headSize", label: "화살촉 크기", unit: "%", min: 30, max: 300, step: 5, value: 100},
-                {panel: "스펙트럼선"},
+                {panel: "스펙트럼선", foldOff: "spectrum"},
                 {key: "spectrum", check: "스펙트럼선", value: false},
                 {key: "stripGap", label: "준위와 띠 간격", unit: "mm", min: 4, max: 30, step: 0.5, value: 14},
                 {key: "stripH", label: "띠 높이", unit: "mm", min: 3, max: 20, step: 0.5, value: 8}
@@ -298,7 +298,7 @@ try {
 
     // ==== 폼 탭 공용 부품 ====
     // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o)
-    // 컨트롤: {panel: "제목", fold: true} 새 패널(fold면 기본으로 접힘) / {key, label, unit, min, max, step, value} 숫자 행 /
+    // 컨트롤: {panel: "제목", fold: true} 새 패널(fold면 기본으로 접힘, foldOff: "키"면 그 체크가 꺼져 있을 때만 접힘) / {key, label, unit, min, max, step, value} 숫자 행 /
     //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운 /
     //         {key, label, text: true, value: "글"} 글 입력
     // '선 두께' 패널(wBody 준위 선, wObj 스펙트럼 띠 겉, wRope 전이 화살표, wGuide 스펙트럼선)과 '위치' 패널(가로·세로 이동)은 끝에 저절로 붙고,
@@ -337,6 +337,8 @@ try {
                         panel.alignChildren = ["left", "top"];
                         panel.margins = [12, 16, 12, 10];
                         panel.spacing = 4;
+                        // foldOff: "키"면 그 체크가 꺼져 있을 때만 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+                        if (ctl.foldOff) panel.__foldDefault = !o[ctl.foldOff];
                     }
                     checkRow = null;
                 } else if (ctl.check) {

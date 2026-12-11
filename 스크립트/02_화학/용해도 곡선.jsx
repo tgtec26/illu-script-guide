@@ -250,6 +250,8 @@ function foldPanel(parent, title, collapsed, key) {
     var nameNoneRadio = nameGroup.add("radiobutton", undefined, "넣지 않음");
 
     var pointPanel = addPanel(dlg, "점");
+    // 찍는 점이 없으면 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+    pointPanel.__foldDefault = !(pointOn[0] || pointOn[1] || pointOn[2] || pointOn[3] || pointOn[4]);
     var pointHeader = pointPanel.add("group");
     pointHeader.alignChildren = ["left", "center"];
     pointHeader.add("group").preferredSize.width = POINT_CHECK_WIDTH;

@@ -613,6 +613,8 @@ function generateCircuit(o) {
     width.set(o.loopW);height.set(o.loopH);scale.set(o.scale);font.set(o.fontSize);num.set(count);parallel.value=o.parallel;start.set(o.branchStart);end.set(o.branchEnd);spacing.set(o.branchGap);meter.value=o.meterOn;meterGap.set(o.meterGap);meterSpan.set(o.meterSpan);inside.value=o.meterInside;xRow.set(dx);yRow.set(dy);refreshLists();loadElement();busy=false;
     ok.onClick=function(){var was=previewOn;previewOn=true;updatePreview();if(!preview){previewOn=was;return;}save();win.close(1);};
     cancel.onClick=function(){win.close(0);};win.onShow=function(){updatePreview();};
+    // 쓰지 않는 병렬 구간·전압계 패널은 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+    branch.__foldDefault=!o.parallel;meterPanel.__foldDefault=!o.meterOn;
     if(typeof bindTabOrder==="function")bindTabOrder(win);
     if(win.show()!==1){clearPreview();try{app.redraw();}catch(e){}}
     function gray(k){var c=new GrayColor();c.gray=k;return c;}

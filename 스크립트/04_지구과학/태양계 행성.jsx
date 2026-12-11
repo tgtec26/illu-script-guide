@@ -134,6 +134,8 @@ try {
     for (var pr = 0; pr < VIEW_PRESETS.length; pr++) presetButtons.push(presetRow.add("button", undefined, VIEW_PRESETS[pr].name));
 
     var anglePanel = addPanel(dlg, "행성 각도 (궤도)");
+    // 궤도 배치가 아니면 궤도 전용 패널은 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+    viewPanel.__foldDefault = anglePanel.__foldDefault = (layout !== 1);
     var angleRows = [];
     var shuffleButton, sameAngleCheck;
     for (var ar = 0; ar < PLANETS.length; ar++) {

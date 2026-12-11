@@ -1639,6 +1639,8 @@ function foldPanel(parent, title, collapsed, key) {
             // 회전축 · 단면
             var turnPanel = page.add("panel", undefined, "회전축 · 단면");
             turnPanel.alignChildren = "fill";
+            // 회전축도 단면도 쓰지 않으면 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+            turnPanel.__foldDefault = !showAxis && sectionMode === 0;
             var axisRow = turnPanel.add("group");
             var axisCheck = axisRow.add("checkbox", undefined, "회전축 (일점쇄선, 축을 도는 화살표)");
             axisCheck.value = showAxis;

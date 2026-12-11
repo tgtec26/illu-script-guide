@@ -759,7 +759,7 @@ try {
 
     // 원소 색 입력줄: 색 패널 하나와 원소마다 한 줄. 처음 값은 원래 본색
     function elementColorControls() {
-        var list = [{panel: "색"}];
+        var list = [{panel: "색", fold: true}];
         for (var i = 0; i < ELEMENT_COLOR_ORDER.length; i++) {
             var pal = ELEMENT_COLOR_ORDER[i];
             list.push({key: ELEMENT_COLOR_KEYS[pal], label: ELEMENT_COLOR_LABELS[pal], color: true, pal: pal, value: rgbToHexString(SPHERE_COLORS[pal][1])});

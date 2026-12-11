@@ -321,7 +321,7 @@ for (const presets of [lib.REACT_PRESETS, lib.GAS_PRESETS]) {
 // 원소 색: 입력줄 7개(색 이름마다), 처음 값은 원래 본색. 웹 sci-illu-web의 colorH·colorC·… 옵션과 같은 이름·뜻
 {
   const controls = lib.elementColorControls();
-  assert.deepStrictEqual(controls[0], {panel: "색"});
+  assert.deepStrictEqual(controls[0], {panel: "색", fold: true});
   assert.deepStrictEqual(controls.slice(1).map((c) => c.key), ["colorH", "colorC", "colorN", "colorO", "colorCl", "colorNa", "colorAg"]);
   for (const c of controls.slice(1)) {
     assert.ok(c.color === true && c.label.length <= 6, `${c.key} label`);
