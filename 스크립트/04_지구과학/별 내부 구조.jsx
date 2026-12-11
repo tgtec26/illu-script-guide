@@ -15,6 +15,7 @@ try {
     - 구에서 세로축을 모서리로 하는 쐐기(wedge)를 잘라낸 절개도
     - 절단 각도 = 쐐기의 벌어진 각 (0° = 온전한 구, 90° = 1/4 절개, 180° = 반구)
     - 회전 = 절개 방향을 세로축 중심으로 회전 (0° = 정면, 90° = 옆, 180° = 뒤)
+    - 절단 위도 = 쐐기를 이 위도부터 북극까지만 잘라냄 (-90° = 극에서 극까지 통째, 0° = 적도 위쪽만)
     - 시점 X/Y/Z 회전은 sphere 스크립트와 같은 방식 (Rx→Ry→Rz)
     - 절단면은 항상 구의 중심을 지나므로 모든 껍질의 단면이 보입니다
   사용법: 정원을 선택한 뒤 실행. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다
@@ -73,6 +74,7 @@ try {
     var shellCount = 6;
     var cutDeg = 180;
     var rotationDeg = 40;
+    var latDeg = -90;
     var axisLineOn = true;
     var contrastK = 15;
     var POSITION_LIMIT_MM = 100;
@@ -86,7 +88,7 @@ try {
     var sourceWasHidden = source !== null ? source.hidden : false;
 
     // 저장된 값을 덮기 전의 값이 R 버튼의 초기값이다
-    var DEFAULTS = {shellCount: shellCount, cutDeg: cutDeg, rotationDeg: rotationDeg, contrastK: contrastK, viewX: viewX, viewY: viewY, viewZ: viewZ, offsetXmm: offsetXmm, offsetYmm: offsetYmm, sizePercent: sizePercent};
+    var DEFAULTS = {shellCount: shellCount, cutDeg: cutDeg, rotationDeg: rotationDeg, latDeg: latDeg, contrastK: contrastK, viewX: viewX, viewY: viewY, viewZ: viewZ, offsetXmm: offsetXmm, offsetYmm: offsetYmm, sizePercent: sizePercent};
     applySavedSettings();
 
     var LABEL_WIDTH = 66;
@@ -104,6 +106,8 @@ try {
     var shellField = addNumberField(optionPanel, "껍질 수", "개", shellCount, 1, 2, 9, DEFAULTS.shellCount);
     var cutField = addNumberField(optionPanel, "절단 각도", "°", cutDeg, 5, 0, 180, DEFAULTS.cutDeg);
     var rotationField = addNumberField(optionPanel, "회전", "°", rotationDeg, 5, -180, 180, DEFAULTS.rotationDeg);
+    var latField = addNumberField(optionPanel, "절단 위도", "°", latDeg, 5, -90, 90, DEFAULTS.latDeg);
+    latField.row.helpTip = "쐐기를 이 위도부터 북극까지만 잘라냅니다. -90°는 극에서 극까지 통째로, 0°는 적도 위쪽만";
     var axisLineCheck = optionPanel.add("checkbox", undefined, "중심 축 선 표시");
     axisLineCheck.value = axisLineOn;
     // 축 선을 감추면 두 절단면이 붙어 보이므로 왼쪽 면을 어둡게 해 대비를 준다
@@ -284,6 +288,8 @@ try {
         var bodyGray = 4 + 36 * sinHalf * sinHalf *
             (Math.max(0, n1[2]) + Math.max(0, n2[2])) / 2;
         var bodyFill = makeGray((f1 || f2) ? bodyGray : 4);
+        // 절단 위도가 -90°보다 크면 쐐기를 그 위도 위쪽만 잘라낸다 (아래 drawLatitudeCut)
+        if (latDeg > -90) return drawLatitudeCut();
 
         var Pp = [axis[0] * radius, axis[1] * radius, axis[2] * radius];
         var Pm = [-Pp[0], -Pp[1], -Pp[2]];
@@ -403,6 +409,233 @@ try {
                     makeGray(Math.min(100, k + (leftIsA ? 0 : contrastK))));
                 strokeOnly(buildPath(group, scalePts(outlineBase, s)), black);
             }
+        }
+
+        // 위도 절단: 쐐기(방위각 psi1~psi2)를 절단 위도보다 위쪽만 잘라낸다. 잘린 자리는 두 경도면(부채꼴)과
+        // 위도면(구 중심이 꼭짓점인 원뿔, 0°면 적도 평면)이 막는다. 화가 순서로 그린다:
+        //   시청자 쪽을 향한 경도면 → 시청자 쪽을 향한 위도면 → 남은 앞쪽 표면.
+        // 시선이 위도면과 경도면을 모두 지나면 위도면이 늘 앞이다(쐐기를 벗어나는 경도면이 시선의 마지막 경계).
+        // 앞쪽 표면은 구의 원판에서 '앞 반구에 있는 잘린 구면'의 투영을 뺀 모양이라 가려질 절단면을 덮고,
+        // 잘린 구면 너머로 아무것도 없는 곳(윤곽이 파인 곳)은 비워 둔다.
+        function drawLatitudeCut() {
+            if (latDeg > 89.99) {
+                drawFullCircle(group, black, makeGray(4));
+                return group;
+            }
+            var lat = latDeg * Math.PI / 180;
+            var sinL = Math.sin(lat);
+            var cosL = Math.cos(lat);
+            var t0 = Math.PI / 2 - lat; // 경도면 테두리 q(t) = R(cos t·축 + sin t·방향): 0 = 북극, t0 = 절단 위도
+            var origin = [0, 0, 0];
+            var i, k;
+
+            function scale3(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+            function add3(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+            // 3D 원호 {C, U, W, t1, sweep}: 점(t) = C + U·cos t + W·sin t
+            function arcAt(arc, t) { return add3(arc.C, add3(scale3(arc.U, Math.cos(t)), scale3(arc.W, Math.sin(t)))); }
+            function arcPts(arc) { return paramArc(arc.C, arc.U, arc.W, arc.t1, arc.sweep); }
+            function subArc(arc, u1, u2) {
+                return {C: arc.C, U: arc.U, W: arc.W, t1: arc.t1 + arc.sweep * u1, sweep: arc.sweep * (u2 - u1)};
+            }
+            function reverseArc(arc) {
+                return {C: arc.C, U: arc.U, W: arc.W, t1: arc.t1 + arc.sweep, sweep: -arc.sweep};
+            }
+            function meridianArc(psi, tFrom, tTo) {
+                return {C: origin, U: scale3(axis, radius), W: scale3(eDir(psi), radius), t1: tFrom, sweep: tTo - tFrom};
+            }
+            function latitudeArc(fromPsi, toPsi) {
+                return {C: scale3(axis, radius * sinL), U: scale3(e0, radius * cosL), W: scale3(e90, radius * cosL),
+                    t1: fromPsi, sweep: toPsi - fromPsi};
+            }
+            function sectorPts(arc) {
+                return joinLoop([segPts(origin, arcAt(arc, arc.t1)), arcPts(arc), segPts(arcAt(arc, arc.t1 + arc.sweep), origin)]);
+            }
+
+            // ---- 경도면 (두 면이 다 보이면 축 선 설정은 통째 쐐기와 같다) ----
+            var faceA = sectorPts(meridianArc(psi1, t0, 0));
+            var faceB = sectorPts(meridianArc(psi2, 0, t0));
+            function mergedPts() {
+                var a = meridianArc(psi1, t0, 0);
+                var b = meridianArc(psi2, 0, t0);
+                return joinLoop([segPts(origin, arcAt(a, t0)), arcPts(a), arcPts(b), segPts(arcAt(b, t0), origin)]);
+            }
+            function drawSplitSectors(outline) {
+                var leftIsA = eA[0] <= eB[0];
+                for (var j = shellCount; j >= 1; j--) {
+                    var s = j / shellCount;
+                    var gray = shellGray(j);
+                    fillOnly(buildPath(group, scalePts(faceA, s)), makeGray(Math.min(100, gray + (leftIsA ? contrastK : 0))));
+                    fillOnly(buildPath(group, scalePts(faceB, s)), makeGray(Math.min(100, gray + (leftIsA ? 0 : contrastK))));
+                    strokeOnly(buildPath(group, scalePts(outline, s)), black);
+                }
+            }
+            if (f1 && f2) {
+                if (cutDeg > 179.99 || !axisLineOn) {
+                    if (!axisLineOn && contrastK > 0) drawSplitSectors(mergedPts());
+                    else drawFaceWithRings(mergedPts());
+                } else {
+                    drawFaceWithRings(faceA);
+                    drawFaceWithRings(faceB);
+                }
+            } else if (f1) {
+                drawFaceWithRings(faceA);
+            } else if (f2) {
+                drawFaceWithRings(faceB);
+            }
+
+            // ---- 위도면: 법선(재료 → 잘린 자리) = cos(위도)·축 − sin(위도)·수평 방향. z가 양수인 방위각 구간만 보인다 ----
+            function coneNz(psi) {
+                return cosL * axis[2] - sinL * (Math.cos(psi) * e0[2] + Math.sin(psi) * e90[2]);
+            }
+            var coneCuts = [psi1, psi2];
+            function addConeCut(psi) {
+                var d = psi - psi1;
+                d -= 2 * Math.PI * Math.floor(d / (2 * Math.PI));
+                if (d > 1e-9 && d < psi2 - psi1 - 1e-9) coneCuts.push(psi1 + d);
+            }
+            var rho = Math.sqrt(e0[2] * e0[2] + e90[2] * e90[2]);
+            if (Math.abs(sinL) * rho > 1e-9) {
+                var c = cosL * axis[2] / (sinL * rho);
+                if (Math.abs(c) < 1) {
+                    var beta = Math.atan2(e90[2], e0[2]);
+                    addConeCut(beta + Math.acos(c));
+                    addConeCut(beta - Math.acos(c));
+                }
+            }
+            coneCuts.sort(function(a, b) { return a - b; });
+            for (i = 0; i + 1 < coneCuts.length; i++) {
+                if (coneNz((coneCuts[i] + coneCuts[i + 1]) / 2) > 1e-4) {
+                    drawFaceWithRings(sectorPts(latitudeArc(coneCuts[i], coneCuts[i + 1])));
+                }
+            }
+
+            // ---- 앞쪽 표면 = 앞 반구 − 잘린 구면 ----
+            // 잘린 구면의 테두리(잘린 구면이 왼쪽): 위도 호 psi1→psi2, 경도 psi2를 따라 북극으로, 경도 psi1을 따라 내려옴.
+            // 앞 반구 경계는 z = −ε로 살짝 넓혀 테두리가 윤곽에 닿기만 하는 경우(시점 0°의 북극 등)를 교차로 세지 않는다
+            var zCut = -radius * 1e-6;
+            var rim = [latitudeArc(psi1, psi2), meridianArc(psi2, t0, 0), meridianArc(psi1, 0, t0)];
+            var halfCut = cutDeg * Math.PI / 360;
+            var rotRad = rotationDeg * Math.PI / 180;
+            function inCutSurface(p) {
+                var r = Math.sqrt(dot(p, p));
+                if (dot(p, axis) / r <= sinL) return false;
+                return Math.abs(normalizeAngle(Math.atan2(dot(p, e90), dot(p, e0)) - rotRad)) < halfCut;
+            }
+            function isFront(arc) { return arcAt(arc, arc.t1 + arc.sweep / 2)[2] > zCut; }
+            function crossingsOf(arc) {
+                var out = [];
+                var len = Math.sqrt(arc.U[2] * arc.U[2] + arc.W[2] * arc.W[2]);
+                if (len < radius * 1e-12) return out;
+                var ratio = (zCut - arc.C[2]) / len;
+                if (Math.abs(ratio) >= 1 - 1e-12) return out;
+                var g = Math.atan2(arc.W[2], arc.U[2]);
+                var roots = [g + Math.acos(ratio), g - Math.acos(ratio)];
+                for (var j = 0; j < 2; j++) {
+                    var a = (roots[j] - arc.t1) * (arc.sweep < 0 ? -1 : 1);
+                    a -= 2 * Math.PI * Math.floor(a / (2 * Math.PI));
+                    var u = a / Math.abs(arc.sweep);
+                    if (u > 1e-9 && u < 1 - 1e-9) out.push(u);
+                }
+                out.sort(function(x, y) { return x - y; });
+                return out;
+            }
+            // 테두리를 교차점에서 자른 조각들. startId: 이 조각이 시작하는 교차점 번호(교차점이 아니면 null)
+            var parts = [];
+            var crossPoints = [];
+            for (k = 0; k < rim.length; k++) {
+                var us = crossingsOf(rim[k]);
+                var prev = 0;
+                for (i = 0; i <= us.length; i++) {
+                    var next = i < us.length ? us[i] : 1;
+                    var startId = null;
+                    if (i > 0) {
+                        startId = crossPoints.length;
+                        crossPoints.push(arcAt(rim[k], rim[k].t1 + rim[k].sweep * prev));
+                    }
+                    parts.push({arc: subArc(rim[k], prev, next), startId: startId});
+                    prev = next;
+                }
+            }
+            var circleArc = {C: origin, U: [radius, 0, 0], W: [0, radius, 0], t1: 0, sweep: 2 * Math.PI};
+            var loops = [];
+            // 한 바퀴 원은 paramArc로 만들면 첫 점과 끝 점이 겹쳐 닫힌 자리에 돌기가 생기므로 네 점 원을 쓴다
+            if (crossPoints.length === 0) {
+                loops.push(closedEllipsePts([radius, 0], [0, radius]));
+                if (isFront(parts[0].arc)) {
+                    var hole = [];
+                    for (i = 0; i < parts.length; i++) hole.push(arcPts(parts[i].arc));
+                    loops.push(joinLoop(hole));
+                }
+            } else {
+                loops = surfaceLoops(parts, crossPoints);
+                if (loops === null) loops = [closedEllipsePts([radius, 0], [0, radius])];
+            }
+            // 앞에 있는 테두리 조각(거꾸로: 표면이 왼쪽)과 잘린 구면 밖의 윤곽 호를 교차점에서 이어 닫힌 고리로
+            function surfaceLoops(pieceParts, points) {
+                var start = 0;
+                while (pieceParts[start].startId === null) start++;
+                var pieces = [];
+                var piece = null;
+                for (var j = 0; j < pieceParts.length; j++) {
+                    var part = pieceParts[(start + j) % pieceParts.length];
+                    if (part.startId !== null) {
+                        piece = {from: part.startId, arcs: []};
+                        pieces.push(piece);
+                    }
+                    piece.arcs.push(part.arc);
+                }
+                var links = [];
+                for (j = 0; j < pieces.length; j++) {
+                    var to = pieces[(j + 1) % pieces.length].from;
+                    if (!isFront(pieces[j].arcs[0])) continue;
+                    var back = [];
+                    for (var m = pieces[j].arcs.length - 1; m >= 0; m--) back.push(reverseArc(pieces[j].arcs[m]));
+                    links.push({from: to, to: pieces[j].from, arcs: back});
+                }
+                var order = [];
+                for (j = 0; j < points.length; j++) order.push({id: j, angle: Math.atan2(points[j][1], points[j][0])});
+                order.sort(function(x, y) { return x.angle - y.angle; });
+                for (j = 0; j < order.length; j++) {
+                    var a = order[j];
+                    var b = order[(j + 1) % order.length];
+                    var sweep = b.angle - a.angle;
+                    if (sweep <= 0) sweep += 2 * Math.PI;
+                    var mid = a.angle + sweep / 2;
+                    if (inCutSurface([Math.cos(mid), Math.sin(mid), 0])) continue;
+                    links.push({from: a.id, to: b.id, arcs: [{C: origin, U: circleArc.U, W: circleArc.W, t1: a.angle, sweep: sweep}]});
+                }
+                var byFrom = {};
+                for (j = 0; j < links.length; j++) {
+                    if (byFrom[links[j].from]) return null;
+                    byFrom[links[j].from] = links[j];
+                }
+                var result = [];
+                for (j = 0; j < links.length; j++) {
+                    if (links[j].used) continue;
+                    var arcs = [];
+                    var link = links[j];
+                    while (link && !link.used) {
+                        link.used = true;
+                        for (var n = 0; n < link.arcs.length; n++) arcs.push(arcPts(link.arcs[n]));
+                        link = byFrom[link.to];
+                    }
+                    if (link !== links[j]) return null;
+                    result.push(joinLoop(arcs));
+                }
+                return result;
+            }
+            var surface;
+            if (loops.length === 1) {
+                surface = stylePath(buildPath(group, loops[0]), black, bodyFill);
+            } else {
+                surface = group.compoundPathItems.add();
+                for (i = 0; i < loops.length; i++) {
+                    var ring = stylePath(buildPath(surface, loops[i]), black, bodyFill);
+                    ring.evenodd = true;
+                }
+            }
+            surface.name = "별의 표면";
+            return group;
         }
 
         if (caseA) {
@@ -646,6 +879,7 @@ try {
         var shells = parseNumber(shellField.input.text);
         var cut = parseNumber(cutField.input.text);
         var rotation = parseNumber(rotationField.input.text);
+        var lat = parseNumber(latField.input.text);
         var contrast = parseNumber(contrastField.input.text);
         var offX = parseNumber(offsetXField.input.text);
         var offY = parseNumber(offsetYField.input.text);
@@ -663,6 +897,10 @@ try {
         }
         if (cut === null || cut < 0 || cut > 180) {
             if (showAlert) alert("절단 각도는 0부터 180 사이로 입력해주세요.");
+            return false;
+        }
+        if (lat === null || lat < -90 || lat > 90) {
+            if (showAlert) alert("절단 위도는 -90부터 90 사이로 입력해주세요.");
             return false;
         }
         if (contrast === null || contrast < 0 || contrast > 50) {
@@ -688,6 +926,7 @@ try {
         shellCount = Math.round(shells);
         cutDeg = cut;
         rotationDeg = rotation;
+        latDeg = lat;
         contrastK = contrast;
         offsetXmm = offX;
         offsetYmm = offY;
@@ -836,8 +1075,8 @@ try {
     }
 
     function saveSettings() {
-        var parts = ["v7", shellCount, cutDeg, rotationDeg, viewX, viewY, viewZ,
-            axisLineOn ? 1 : 0, contrastK, offsetXmm, offsetYmm, sizePercent];
+        var parts = ["v8", shellCount, cutDeg, rotationDeg, viewX, viewY, viewZ,
+            axisLineOn ? 1 : 0, contrastK, offsetXmm, offsetYmm, sizePercent, latDeg];
         try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
     }
 
@@ -846,7 +1085,7 @@ try {
         try { raw = app.preferences.getStringPreference(PREF_KEY); } catch (e) { return; }
         if (!raw) return;
         var p = raw.split("|");
-        var fieldCounts = {v3: 7, v4: 8, v5: 9, v6: 11, v7: 12};
+        var fieldCounts = {v3: 7, v4: 8, v5: 9, v6: 11, v7: 12, v8: 13};
         if (!fieldCounts[p[0]] || p.length !== fieldCounts[p[0]]) return;
 
         var shells = parseInt(p[1], 10);
@@ -862,19 +1101,23 @@ try {
         if (vy >= -180 && vy <= 180) viewY = vy;
         if (vz >= -180 && vz <= 180) viewZ = vz;
         if (p[0] !== "v3" && p.length >= 8) axisLineOn = p[7] === "1";
-        if (p[0] === "v5" || p[0] === "v6" || p[0] === "v7") {
+        if (p[0] === "v5" || p[0] === "v6" || p[0] === "v7" || p[0] === "v8") {
             var contrast = parseFloat(p[8]);
             if (contrast >= 0 && contrast <= 50) contrastK = contrast;
         }
-        if (p[0] === "v6" || p[0] === "v7") {
+        if (p[0] === "v6" || p[0] === "v7" || p[0] === "v8") {
             var offX = parseFloat(p[9]);
             var offY = parseFloat(p[10]);
             if (offX >= -POSITION_LIMIT_MM && offX <= POSITION_LIMIT_MM) offsetXmm = offX;
             if (offY >= -POSITION_LIMIT_MM && offY <= POSITION_LIMIT_MM) offsetYmm = offY;
         }
-        if (p[0] === "v7") {
+        if (p[0] === "v7" || p[0] === "v8") {
             var size = parseNumber(p[11]);
             if (size !== null && size >= 10 && size <= 300) sizePercent = size;
+        }
+        if (p[0] === "v8") {
+            var lat = parseNumber(p[12]);
+            if (lat !== null && lat >= -90 && lat <= 90) latDeg = lat;
         }
     }
 })();

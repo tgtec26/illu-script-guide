@@ -68,8 +68,9 @@ const scaled = run({}, ui => {
     input.text = '175.5'; input.onChange();
     return 1;
 }, true);
-assert.equal(scaled.prefs[KEY].split('|')[0], 'v7');
-assert.equal(scaled.prefs[KEY].split('|').length, 12);
+assert.equal(scaled.prefs[KEY].split('|')[0], 'v8');
+assert.equal(scaled.prefs[KEY].split('|').length, 13);
+assert.equal(scaled.prefs[KEY].split('|')[12], '-90', 'Latitude cut defaults to the full pole-to-pole wedge');
 assert.equal(scaled.prefs[KEY].split('|')[11], '175.5');
 assert.equal(scaled.prefs[KEY + '/frame'], 'v1|50.00|50.00', 'Frame stores original circle, not scaled result');
 assert.equal(scaled.original.removed, true);
