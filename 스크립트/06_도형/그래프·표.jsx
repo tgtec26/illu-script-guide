@@ -13,7 +13,7 @@ try {
 // 그래프·표: 축 눈금·그래프 마커·표·점선 분할선·모델 곡선·원그래프·태양 스펙트럼을 한 창의 탭으로 묶었다.
 // 탭마다 필요한 선택이 다르다 (축 눈금: 사각형, 마커: 꺾은선 패스, 표·점선 분할선·모델 곡선: 축에 나란한 사각형, 원그래프: 원).
 // 선택에 맞지 않는 탭은 흐리게 두고 툴팁에 이유를 적고, 선택이 있는데 어느 탭에도 맞지 않으면 안내만 띄운다. 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
-// 선택이 없으면 축·표·모델·원·복사 탭은 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다 (마커·분할 탭은 고칠 그림이 있어야 한다).
+// 선택이 없으면 축·표·모델·원·복사 탭은 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다 (마커·분할 탭은 고칠 그림이 있어야 한다).
 // 탭 라벨은 창이 옆으로 늘어나지 않도록 한두 글자(축·마커·표·분할·모델·원·복사)로 둔다. 안내 홈페이지의 탭 이름도 같다.
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -159,9 +159,9 @@ try {
         try { app.preferences.setStringPreference(frameKey, ["v1", w.toFixed(2), h.toFixed(2)].join("|")); } catch (e) {}
     }
     // 활성 대지의 가운데 [x, y] (pt)
-    function artboardCenter() {
-        var r = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        return [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+    function viewCenterPoint() {
+        var screenCenter = doc.activeView.centerPoint;
+        return [screenCenter[0], screenCenter[1]];
     }
 
     // 글자 자리를 잡을 때 쓰는 글상자 범위. HancomEQN 글상자는 기준선 아래로 글자 크기의 1.4배나 내려와(Spoqa 0.3배), 그대로 가운데를 맞추면
@@ -243,7 +243,7 @@ function graphBreakMark(value, across, alongX) {
             var doc = app.activeDocument;
             var sel = doc.selection;
 
-            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 대지 가운데에 놓는다
+            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 화면 가운데에 놓는다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 80, h: 60};
             var rect = null;
@@ -267,7 +267,7 @@ function graphBreakMark(value, across, alongX) {
                 bounds = rect.geometricBounds;
             } else {
                 var frame = loadFrame(FRAME_KEY, DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-                var boardCenter = artboardCenter();
+                var boardCenter = viewCenterPoint();
                 bounds = [boardCenter[0] - frame.w * mmToPt / 2, boardCenter[1] + frame.h * mmToPt / 2,
                     boardCenter[0] + frame.w * mmToPt / 2, boardCenter[1] - frame.h * mmToPt / 2];
             }
@@ -1702,7 +1702,7 @@ function fitLinkedSizes(sizes, flags, required) {
             var SIZE_MAX_MM = 120;
 
             var doc = app.activeDocument;
-            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 대지 가운데에 놓는다
+            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 화면 가운데에 놓는다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 80, h: 60};
             var source = null;
@@ -1721,7 +1721,7 @@ function fitLinkedSizes(sizes, flags, required) {
                 var frame = loadFrame(FRAME_KEY, DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
                 tableWidthMm = Math.min(Math.max(frame.w, SIZE_MIN_MM), SIZE_MAX_MM * MAX_COLS);
                 tableHeightMm = Math.min(Math.max(frame.h, SIZE_MIN_MM), SIZE_MAX_MM * MAX_ROWS);
-                var boardCenter = artboardCenter();
+                var boardCenter = viewCenterPoint();
                 tableLeft = boardCenter[0] - tableWidthMm * MM_TO_PT / 2;
                 tableTop = boardCenter[1] + tableHeightMm * MM_TO_PT / 2;
             }
@@ -2933,7 +2933,7 @@ function fitLinkedSizes(sizes, flags, required) {
             }
 
             var doc = app.activeDocument;
-            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 대지 가운데에 놓는다
+            // 선택이 없으면 마지막에 쓴 틀(없으면 기본 크기)을 화면 가운데에 놓는다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 80, h: 60};
             var rect = null;
@@ -2949,7 +2949,7 @@ function fitLinkedSizes(sizes, flags, required) {
                 if (boxWidth <= 0 || boxHeight <= 0) return "너비와 높이가 0보다 큰 사각형을 선택해주세요.";
             } else {
                 var frame = loadFrame(FRAME_KEY, DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-                var boardCenter = artboardCenter();
+                var boardCenter = viewCenterPoint();
                 boxWidth = frame.w * MM;
                 boxHeight = frame.h * MM;
                 boxLeft = boardCenter[0] - boxWidth / 2;
@@ -3537,7 +3537,7 @@ function fitLinkedSizes(sizes, flags, required) {
 
             var doc = app.activeDocument;
             var OUTER_RANGE_MM = [5, 500];
-            // 선택이 없으면 마지막에 쓴 지름(없으면 기본 크기)의 원을 대지 가운데에 놓는다
+            // 선택이 없으면 마지막에 쓴 지름(없으면 기본 크기)의 원을 화면 가운데에 놓는다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 50, h: 50};
             var source = null;
@@ -3552,7 +3552,7 @@ function fitLinkedSizes(sizes, flags, required) {
                 outerMm = (sourceBounds[2] - sourceBounds[0]) / MM_TO_PT;   // 손대기 전에는 원 지름 그대로 (반올림 없음)
                 selectedDiameterMm = outerMm;
             } else {
-                baseCenter = artboardCenter();
+                baseCenter = viewCenterPoint();
                 outerMm = Math.min(Math.max(loadFrame(FRAME_KEY, DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h).w, OUTER_RANGE_MM[0]), OUTER_RANGE_MM[1]);
             }
             var outerR = outerMm * MM_TO_PT / 2;
@@ -4711,7 +4711,7 @@ function fitLinkedSizes(sizes, flags, required) {
             var RANGE_GAP_MM = 2;           // 파장 영역 화살표와 위쪽 글자 사이
 
             var doc = app.activeDocument;
-            // 선택한 사각형이 그래프 영역이다. 선택이 없으면 rect === null이고 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다
+            // 선택한 사각형이 그래프 영역이다. 선택이 없으면 rect === null이고 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 80, h: 50};
             var rect = null;
@@ -4720,7 +4720,7 @@ function fitLinkedSizes(sizes, flags, required) {
                 if (rect === null) return "가로·세로 변이 축에 나란한 사각형 하나를 선택해주세요 (그 사각형이 그래프 영역이 됩니다).";
             }
             var rectWasHidden = rect !== null && rect.hidden;
-            var boardCenter = artboardCenter();
+            var boardCenter = viewCenterPoint();
             var centerX = boardCenter[0];
             var centerY = boardCenter[1];
 

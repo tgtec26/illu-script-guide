@@ -2163,9 +2163,9 @@ function foldPanel(parent, title, collapsed, key) {
             var bonds = geometry.bonds;
             var frames = isPyramid ? [] : cellEdgeSegments(span);
             var bounds = projectedBounds(sites, span, edge, !isPyramid && options.showCell);
-            var artboard = documentRef.artboards[documentRef.artboards.getActiveArtboardIndex()].artboardRect;
-            var ox = (artboard[0] + artboard[2]) / 2 - (bounds[0] + bounds[2]) / 2;
-            var oy = (artboard[1] + artboard[3]) / 2 - (bounds[1] + bounds[3]) / 2;
+            var screenCenter = documentRef.activeView.centerPoint;
+            var ox = screenCenter[0] - (bounds[0] + bounds[2]) / 2;
+            var oy = screenCenter[1] - (bounds[1] + bounds[3]) / 2;
             var centerDepth = 0;
             for (var depthIndex = 0; depthIndex < sites.length; depthIndex++) {
                 centerDepth += viewDepth(sites[depthIndex].p);
@@ -2675,9 +2675,9 @@ function foldPanel(parent, title, collapsed, key) {
                 options.interlayer
             );
             var bounds = geometryProjectedBounds(geometry, scale);
-            var artboard = documentRef.artboards[documentRef.artboards.getActiveArtboardIndex()].artboardRect;
-            var artCenterX = (artboard[0] + artboard[2]) / 2;
-            var artCenterY = (artboard[1] + artboard[3]) / 2;
+            var screenCenter = documentRef.activeView.centerPoint;
+            var artCenterX = screenCenter[0];
+            var artCenterY = screenCenter[1];
             var projectedCenterX = (bounds[0] + bounds[2]) / 2;
             var projectedCenterY = (bounds[1] + bounds[3]) / 2;
             var ox = artCenterX - projectedCenterX;

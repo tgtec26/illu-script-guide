@@ -10,7 +10,7 @@ try {
 } catch (e) {}
 
 // 빛 번짐: 선택한 정원을 중심으로 사방으로 갈라지는 빛줄기·후광을 만든다 (별, 광원, 폭발 표현)
-// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)의 원을 기준으로 대지 가운데에 그린다
+// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)의 원을 기준으로 화면 가운데에 그린다
 (function() {
     if (app.documents.length === 0) {
         alert("문서를 열어주세요.");
@@ -46,11 +46,11 @@ try {
         centerY = (bounds[1] + bounds[3]) / 2;
         radius = width / 2;
     } else {
-        // 선택이 없으면 기억한 지름의 원을 대지 가운데에 둔 것으로 본다
+        // 선택이 없으면 기억한 지름의 원을 화면 가운데에 둔 것으로 본다
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var rect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (rect[0] + rect[2]) / 2;
-        centerY = (rect[1] + rect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
         radius = frame.w * MM_TO_PT / 2;
     }
     var POSITION_LIMIT_MM = 100;

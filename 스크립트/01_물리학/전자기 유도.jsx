@@ -97,9 +97,9 @@ try {
     };
 
     var doc = app.activeDocument;
-    var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    var centerX = (artboardRect[0] + artboardRect[2]) / 2;
-    var centerY = (artboardRect[1] + artboardRect[3]) / 2;
+    var screenCenter = doc.activeView.centerPoint;
+    var centerX = screenCenter[0];
+    var centerY = screenCenter[1];
 
     var options = {pole: 0, magnetY: 0, turns: 20, wire: 0.3, shade: 62, needle: 0, offsetX: 0, offsetY: 0, previewOn: true};
     // 저장된 값을 덮기 전의 값이 R 버튼의 초기값이다
@@ -209,7 +209,7 @@ try {
     // -------------------------------------------------------
     // 템플릿 불러오기
     // -------------------------------------------------------
-    // 템플릿 문서를 열어 보이는 레이어의 개체를 쌓임 순서대로 그룹에 복제하고 닫는다. 그룹은 대지 가운데(+ 위치 옵션)에 둔다
+    // 템플릿 문서를 열어 보이는 레이어의 개체를 쌓임 순서대로 그룹에 복제하고 닫는다. 그룹은 화면 가운데(+ 위치 옵션)에 둔다
     function loadTemplate() {
         var file = new File(new File($.fileName).parent.fsName + "/" + TEMPLATE_NAME);
         if (!file.exists) {

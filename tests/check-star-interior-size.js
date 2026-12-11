@@ -29,7 +29,7 @@ function run(saved, show, selected = false) {
         return g;
     }
     const doc = {selection:selected ? [original] : [], documentColorSpace:'CMYK', activeLayer:{groupItems:{add:group}},
-        artboards:{getActiveArtboardIndex(){ return 0; }, 0:{artboardRect:[-200, 200, 200, -200]}}};
+        activeView:{centerPoint:[0, 0]}};
     function row(label) {
         const heading = controls.find(c => c.type === 'statictext' && c.text.split(' (')[0].replace(/:$/, '') === label);
         assert(heading, label + ' row exists');

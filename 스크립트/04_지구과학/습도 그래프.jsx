@@ -13,7 +13,7 @@ try {
 // 습도 그래프: 포화 수증기량 곡선과 하루 동안의 기온·상대 습도·이슬점 변화를 한 창의 탭으로 묶었다.
 // 두 탭은 서로 다른 그림이라 옵션을 공유하지 않는다. 크기·위치·보조선과 눈금 옵션은 탭마다 따로 저장한다.
 // 사각형을 선택하고 실행하면 그 사각형의 왼쪽 위 모서리와 크기를 그래프 영역으로 쓰고(사각형은 확인 때 지운다),
-// 선택이 없으면 대지 가운데에 기본 크기로 그린다.
+// 선택이 없으면 화면 가운데에 기본 크기로 그린다.
 //
 // [포화 수증기량] X축은 기온 0~35 ℃(눈금 5 간격), Y축은 수증기량 0~40 g/kg(눈금 10 간격, 또는 5 ℃ 간격의 포화 수증기량).
 //   곡선 값: 물의 포화 증기압 es(T)는 Wagner & Pruss (2002, J. Phys. Chem. Ref. Data 31, 387) 식으로 구한다.
@@ -945,14 +945,14 @@ try {
         ];
     }
 
-    // 그래프 왼쪽 위 기준점 [x, y](pt). 사각형이 있으면 사각형 모서리, 없으면 대지 가운데에서 주어진 크기로
+    // 그래프 왼쪽 위 기준점 [x, y](pt). 사각형이 있으면 사각형 모서리, 없으면 화면 가운데에서 주어진 크기로
     function graphOrigin(widthMm, heightMm) {
         if (rect !== null) {
             var rb = rect.geometricBounds;
             return [rb[0], rb[1]];
         }
-        var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        return [(ab[0] + ab[2]) / 2 - widthMm * MM_TO_PT / 2, (ab[1] + ab[3]) / 2 + heightMm * MM_TO_PT / 2];
+        var screenCenter = doc.activeView.centerPoint;
+        return [screenCenter[0] - widthMm * MM_TO_PT / 2, screenCenter[1] + heightMm * MM_TO_PT / 2];
     }
 
     function setOriginalHidden(hidden) {

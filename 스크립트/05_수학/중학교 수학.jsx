@@ -13,7 +13,7 @@ try {
 var SCRIPT_KEY = "MiddleMath";
 
 // 중학교 수학: 도형 표기·수직선·좌표평면·통계·작도·전개도·원의 성질·색칠한 부분·도형 문제·실생활 그래프·수형도를 한 창의 탭으로 묶었다.
-// 탭마다 필요한 선택이 다르다 (표기: 직선 패스, 작도: 선분·각·삼각형, 원: 원 패스 — 선택이 없으면 마지막에 쓴 지름(없으면 40mm)의 원을 대지 가운데에 새로 그린다, 나머지는 선택 없음).
+// 탭마다 필요한 선택이 다르다 (표기: 직선 패스, 작도: 선분·각·삼각형, 원: 원 패스 — 선택이 없으면 마지막에 쓴 지름(없으면 40mm)의 원을 화면 가운데에 새로 그린다, 나머지는 선택 없음).
 // 선택에 맞지 않는 탭은 흐리게 두고 툴팁에 이유를 적는다. 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
 // 선 두께는 평가원 수능 그림 측정값에 맞춘 과학 기준(축 0.4pt, 메인 0.8pt, 보조 0.3pt)이다.
 (function() {
@@ -7316,7 +7316,7 @@ var SCRIPT_KEY = "MiddleMath";
         __memo.close();
     } catch (e) {}
     
-    // 원의 성질: 선택한 원(선택이 없으면 마지막에 쓴 지름, 없으면 40mm의 원을 대지 가운데에 새로 그린다) 위의 점 A·B·P·T를 각도(오른쪽 0°, 반시계)로 정하고
+    // 원의 성질: 선택한 원(선택이 없으면 마지막에 쓴 지름, 없으면 40mm의 원을 화면 가운데에 새로 그린다) 위의 점 A·B·P·T를 각도(오른쪽 0°, 반시계)로 정하고
     // 현 AB, 반지름 OA·OB, 원주각 ∠APB, 중심각·원주각 표시와 각도 값, 중심에서 현에 내린 수선 OM(직각 표시),
     // 부채꼴 AOB(A에서 반시계로 B까지), T에서의 접선(직각 표시), 원 밖의 점 Q에서 그은 두 접선 QC·QD,
     // 내접 사각형 ABCD(마주 보는 두 각), 접선과 현 TA가 이루는 각과 원주각 ∠TPA를 골라 그린다.
@@ -7350,7 +7350,7 @@ var SCRIPT_KEY = "MiddleMath";
 
             var doc = app.activeDocument;
 
-            // 선택이 비면 마지막에 쓴 지름(없으면 기본 지름)의 원을 대지 가운데에 새로 그린다. 원 패스는 미리보기를 처음 그릴 때 만든다
+            // 선택이 비면 마지막에 쓴 지름(없으면 기본 지름)의 원을 화면 가운데에 새로 그린다. 원 패스는 미리보기를 처음 그릴 때 만든다
             var FRAME_KEY = PREF_KEY + "/frame";
             var DEFAULT_FRAME_MM = {w: 40, h: 40};
             var target = null;
@@ -7369,8 +7369,8 @@ var SCRIPT_KEY = "MiddleMath";
             } else {
                 generated = true;
                 var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-                var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-                center = [(artboardRect[0] + artboardRect[2]) / 2, (artboardRect[1] + artboardRect[3]) / 2];
+                var screenCenter = doc.activeView.centerPoint;
+                center = [screenCenter[0], screenCenter[1]];
                 radius = frame.w * MM_TO_PT / 2;
             }
 

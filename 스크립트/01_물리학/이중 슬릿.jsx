@@ -11,7 +11,7 @@ try {
 } catch (e) {}
 
 // 선택한 사각형을 이중 슬릿(영의 실험) 간섭무늬가 맺힌 스크린으로 바꾼다.
-//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 //   - 밝은 무늬(보강 간섭)와 어두운 무늬(상쇄 간섭)가 긴 변을 따라 번갈아 놓이고, 밝기는 cos² 곡선을 K 그라데이션으로 그린다.
 //   - 무늬 간격 Δx = λL/d (파장 λ, 슬릿–스크린 거리 L, 슬릿 간격 d). 그림에서는 Δx = 사각형 길이 ÷ (무늬 수 ÷ 2)로
 //     정해지므로 λ·L·d는 따로 받지 않는다. 광원–슬릿 거리는 무늬 위치와 무관하다.
@@ -71,11 +71,11 @@ try {
         widthMm = Math.round(rectWidthMm * 10) / 10;
         heightMm = Math.round(rectHeightMm * 10) / 10;
     } else {
-        // 선택이 없으면 기억한 틀 크기로 대지 가운데에 그린다
+        // 선택이 없으면 기억한 틀 크기로 화면 가운데에 그린다
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
         widthMm = clamp(Math.round(frame.w * 10) / 10, SIZE_RANGE[0], SIZE_RANGE[1]);
         heightMm = clamp(Math.round(frame.h * 10) / 10, SIZE_RANGE[0], SIZE_RANGE[1]);
     }

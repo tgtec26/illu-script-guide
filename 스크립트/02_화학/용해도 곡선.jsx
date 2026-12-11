@@ -18,7 +18,7 @@ function foldPanel(parent, title, collapsed, key) {
 
 // 용해도 곡선 그래프를 그린다.
 // 사각형을 선택하고 실행하면 그 사각형의 왼쪽 위 모서리와 크기를 그래프 영역으로 쓰고(사각형은 확인 때 지운다),
-// 선택이 없으면 대지 가운데에 기본 크기로 그린다.
+// 선택이 없으면 화면 가운데에 기본 크기로 그린다.
 // X축은 온도 0~100 ℃, Y축은 용해도 0~160 g/물 100 g (눈금 20 간격, 보조선은 20 또는 10 간격).
 // 곡선 값은 CRC Handbook·Lange's Handbook 계열 값을 정리한 Wikipedia "Solubility table"의 측정점이다.
 // 측정점이 없는 온도는 측정점 사이를 곡선으로 이은 것이고, 측정 범위 밖으로는 곡선을 늘이지 않는다.
@@ -168,7 +168,7 @@ function foldPanel(parent, title, collapsed, key) {
         if (pointSat[z]) pointV[z] = saturatedValue(pointSub[z], pointT[z]);
     }
 
-    // 그래프 왼쪽 위 기준점(pt). 사각형이 있으면 사각형 모서리, 없으면 대지 가운데에서 기본 크기로
+    // 그래프 왼쪽 위 기준점(pt). 사각형이 있으면 사각형 모서리, 없으면 화면 가운데에서 기본 크기로
     var originLeft, originTop;
     if (rect !== null) {
         var rb = rect.geometricBounds;
@@ -179,9 +179,9 @@ function foldPanel(parent, title, collapsed, key) {
         DEFAULTS.widthMm = widthMm;
         DEFAULTS.heightMm = heightMm;
     } else {
-        var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        originLeft = (ab[0] + ab[2]) / 2 - widthMm * MM_TO_PT / 2;
-        originTop = (ab[1] + ab[3]) / 2 + heightMm * MM_TO_PT / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        originLeft = screenCenter[0] - widthMm * MM_TO_PT / 2;
+        originTop = screenCenter[1] + heightMm * MM_TO_PT / 2;
     }
 
     var previewGroup = null;

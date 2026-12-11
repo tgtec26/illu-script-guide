@@ -4,7 +4,7 @@
                선택한 사각형 안에 그린다. 모양은 원본 그대로이고 크기와 세 면의 K값(10 단위), 선 표시만 조절한다.
                외곽선은 크기를 바꿔도 0.3pt를 지킨다.
   사용법: 구름이 들어갈 사각형 하나를 선택한 뒤 실행. 확인하면 원본 사각형은 지워진다.
-         선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+         선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
   구름 모양 데이터: Object_Cloud_library.jsxinc (같은 폴더). 다시 만들려면 tools/cloud-library 참고
 */
 
@@ -88,14 +88,14 @@ try {
     var DEFAULTS = {cloudK: cloudK, shadow1K: shadow1K, shadow2K: shadow2K};
     applySavedSettings();
 
-    // 선택이 없으면 기억한 틀 크기의 사각형을 대지 가운데에 둔 것으로 본다
+    // 선택이 없으면 기억한 틀 크기의 사각형을 화면 가운데에 둔 것으로 본다
     if (box === null) {
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
         var frameW = Math.max(1, frame.w) * MM_TO_PT;
         var frameH = Math.max(1, frame.h) * MM_TO_PT;
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        var frameCenterX = (artboardRect[0] + artboardRect[2]) / 2;
-        var frameCenterY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        var frameCenterX = screenCenter[0];
+        var frameCenterY = screenCenter[1];
         box = {left: frameCenterX - frameW / 2, top: frameCenterY + frameH / 2,
             right: frameCenterX + frameW / 2, bottom: frameCenterY - frameH / 2};
     }

@@ -11,7 +11,7 @@ try {
 
 // 원 입체: 선택한 원을 기준으로 원기둥·원뿔·구를 만드는 세 스크립트를 한 창의 탭으로 묶었다.
 // 세 탭 모두 가로·세로가 같은 원 패스 하나를 선택하거나 선택을 비워 둔다. 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
-// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
 
@@ -44,7 +44,7 @@ try {
         try { app.preferences.setStringPreference(FRAME_KEY, ["v1", w.toFixed(2), h.toFixed(2)].join("|")); } catch (e) {}
     }
 
-    // 선택이 비어 있으면 기억한 틀(없으면 기본 크기)의 원을 활성 대지 가운데에 만들어 선택한다.
+    // 선택이 비어 있으면 기억한 틀(없으면 기본 크기)의 원을 화면 가운데에 만들어 선택한다.
     // 세 탭은 이 원을 선택한 원처럼 쓰고, 확인하면 원본으로 지워지고 취소하면 아래에서 지운다.
     // 선택이 있으면 확인 때 저장할 지름(mm)만 읽어 둔다. 원이 아니면 null이라 저장하지 않는다.
     var frameCircle = null;
@@ -53,9 +53,9 @@ try {
         try {
             var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
             var frameDiameter = frame.w * FRAME_PT_PER_MM;
-            var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-            var frameCenterX = (artboardRect[0] + artboardRect[2]) / 2;
-            var frameCenterY = (artboardRect[1] + artboardRect[3]) / 2;
+            var screenCenter = doc.activeView.centerPoint;
+            var frameCenterX = screenCenter[0];
+            var frameCenterY = screenCenter[1];
             frameCircle = doc.pathItems.ellipse(frameCenterY + frameDiameter / 2, frameCenterX - frameDiameter / 2, frameDiameter, frameDiameter);
             frameCircle.filled = false;
             frameCircle.stroked = true;

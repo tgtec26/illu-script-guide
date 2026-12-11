@@ -592,7 +592,7 @@ function generateCircuit(o) {
         var g=generateCircuit(o);status.text=g.error;status.helpTip=g.error;
         if(g.error||!previewOn){clearPreview();try{app.redraw();}catch(e){}return;}
         clearPreview();preview=doc.activeLayer.groupItems.add();preview.name="전기 회로도";
-        try{drawCircuit(preview,g);var board=doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;var b=preview.visibleBounds;
+        try{drawCircuit(preview,g);var c0=doc.activeView.centerPoint,board=[c0[0],c0[1],c0[0],c0[1]];var b=preview.visibleBounds;
             preview.translate((board[0]+board[2]-b[0]-b[2])/2+dx*MM,(board[1]+board[3]-b[1]-b[3])/2+dy*MM);posX=dx;posY=dy;app.redraw();
         }catch(e){clearPreview();status.text="그리기 오류: "+e;}
     }

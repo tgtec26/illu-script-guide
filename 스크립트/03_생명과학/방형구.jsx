@@ -9,7 +9,7 @@ try {
     __memo.close();
 } catch (e) {}
 
-// 정사각형을 선택하면 그 크기·자리에 방형구를 그린다. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+// 정사각형을 선택하면 그 크기·자리에 방형구를 그린다. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 (function() {
     if (app.documents.length === 0) {
         alert("문서를 열어주세요.");
@@ -33,9 +33,9 @@ try {
         (currentSelection.typename !== "TextRange" && currentSelection.length === 0);
     if (selectionIsEmpty) {
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        var centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        var centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        var centerX = screenCenter[0];
+        var centerY = screenCenter[1];
         var half = frame.w * MM / 2;
         guideBounds = [centerX - half, centerY + half, centerX + half, centerY - half];
         guideSideMM = frame.w;

@@ -17,7 +17,7 @@ try {
     - 회전 = 절개 방향을 세로축 중심으로 회전 (0° = 정면, 90° = 옆, 180° = 뒤)
     - 시점 X/Y/Z 회전은 sphere 스크립트와 같은 방식 (Rx→Ry→Rz)
     - 절단면은 항상 구의 중심을 지나므로 모든 껍질의 단면이 보입니다
-  사용법: 정원을 선택한 뒤 실행. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다
+  사용법: 정원을 선택한 뒤 실행. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다
 */
 
 (function() {
@@ -38,15 +38,15 @@ try {
     var DEFAULT_FRAME_MM = {w: 50, h: 50};   // 선택이 없고 기억한 틀도 없을 때의 원 지름
     var MM_TO_PT = 2.834645669;
 
-    // 원을 선택하면 그 크기·가운데를 쓴다. 선택이 없으면 지난번 지름으로 대지 가운데에 만든다
+    // 원을 선택하면 그 크기·가운데를 쓴다. 선택이 없으면 지난번 지름으로 화면 가운데에 만든다
     var source = null;
     var diameter, centerX, centerY;
     if (isEmptySelection(doc.selection)) {
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var board = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
+        var screenCenter = doc.activeView.centerPoint;
         diameter = frame.w * MM_TO_PT;
-        centerX = (board[0] + board[2]) / 2;
-        centerY = (board[1] + board[3]) / 2;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
     } else {
         source = getSelectedCircle(doc.selection);
         if (source === null) {

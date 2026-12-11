@@ -107,7 +107,7 @@ function mapLabelBox(x, y, width, height, angle, pad) {
     var initial = worldMapOptions(defaults);
     var settings = worldMapOptions(defaults), selected = doc.selection;
     var artboard = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    var x0 = (artboard[0] + artboard[2]) / 2, y0 = (artboard[1] + artboard[3]) / 2;
+    var screenCenter = doc.activeView.centerPoint, x0 = screenCenter[0], y0 = screenCenter[1];
     var xLimit = Math.ceil((artboard[2] - artboard[0]) / MM / 2);
     var yLimit = Math.ceil((artboard[1] - artboard[3]) / MM / 2);
     var dx = 0, dy = 0, enabled = true, accepted = false, result = null, built = "", lastX = 0, lastY = 0;
@@ -349,7 +349,7 @@ function mapLabelBox(x, y, width, height, angle, pad) {
     var win = new Window("dialog", isKorea ? "한반도 주변 지도" : "세계지도");
     win.orientation = "column"; win.alignChildren = "fill";
     var crop = win.add("panel", undefined, "크롭 범위");
-    var pos = win.add("panel", undefined, "대지 중심에서 이동");
+    var pos = win.add("panel", undefined, "화면 중심에서 이동");
     var map = crop.add("group"); map.preferredSize = [272, 150]; map.alignment = "center";
     var controls = {}, drag = null;
     function redrawMap() { map.notify("onDraw"); }
@@ -386,8 +386,8 @@ function mapLabelBox(x, y, width, height, angle, pad) {
     option("zoom", "줌", "세계지도의 표시 배율");
     option("longitude", "중심 경도", "경도 (°), 서경은 음수");
     option("latitude", "중심 위도", "위도 (°), 남위는 음수");
-    numeric(pos, "가로", dx, [-xLimit, xLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dx = n; }, 0);
-    numeric(pos, "세로", dy, [-yLimit, yLimit], "대지 중심에서 이동 (mm)", preview, function (n) { dy = n; }, 0);
+    numeric(pos, "가로", dx, [-xLimit, xLimit], "화면 중심에서 이동 (mm)", preview, function (n) { dx = n; }, 0);
+    numeric(pos, "세로", dy, [-yLimit, yLimit], "화면 중심에서 이동 (mm)", preview, function (n) { dy = n; }, 0);
     function viewBox() {
         var width = map.size[0] - 2, height = map.size[1] - 2;
         var ratio = Math.min(width / settings.width, height / settings.height);

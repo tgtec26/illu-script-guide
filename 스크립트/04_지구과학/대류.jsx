@@ -22,7 +22,7 @@ try {
 //   - 고리는 둥근 사각형을 네 변으로 끊은 선이고, 조각 끝에 화살촉을 단다. 끊는 곳은 변의 곧은 부분에서 고른다
 //     (끊김 위치 0%는 모서리를 막 돈 곳, 50%는 변 가운데). 곡선 위에서 끊으면 화살촉이 비틀려 보인다.
 //   - 가열 표시: 가열하는 곳 아래에 짧은 위쪽 화살표 세 개와 '가열'.
-// 선택이 없으면 마지막에 쓴 비커 크기(없으면 기본 크기)로 활성 대지 가운데에 비커를 그린다.
+// 선택이 없으면 마지막에 쓴 비커 크기(없으면 기본 크기)로 화면 가운데에 비커를 그린다.
 // 결과는 선택한 개체와 따로 된 그룹 하나.
 
 (function() {
@@ -74,12 +74,12 @@ try {
     var doc = app.activeDocument;
     var noSelection = !doc.selection || doc.selection.length === 0;
     if (!noSelection && doc.selection.length !== 1) {
-        alert("대류를 그릴 용기(비커·사각형 등) 하나를 선택해주세요.\n(선택하지 않으면 마지막에 쓴 크기의 비커를 대지 가운데에 그립니다.)");
+        alert("대류를 그릴 용기(비커·사각형 등) 하나를 선택해주세요.\n(선택하지 않으면 마지막에 쓴 크기의 비커를 화면 가운데에 그립니다.)");
         return;
     }
     var target = noSelection ? null : doc.selection[0];
     var bounds, center, widthMm, heightMm;
-    // 사각형이면 비커로 바꾼다. 선택이 없으면 기억한 크기의 비커를 대지 가운데에 그린다
+    // 사각형이면 비커로 바꾼다. 선택이 없으면 기억한 크기의 비커를 화면 가운데에 그린다
     var rect = getSelectedRectangle(doc.selection);
     var rectWasHidden = rect !== null ? rect.hidden : false;
     var beakerMode = rect !== null || noSelection;
@@ -92,8 +92,8 @@ try {
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
         widthMm = clamp(frame.w, SIZE_RANGE[0], SIZE_RANGE[1]);
         heightMm = clamp(frame.h, SIZE_RANGE[0], SIZE_RANGE[1]);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        center = [(artboardRect[0] + artboardRect[2]) / 2, (artboardRect[1] + artboardRect[3]) / 2];
+        var screenCenter = doc.activeView.centerPoint;
+        center = [screenCenter[0], screenCenter[1]];
         bounds = [center[0] - widthMm * MM / 2, center[1] + heightMm * MM / 2, center[0] + widthMm * MM / 2, center[1] - heightMm * MM / 2];
     }
     var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);

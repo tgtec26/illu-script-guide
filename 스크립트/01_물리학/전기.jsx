@@ -11,7 +11,7 @@ try {
 
 // 전기: 회로 기호 삽입·코일 감긴 도선·에너지 흐름 화살표를 한 창의 탭으로 묶었다.
 // 탭마다 필요한 선택이 다르다 (회로 기호: 앵커 2개 직선, 코일 도선: 사각형, 에너지 흐름: 앵커 4개 사각형).
-// 코일 도선·에너지 흐름은 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+// 코일 도선·에너지 흐름은 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 // 선택에 맞지 않는 탭은 흐리게 두고 툴팁에 이유를 적는다. 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -132,7 +132,7 @@ try {
     if (result !== 1) engine.clearPreview();
     try { app.redraw(); } catch (redrawError) {}
 
-    // ==== 틀(사각형) 도우미: 선택이 없으면 지난번 틀 크기로 대지 가운데에 그린다 ====
+    // ==== 틀(사각형) 도우미: 선택이 없으면 지난번 틀 크기로 화면 가운데에 그린다 ====
     function isEmptySelection(selection) {
         return !selection || (selection.typename !== "TextRange" && selection.length === 0);
     }
@@ -153,11 +153,11 @@ try {
         try { app.preferences.setStringPreference(key, ["v1", w.toFixed(2), h.toFixed(2)].join("|")); } catch (e) {}
     }
 
-    // 활성 대지 가운데에 가로 widthPt, 세로 heightPt인 사각형의 [left, top, right, bottom]
+    // 화면 가운데에 가로 widthPt, 세로 heightPt인 사각형의 [left, top, right, bottom]
     function centeredBounds(doc, widthPt, heightPt) {
-        var board = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        var cx = (board[0] + board[2]) / 2;
-        var cy = (board[1] + board[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        var cx = screenCenter[0];
+        var cy = screenCenter[1];
         return [cx - widthPt / 2, cy + heightPt / 2, cx + widthPt / 2, cy - heightPt / 2];
     }
 
@@ -709,7 +709,7 @@ try {
 
             var doc = app.activeDocument;
             var sel = doc.selection;
-            // 사각형을 선택하면 그 크기·가운데를 쓴다. 선택이 없으면 지난번 틀 크기로 대지 가운데에 만든다
+            // 사각형을 선택하면 그 크기·가운데를 쓴다. 선택이 없으면 지난번 틀 크기로 화면 가운데에 만든다
             var rect = null;
             var bounds; // [left, top, right, bottom]
             if (isEmptySelection(sel)) {
@@ -1258,7 +1258,7 @@ try {
             if (doc.activeLayer.locked || !doc.activeLayer.visible) return "현재 레이어가 잠겨 있거나 숨겨져 있습니다. 편집할 수 있는 레이어를 선택한 뒤 실행해주세요.";
 
             var sel = doc.selection;
-            // 사각형을 선택하면 그 크기·위치를 쓴다. 선택이 없으면 지난번 틀 크기로 대지 가운데에 만든다
+            // 사각형을 선택하면 그 크기·위치를 쓴다. 선택이 없으면 지난번 틀 크기로 화면 가운데에 만든다
             var sourceRect = null;
             if (!isEmptySelection(sel)) {
                 if (sel.length !== 1 || sel[0].typename !== "PathItem" || sel[0].pathPoints.length !== 4) return "상자가 될 사각형 하나를 선택하거나 선택을 비워주세요. 사각형 폭이 화살표 전체 폭이 됩니다.";

@@ -14,7 +14,7 @@ try {
 
 // 선택한 가로 사각형을 스펙트럼 띠로 바꾼다. 연속 스펙트럼 · 선 방출 스펙트럼 · 선 흡수 스펙트럼(별) 중
 // 고른 것을 위에서부터 그 순서로, 사각형과 같은 크기로 아래에 쌓는다. 확인하면 원본 사각형은 지운다.
-//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 //   - 연속 스펙트럼: 파장별 밝기 키포인트를 부드럽게 이은 K 농도 그라데이션. 정확한 색채계가 아니라 보기에 그럴듯한 수준이다.
 //   - 선 방출: 배경(K) 위에 원소 하나의 방출선. 선 흡수: 연속 스펙트럼 위에 여러 원소의 흡수선(별의 스펙트럼).
 //   - 선 위치는 NIST ASD 실측 파장. 주요 선만 또는 약한 선까지.
@@ -90,7 +90,7 @@ try {
     ];
 
     var doc = app.activeDocument;
-    // 선택이 비면 rect는 null이고, 마지막에 쓴 틀(없으면 기본 크기)로 대지 가운데에 그린다
+    // 선택이 비면 rect는 null이고, 마지막에 쓴 틀(없으면 기본 크기)로 화면 가운데에 그린다
     var rect = null;
     var frame;   // 첫 띠의 [left, top, right, bottom]
     var frameFromSelection = false;
@@ -103,7 +103,7 @@ try {
         frame = rect.geometricBounds;
         frameFromSelection = true;
     } else {
-        frame = artboardFrame(loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h));
+        frame = viewFrame(loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h));
     }
     var rectWasHidden = rect !== null && rect.hidden;
 
@@ -650,11 +650,11 @@ try {
         return item;
     }
 
-    // 틀(mm)을 활성 대지 가운데에 놓은 [left, top, right, bottom] (pt)
-    function artboardFrame(size) {
-        var board = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        var cx = (board[0] + board[2]) / 2;
-        var cy = (board[1] + board[3]) / 2;
+    // 틀(mm)을 화면 가운데에 놓은 [left, top, right, bottom] (pt)
+    function viewFrame(size) {
+        var screenCenter = doc.activeView.centerPoint;
+        var cx = screenCenter[0];
+        var cy = screenCenter[1];
         var halfW = size.w * MM / 2;
         var halfH = size.h * MM / 2;
         return [cx - halfW, cy + halfH, cx + halfW, cy - halfH];

@@ -139,9 +139,9 @@ try {
     var mathFont = findTextFont(["HancomEQN", "HancomEQN-Regular", ENG_FONT_NAME]);   // ℃ · ± 같은 기호
     var italicFont = findTextFont([ITALIC_FONT_NAME, ENG_FONT_NAME]);
 
-    var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    var centerX = (artboardRect[0] + artboardRect[2]) / 2;
-    var centerY = (artboardRect[1] + artboardRect[3]) / 2;
+    var screenCenter = doc.activeView.centerPoint;
+    var centerX = screenCenter[0];
+    var centerY = screenCenter[1];
 
     var options = {
         direction: 0, motion: 0, ball: 0, headShape: HEAD_EXAM,

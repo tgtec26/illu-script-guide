@@ -10,7 +10,7 @@ try {
 } catch (e) {}
 
 // 검류계·전류계·전압계의 눈금만 만든다. 선택한 사각형은 배치 기준이며 확인할 때 눈금으로 바뀐다.
-// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 (function() {
     var MM_TO_PT = 2.834645669;
     var PREF_KEY = "Object_MeterScale/settings";
@@ -38,11 +38,11 @@ try {
         frameWidth = clamp((bounds[2] - bounds[0]) / MM_TO_PT, 5, 500);
         frameHeight = clamp((bounds[1] - bounds[3]) / MM_TO_PT, 3, 300);
     } else {
-        // 선택이 없으면 기억한 틀 크기로 대지 가운데에 그린다
+        // 선택이 없으면 기억한 틀 크기로 화면 가운데에 그린다
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
         frameWidth = clamp(frame.w, 5, 500);
         frameHeight = clamp(frame.h, 3, 300);
     }

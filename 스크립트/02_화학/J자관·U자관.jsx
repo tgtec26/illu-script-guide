@@ -11,7 +11,7 @@ try {
 } catch (e) {}
 
 // 선택한 사각형 자리에 J자관·U자관을 그린다.
-//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 //   - 사각형의 너비·높이가 관 전체 크기(긴 관 꼭대기 ~ 굽은 바닥 바깥)가 되고, 다이얼로그에서 고칠 수 있다.
 //   - J자관: 왼쪽 관은 위가 시험관 바닥처럼 반원(반지름 = 관 두께 절반)으로 막혀 있고 오른쪽 관보다 높이 차만큼 낮다.
 //     U자관: 두 관 모두 열려 있고 같은 높이.
@@ -78,11 +78,11 @@ try {
         widthMm = Math.round(rectWidthMm * 10) / 10;
         heightMm = Math.round(rectHeightMm * 10) / 10;
     } else {
-        // 선택이 없으면 기억한 틀 크기로 대지 가운데에 그린다
+        // 선택이 없으면 기억한 틀 크기로 화면 가운데에 그린다
         var frame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
         widthMm = clamp(Math.round(frame.w * 10) / 10, SIZE_RANGE[0], SIZE_RANGE[1]);
         heightMm = clamp(Math.round(frame.h * 10) / 10, SIZE_RANGE[0], SIZE_RANGE[1]);
     }

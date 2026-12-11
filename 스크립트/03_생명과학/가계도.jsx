@@ -11,7 +11,7 @@ try {
 
 // 가계도 그리기
 // 선택한 사각형 중앙에 조부모(1세대) → 부모·형제(2세대) → 자녀(3세대) 가계도를 그린다.
-// 선택이 없으면 활성 대지 가운데에 그린다 (사각형은 가운데 위치만 쓰므로 기억할 크기가 없다).
+// 선택이 없으면 화면 가운데에 그린다 (사각형은 가운데 위치만 쓰므로 기억할 크기가 없다).
 // 사각형 = 남자, 원 = 여자. (가) 발현은 사선, (나) 발현은 격자, 둘 다 발현은 20% 음영.
 (function() {
     if (app.documents.length === 0) {
@@ -26,7 +26,7 @@ try {
     var sel = doc.selection;
     var noSelection = !sel || (sel.typename !== "TextRange" && sel.length === 0);
     if (!noSelection && (sel.typename === "TextRange" || sel.length !== 1 || sel[0].typename !== "PathItem")) {
-        alert("가계도가 들어갈 사각형 하나를 선택해주세요.\n완성된 가계도는 사각형 중앙에 놓입니다.\n(선택하지 않으면 대지 가운데에 그립니다.)");
+        alert("가계도가 들어갈 사각형 하나를 선택해주세요.\n완성된 가계도는 사각형 중앙에 놓입니다.\n(선택하지 않으면 화면 가운데에 그립니다.)");
         return;
     }
 
@@ -62,7 +62,8 @@ try {
     var rect = noSelection ? null : sel[0];
     var rectWasHidden = rect !== null ? rect.hidden : false;
     // 가계도 가운데를 놓을 곳: 선택한 사각형의 범위, 선택이 없으면 활성 대지
-    var frameBounds = noSelection ? doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect : rect.geometricBounds;   // [left, top, right, bottom]
+    var screenCenter = doc.activeView.centerPoint;
+    var frameBounds = noSelection ? [screenCenter[0], screenCenter[1], screenCenter[0], screenCenter[1]] : rect.geometricBounds;   // [left, top, right, bottom]
 
     // -------------------------------------------------------
     // 상태 (다이얼로그와 저장 옵션이 공유)

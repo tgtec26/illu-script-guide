@@ -11,7 +11,7 @@ try {
 
 // 역학: 진자 운동·수평 던지기·사인 곡선·코일 스프링·역학적 에너지를 한 창의 탭으로 묶었다.
 // 어느 탭이든 선택 없이 열 수 있다. 선택하면 그에 맞춘다 (진자: 수평선 하나, 사인 곡선: 패스 하나, 코일 스프링: 원 하나).
-// 선택이 없으면 진자는 대지 가운데를 고정점으로 삼고, 사인 곡선은 대지 가운데에 임의 길이의 수평 축을 만든다(길이는 조절 가능).
+// 선택이 없으면 진자는 화면 가운데를 고정점으로 삼고, 사인 곡선은 화면 가운데에 임의 길이의 수평 축을 만든다(길이는 조절 가능).
 // 역학적 에너지 탭은 파일 끝의 '폼 탭 공용 부품'(makeFormEngine)으로 만든다. (다중 섬광은 연속 촬영 운동.jsx로 합쳤다.)
 // 선택에 맞지 않는 탭은 흐리게 두고 툴팁에 이유를 적는다. 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
 (function() {
@@ -156,8 +156,9 @@ try {
             var ceiling = getSelectedLine(doc.selection);
             if (ceiling === null && doc.selection && doc.selection.length > 0) return "천장이 될 수평선 하나를 선택하거나 선택을 비워주세요. 직선 패스 하나를 선택하면 그 선의 가운데를 진자의 고정점으로 삼습니다.";
 
-            // 선택이 없으면 대지 가운데가 고정점이다 (위치 가로·세로로 옮길 수 있다)
-            var ceilingBounds = ceiling !== null ? ceiling.geometricBounds : doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
+            // 선택이 없으면 화면 가운데가 고정점이다 (위치 가로·세로로 옮길 수 있다)
+            var screenCenter = doc.activeView.centerPoint;
+            var ceilingBounds = ceiling !== null ? ceiling.geometricBounds : [screenCenter[0], screenCenter[1], screenCenter[0], screenCenter[1]];
             var pivotX = (ceilingBounds[0] + ceilingBounds[2]) / 2;
             var pivotY = (ceilingBounds[1] + ceilingBounds[3]) / 2;
 
@@ -1438,7 +1439,7 @@ try {
             var source = getSelectedPath(doc.selection);
             if (source === null && doc.selection && doc.selection.length > 0) return "패스 하나만 선택하거나 선택을 비워주세요. 직선도 곡선도 됩니다. 문자나 그룹은 먼저 패스로 만들어주세요.";
 
-            // 선택이 없으면 대지 가운데에 수평 직선 축을 임시로 만든다. 길이는 지난번 값(없으면 DEFAULT_AXIS_MM)이고 조절할 수 있다.
+            // 선택이 없으면 화면 가운데에 수평 직선 축을 임시로 만든다. 길이는 지난번 값(없으면 DEFAULT_AXIS_MM)이고 조절할 수 있다.
             // 확정하면 이 축은 곡선으로 바뀌며 지워지고, 취소하면 api.dispose가 지운다.
             var DEFAULT_AXIS_MM = 60;
             var AXIS_MM_MIN = 5;
@@ -1454,8 +1455,8 @@ try {
                     if (frameParts[0] === "v1" && frameParts.length === 2 && /\S/.test(frameParts[1]) && isFinite(savedAxis) &&
                             savedAxis >= AXIS_MM_MIN && savedAxis <= AXIS_MM_MAX) axisMm = savedAxis;
                 } catch (frameError) {}
-                var board = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-                axisCenter = [(board[0] + board[2]) / 2, (board[1] + board[3]) / 2];
+                var screenCenter = doc.activeView.centerPoint;
+                axisCenter = [screenCenter[0], screenCenter[1]];
                 source = doc.activeLayer.pathItems.add();
                 source.name = "Sine Wave Axis";
                 source.filled = false;
@@ -1570,7 +1571,7 @@ try {
                 return true;
             };
 
-            // 임시 축을 대지 가운데 수평 직선으로 (다시) 놓고 기준 축을 새로 계산한다
+            // 임시 축을 화면 가운데 수평 직선으로 (다시) 놓고 기준 축을 새로 계산한다
             function placeAxis() {
                 var half = axisMm * MM / 2;
                 source.setEntirePath([[axisCenter[0] - half, axisCenter[1]], [axisCenter[0] + half, axisCenter[1]]]);
@@ -2146,7 +2147,7 @@ try {
             setPreview: function() {}, updatePreview: function() {}, clearPreview: function() {}, commit: function() { return false; }};
         function addRows(page) {
             var doc = app.activeDocument;
-            // 원을 선택하면 그 크기에 맞춘다. 선택이 없으면 지난번 크기로 대지 가운데에 만든다
+            // 원을 선택하면 그 크기에 맞춘다. 선택이 없으면 지난번 크기로 화면 가운데에 만든다
             var source = getSelectedCircle(doc.selection);
             if (source === null && doc.selection && doc.selection.length > 0) return "원 패스 하나만 선택하거나 선택을 비워주세요.";
 
@@ -2159,7 +2160,8 @@ try {
                         Math.abs(sourceWidth - sourceHeight) > Math.max(0.1, sourceWidth * 0.01) ||
                         !hasCircularPathPoints(source)) return "가로와 세로 크기가 같은 원을 선택해주세요.";
             } else {
-                bounds = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
+                var screenCenter = doc.activeView.centerPoint;
+                bounds = [screenCenter[0], screenCenter[1], screenCenter[0], screenCenter[1]];
             }
 
             // 폭을 좁히면 둥근 모서리가 맞붙어 버튼이 타원으로 보인다. 사각 버튼이 유지되는 너비.

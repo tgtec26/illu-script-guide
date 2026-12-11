@@ -21,7 +21,7 @@ try {
 //   - 크기와 p/q 비율: RERF(방사선영향연구소) Giemsa 핵형 표 2의 상대 길이(p:q). 1번 염색체 길이를 100으로 둔다.
 //     G 밴드 무늬: UCSC hg38 cytoBand의 밴드 단계(gpos25~100·gvar)를 각 팔 길이의 1/64 칸으로 모은 것.
 //   - 사각형 크기에 맞춰 배치하고, 남는 가로·세로는 열·줄 간격으로 나눠 사각형을 채운다.
-//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+//   - 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 
 (function() {
     if (app.documents.length === 0) {
@@ -585,13 +585,13 @@ try {
     var frameFromSelection = false;
     var frameLeft, frameTop, frameW, frameH;
     if (!doc.selection || doc.selection.length === 0) {
-        // 선택이 없으면 기억한 틀(없으면 기본 크기)을 대지 가운데에 놓는다
+        // 선택이 없으면 기억한 틀(없으면 기본 크기)을 화면 가운데에 놓는다
         var rememberedFrame = loadFrame(DEFAULT_FRAME_MM.w, DEFAULT_FRAME_MM.h);
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
+        var screenCenter = doc.activeView.centerPoint;
         frameW = rememberedFrame.w * MM;
         frameH = rememberedFrame.h * MM;
-        frameLeft = (artboardRect[0] + artboardRect[2]) / 2 - frameW / 2;
-        frameTop = (artboardRect[1] + artboardRect[3]) / 2 + frameH / 2;
+        frameLeft = screenCenter[0] - frameW / 2;
+        frameTop = screenCenter[1] + frameH / 2;
     } else {
         var frameItem = findFrameItem(doc.selection);
         if (frameItem === null) {

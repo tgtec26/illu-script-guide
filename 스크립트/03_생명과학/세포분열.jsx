@@ -12,7 +12,7 @@ try {
 
 // 염색체·세포 분열: 염색체 모형·상동 염색체·감수 분열·세포 주기를 한 창의 탭으로 묶었다.
 // 상동 염색체와 감수 분열은 그림이 들어갈 사각형 하나를 선택하면 그 크기·가운데에 맞춰 그린다. 선택에 맞지 않는 탭은 흐리게 두고 툴팁에 이유를 적는다.
-// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 대지 가운데에 그린다.
+// 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다.
 // 각 탭의 코드와 저장 키는 원래 스크립트 그대로다.
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -764,8 +764,8 @@ try {
                     }
                     return {x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2};
                 }
-                var r = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-                return {x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2};
+                var screenCenter = doc.activeView.centerPoint;
+                return {x: screenCenter[0], y: screenCenter[1]};
             }
 
             // -------------------------------------------------------
@@ -958,7 +958,7 @@ try {
             var doc = app.activeDocument;
             if (doc.activeLayer.locked || !doc.activeLayer.visible) return "현재 레이어가 잠겨 있거나 숨겨져 있습니다. 편집할 수 있는 레이어를 선택한 뒤 실행해주세요.";
 
-            // 선택이 비어 있으면 틀(마지막에 쓴 크기, 없으면 기본 크기)을 대지 가운데에 놓고 그린다
+            // 선택이 비어 있으면 틀(마지막에 쓴 크기, 없으면 기본 크기)을 화면 가운데에 놓고 그린다
             var sel = doc.selection;
             var useFrame = !sel || sel.length === 0;
             if (!useFrame && (sel.length !== 1 || sel[0].typename !== "PathItem")) return "그림이 들어갈 사각형 하나만 선택해주세요(선택을 비우면 마지막에 쓴 크기로 그립니다). 사각형의 높이가 염색체 전체 길이를, 좌우 폭이 두께와 간격의 초기값을 정합니다.";
@@ -1510,10 +1510,10 @@ try {
                 try { app.preferences.setStringPreference(FRAME_KEY, ["v1", w.toFixed(2), h.toFixed(2)].join("|")); } catch (e) {}
             }
 
-            // 활성 대지 가운데에 틀 크기(mm)를 놓은 [left, top, right, bottom] (pt)
+            // 화면 가운데에 틀 크기(mm)를 놓은 [left, top, right, bottom] (pt)
             function frameBounds(frame) {
-                var r = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-                var cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+                var screenCenter = doc.activeView.centerPoint;
+                var cx = screenCenter[0], cy = screenCenter[1];
                 var halfW = frame.w * MM_TO_PT / 2, halfH = frame.h * MM_TO_PT / 2;
                 return [cx - halfW, cy + halfH, cx + halfW, cy - halfH];
             }
@@ -1530,7 +1530,7 @@ try {
             var doc = app.activeDocument;
             if (doc.activeLayer.locked || !doc.activeLayer.visible) return "현재 레이어가 잠겨 있거나 숨겨져 있습니다. 편집할 수 있는 레이어를 선택한 뒤 실행해주세요.";
 
-            // 선택이 비어 있으면 틀(마지막에 쓴 크기, 없으면 기본 크기)을 대지 가운데에 놓고 그린다
+            // 선택이 비어 있으면 틀(마지막에 쓴 크기, 없으면 기본 크기)을 화면 가운데에 놓고 그린다
             var sel = doc.selection;
             var useFrame = !sel || sel.length === 0;
             if (!useFrame && (sel.length !== 1 || sel[0].typename !== "PathItem")) return "그림이 들어갈 사각형 하나만 선택해주세요(선택을 비우면 마지막에 쓴 크기로 그립니다). 사각형의 좌우 폭이 맨 아래 네 세포의 배치를, 높이가 세로 간격의 초기값을 정합니다.";
@@ -2421,10 +2421,10 @@ try {
                 try { app.preferences.setStringPreference(FRAME_KEY, ["v1", w.toFixed(2), h.toFixed(2)].join("|")); } catch (e) {}
             }
 
-            // 활성 대지 가운데에 틀 크기(mm)를 놓은 [left, top, right, bottom] (pt)
+            // 화면 가운데에 틀 크기(mm)를 놓은 [left, top, right, bottom] (pt)
             function frameBounds(frame) {
-                var r = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-                var cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+                var screenCenter = doc.activeView.centerPoint;
+                var cx = screenCenter[0], cy = screenCenter[1];
                 var halfW = frame.w * MM_TO_PT / 2, halfH = frame.h * MM_TO_PT / 2;
                 return [cx - halfW, cy + halfH, cx + halfW, cy - halfH];
             }

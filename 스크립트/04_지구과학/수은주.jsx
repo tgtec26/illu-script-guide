@@ -12,7 +12,7 @@ try {
 
 // 토리첼리 실험 그림: 수은을 담은 수조에 거꾸로 세운 유리관과 수은 기둥의 높이를 그린다.
 //   - 사각형을 선택하고 실행하면 그 사각형의 가운데와 크기를 그림 틀(전체 너비·높이)로 쓰고(사각형은 확인할 때 지운다),
-//     선택이 없으면 대지 가운데에 기본 크기로 그린다.
+//     선택이 없으면 화면 가운데에 기본 크기로 그린다.
 //   - 전체 너비·높이는 그림 틀이다. 수조는 틀 아래쪽 가운데에 놓이고 틀보다 넓거나 높을 수 없으며, 유리관은 입구가 수조 가운데에 있고
 //     틀의 위·옆을 넘지 않는 길이까지만 늘어난다. 그릴 수 없는 값은 줄여서 입력창에 되돌려 준다.
 //   - 수조는 위가 열린 U자 선(바닥 모서리는 둥글게), 수은은 수조 바닥에서 수은 깊이(mm)까지 채운다(K 25).
@@ -139,9 +139,9 @@ try {
         rectWidthMm = Math.round((bounds[2] - bounds[0]) / MM * 2) / 2;
         rectHeightMm = Math.round((bounds[1] - bounds[3]) / MM * 2) / 2;
     } else {
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
     }
 
     // 옵션

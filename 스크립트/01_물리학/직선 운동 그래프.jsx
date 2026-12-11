@@ -17,7 +17,7 @@ try {
 //   - y축 이름은 이동거리 또는 속력. 한 글자씩 세로로 쌓아 y축 위쪽 왼쪽에 둔다. x축 이름은 시간(오른쪽 끝 아래), 원점에 O.
 //   - 일정은 x축에서 y값(mm)만큼 위에 가로선을 긋는다. 나머지 모양의 높이는 정해져 있다.
 //   - 사각형을 하나 선택하고 실행하면 그 사각형의 가운데와 크기를 축의 크기(너비·높이)로 쓰고(사각형은 확인할 때 지운다),
-//     선택이 없으면 대지 가운데에 기본 크기로 그린다. 크기는 다이얼로그에서도 고칠 수 있다.
+//     선택이 없으면 화면 가운데에 기본 크기로 그린다. 크기는 다이얼로그에서도 고칠 수 있다.
 //   - 축 0.4pt 검정(K 100), 그래프 0.8pt 회색(K 60), 글자 8pt 검정. 축 끝에는 평가원식 화살촉을 붙인다.
 //   - 글자 서체는 한글·공백 Spoqa, 영문·숫자·기호 GSMediumB1(기준선 +0.5pt).
 //   - 확인하면 원본 사각형은 지워지고 축·그래프·글자가 든 그룹 하나가 남는다.
@@ -102,9 +102,9 @@ try {
         centerX = (bounds[0] + bounds[2]) / 2;
         centerY = (bounds[1] + bounds[3]) / 2;
     } else {
-        var artboardRect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-        centerX = (artboardRect[0] + artboardRect[2]) / 2;
-        centerY = (artboardRect[1] + artboardRect[3]) / 2;
+        var screenCenter = doc.activeView.centerPoint;
+        centerX = screenCenter[0];
+        centerY = screenCenter[1];
     }
 
     // 옵션

@@ -25,10 +25,9 @@ function scriptStartsWithoutSelection(doc) {
     return !scriptHasSelection(doc);
 }
 
+// 선택 없이 그리는 그림의 시작 자리: 지금 보고 있는 화면의 가운데(2026-12-11 사용자 결정, 그 전에는 활성 대지 가운데)
 function getScriptStartCenter(doc) {
-    if (!scriptStartsWithoutSelection(doc)) return doc.activeView.centerPoint;
-    var b = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    return doc.activeView.centerPoint;
 }
 
 // 위치 패널의 가로·세로 행(라벨 | 입력창 | 스크롤바)마다 fn(입력창, 스크롤바)를 부른다

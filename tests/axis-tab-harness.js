@@ -121,7 +121,7 @@ function openAxisTab(settings, source = engineSource) {
         ElementPlacement: {}, ZOrderMethod: {}, TextOrientation: { VERTICAL: 'vertical' }, BaselineDirectionType: { TateChuYoko: 'tate-chu-yoko' },
         noSelection: true,
         loadFrame: (key, w, h) => ({ w, h }),
-        artboardCenter: () => [X_LENGTH / 2, Y_LENGTH / 2],
+        viewCenterPoint: () => [X_LENGTH / 2, Y_LENGTH / 2],
     });
     const engine = vm.runInContext(source + '\nmakeAxisTicksEngine()', context);
     const page = control('group', []);

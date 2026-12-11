@@ -19,7 +19,7 @@ try {
     var keys = ["korea","pacific","western-pacific","americas","atlantic","africa-europe"];
     var names = ["한반도","태평양","서태평양·오세아니아","아메리카","대서양","아프리카·유럽"];
     var rect = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    var center = [(rect[0]+rect[2])/2,(rect[1]+rect[3])/2];
+    var center = [doc.activeView.centerPoint[0], doc.activeView.centerPoint[1]];
     var limitX = Math.ceil(Math.abs(rect[2]-rect[0])/MM/2), limitY = Math.ceil(Math.abs(rect[1]-rect[3])/MM/2);
     var originalSelection = doc.selection, sizeIndex = 1, regionIndex = 0, dx = 0, dy = 0, enabled = true;
     var result = null, built = "", lastX = 0, lastY = 0, accepted = false;
@@ -128,13 +128,13 @@ try {
     }
     for (var i = 0; i < sizes.length; i++) addSizeButton(i);
     var region = choice("중심 지역",names,regionIndex);
-    var pos = win.add("panel",undefined,"대지 중심에서 이동"); pos.alignChildren = "left";
+    var pos = win.add("panel",undefined,"화면 중심에서 이동"); pos.alignChildren = "left";
     function positionRow(label,value,limit,apply) {
         var row = pos.add("group"); row.add("statictext",undefined,label);
         var input = row.add("edittext",undefined,String(value)); input.characters = 5;
         var slider = row.add("scrollbar",undefined,value,-limit,limit); slider.preferredSize.width = 118;
         var reset = row.add("button",undefined,"R"); reset.preferredSize.width = 34;
-        reset.helpTip = "처음 값으로 되돌리기"; input.helpTip = "대지 중심 기준 이동 거리 (mm)";
+        reset.helpTip = "처음 값으로 되돌리기"; input.helpTip = "화면 중심 기준 이동 거리 (mm)";
         function setValue(n) {
             n = isFinite(n) ? Math.min(limit,Math.max(-limit,n)) : value;
             value = Math.round(n*10)/10; input.text = String(value); slider.value = value; apply(value); preview();
