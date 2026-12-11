@@ -654,10 +654,10 @@ try {
 
     // i번째 글자의 기호 종류: "bracket" (가)처럼 괄호 안 한글 한 글자의 세 글자, "circle" ㉠ ⓐ Ⓐ ① ⓪, "roman" Ⅰ ⅰ, 아니면 null
     function formSymbolKind(text, i) {
+        // 괄호 안이 (가)~(하) 열네 글자일 때만 항목 기호다. 연도(년)·시간(분) 같은 단위는 한글로 둔다
         for (var start = i - 2; start <= i; start++) {
             if (start < 0 || start + 2 >= text.length) continue;
-            var inner = text.charCodeAt(start + 1);
-            if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && inner >= 0xAC00 && inner <= 0xD7A3) return "bracket";
+            if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && "가나다라마바사아자차카타파하".indexOf(text.charAt(start + 1)) >= 0) return "bracket";
         }
         var code = text.charCodeAt(i);
         if ((code >= 0x3260 && code <= 0x327F) || (code >= 0x24B6 && code <= 0x24E9) || (code >= 0x2460 && code <= 0x2473) || code === 0x24EA) return "circle";
@@ -1625,10 +1625,10 @@ try {
 
             // i번째 글자의 기호 종류: "bracket" (가)처럼 괄호 안 한글 한 글자의 세 글자, "circle" ㉠ ⓐ, "roman" Ⅰ, 아니면 null
             function symbolKind(text, i) {
+                // 괄호 안이 (가)~(하) 열네 글자일 때만 항목 기호다. 연도(년)·시간(분) 같은 단위는 한글로 둔다
                 for (var start = i - 2; start <= i; start++) {
                     if (start < 0 || start + 2 >= text.length) continue;
-                    var inner = text.charCodeAt(start + 1);
-                    if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && inner >= 0xAC00 && inner <= 0xD7A3) return "bracket";
+                    if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && "가나다라마바사아자차카타파하".indexOf(text.charAt(start + 1)) >= 0) return "bracket";
                 }
                 var code = text.charCodeAt(i);
                 if ((code >= 0x3260 && code <= 0x327F) || (code >= 0x24B6 && code <= 0x24E9) || (code >= 0x2460 && code <= 0x2473) || code === 0x24EA) return "circle";

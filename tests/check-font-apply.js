@@ -49,6 +49,17 @@ assert.strictEqual(fontOf(inNested, 0), "SpoqaHanSansNeo-Regular", "text in a ne
 assert.strictEqual(fontOf(loose, 0), "SpoqaHanSansNeo-Regular", "plain text frames still work next to a group");
 assert.strictEqual(run([{ typename: "GroupItem", pageItems: [{ typename: "PathItem" }] }]).length, 1, "a group without text still warns");
 
+// 항목 기호는 괄호 안이 (가)~(하)일 때만: 연도(년)의 년은 단위라 Spoqa, (가)와 실험(나)는 괄호까지 바탕체
+{
+  const text = "연도(년) (가) 실험(나)";
+  const frame = mkFrame(text);
+  assert.deepStrictEqual(run([frame]), []);
+  const want = { "연": "S", "도": "S", "년": "S", " ": "S", "실": "S", "험": "S", "(": "G", ")": "G" };
+  const label = new Set([6, 7, 8, 12, 13, 14]);
+  const short = { "SpoqaHanSansNeo-Regular": "S", GSMediumB1: "G", Batang: "B" };
+  Array.from(text).forEach((ch, i) => assert.strictEqual(short[fontOf(frame, i)], label.has(i) ? "B" : want[ch], `'${text}' ${i}번째 '${ch}'`));
+}
+
 // 기호: GSMediumB1은 ASCII 밖의 자리가 첨자라(· → 위 첨자 9) · ± ² 같은 기호는 HancomEQN(기준선 0)으로 보낸다.
 // 온도 단위 °C는 ℃ 한 글자로, 각도 °는 GSMediumB1의 ˘로, 단위의 Ω·μ는 곧은 기호로 바꾼다(HancomEQN의 Ω·μ는 기울어진 변수 모양)
 const live = (text) => {

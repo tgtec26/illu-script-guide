@@ -575,11 +575,11 @@ try {
     }
 
     // i번째 글자가 "(한글 한 글자)" 세 글자 안에 드는가
+    // 괄호 안이 (가)~(하) 열네 글자일 때만 항목 기호다. 연도(년)·시간(분) 같은 단위는 한글로 둔다
     function isBracketLabel(text, i) {
         for (var start = i - 2; start <= i; start++) {
             if (start < 0 || start + 2 >= text.length) continue;
-            var inner = text.charCodeAt(start + 1);
-            if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && inner >= 0xAC00 && inner <= 0xD7A3) return true;
+            if (text.charAt(start) === "(" && text.charAt(start + 2) === ")" && "가나다라마바사아자차카타파하".indexOf(text.charAt(start + 1)) >= 0) return true;
         }
         return false;
     }

@@ -81,6 +81,8 @@ assert.ok(source.includes('value: "DNA, ㉠, ㉡"') && source.includes('value: "
   assert.deepStrictEqual(kinds("A(나)B"), [null, "bracket", "bracket", "bracket", null]);
   assert.deepStrictEqual(kinds("(가나)"), [null, null, null, null], "two syllables are words, not an item label");
   assert.deepStrictEqual(kinds("(a)"), [null, null, null], "Latin in brackets stays text");
+  assert.deepStrictEqual(kinds("연도(년)"), [null, null, null, null, null], "a unit like (년) is Korean text, not an item label");
+  assert.deepStrictEqual(kinds("(하)"), ["bracket", "bracket", "bracket"], "(하) is the last item label");
   assert.deepStrictEqual(kinds("㉠ⓐⒶ①⓪Ⅰ"), ["circle", "circle", "circle", "circle", "circle", "roman"]);
   assert.deepStrictEqual(kinds("가"), [null]);
 

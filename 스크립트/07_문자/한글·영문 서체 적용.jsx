@@ -14,7 +14,8 @@ try {
     // ASCII 밖의 기호(℃ · ± ²)는 HancomEQN. GSMediumB1은 그 자리에 첨자가 들어 있어 N·m의 점이 위 첨자 9로 나온다
     var mathFontName = "HancomEQN";
     var fontSize = 8; // 설정하고자 하는 글자 크기
-    // "(가)", "(나)"처럼 괄호 안에 한글 한 글자인 항목 기호는 바탕체 10pt (텍스트 삽입.jsx와 같은 규칙)
+    // "(가)", "(나)"처럼 괄호 안이 (가)~(하) 열네 글자 중 하나인 항목 기호는 바탕체 10pt (텍스트 삽입.jsx와 같은 규칙).
+    // 연도(년)·시간(분)처럼 괄호 안 한 글자가 단위인 한글은 항목 기호가 아니다
     var labelFontName = "Batang";
     var labelFontSize = 10;
     // 원문자·로마 숫자도 텍스트 삽입.jsx와 같은 서체·크기로: ㉠ ⓐ ①은 바탕체 9pt (①은 GSMediumB1에 글자가 없다),
@@ -69,14 +70,13 @@ try {
         }
     }
 
-    // 괄호 안 한글 한 글자 기호에 속하는 글자 위치를 표시한다. 괄호까지 포함해 세 글자
+    // (가)~(하) 항목 기호에 속하는 글자 위치를 표시한다. 괄호까지 포함해 세 글자
     function findLabelChars(chars) {
         var text = "";
         for (var i = 0; i < chars.length; i++) text += chars[i].contents;
         var marked = {};
         for (var at = 0; at + 2 < text.length; at++) {
-            var inner = text.charCodeAt(at + 1);
-            if (text.charAt(at) === "(" && text.charAt(at + 2) === ")" && inner >= 0xAC00 && inner <= 0xD7A3) {
+            if (text.charAt(at) === "(" && text.charAt(at + 2) === ")" && "가나다라마바사아자차카타파하".indexOf(text.charAt(at + 1)) >= 0) {
                 marked[at] = marked[at + 1] = marked[at + 2] = true;
             }
         }
