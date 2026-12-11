@@ -164,6 +164,8 @@ try {
     addRow(sizePanel, "height", "높이", "mm");
 
     var headPanel = addPanel(dlg, "화살촉");
+    // 기본으로 접어 둔다 (접힌 상태를 직접 바꾼 적이 있으면 그 상태를 따른다)
+    headPanel.__foldDefault = true;
     var headShapeRow = headPanel.add("group");
     headShapeRow.alignChildren = ["left", "center"];
     headShapeRow.add("statictext", undefined, "모양:").preferredSize.width = LABEL_WIDTH;
