@@ -870,7 +870,7 @@ try {
     function stylePath(path, strokeColor, fillColor) {
         path.stroked = true;
         path.strokeColor = strokeColor;
-        path.strokeWidth = 0.4;
+        path.strokeWidth = 0.3;
         path.filled = true;
         path.fillColor = fillColor;
         return path;
@@ -891,7 +891,7 @@ try {
     function strokeOnly(path, strokeColor) {
         path.stroked = true;
         path.strokeColor = strokeColor;
-        path.strokeWidth = 0.4;
+        path.strokeWidth = 0.3;
         path.filled = false;
         return path;
     }
