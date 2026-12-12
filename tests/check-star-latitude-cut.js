@@ -1,4 +1,4 @@
-// 별 내부 구조의 위도 절단(쐐기를 절단 위도 위쪽만 잘라냄)을 픽셀로 검증한다.
+// 별 내부 구조의 위도 절단(쐐기를 중심 지나는 기울어진 바닥 평면 위쪽만 잘라냄)을 픽셀로 검증한다.
 // 정답: 시청자 쪽에서 쏜 광선이 처음 만나는 재료(구 표면 / 절단면의 몇 번째 껍질 / 없음)를 해석적으로 구한다.
 // 그림: 스크립트가 그린 패스를 그린 순서대로 겹쳐 맨 위 패스가 무엇인지 본다(화가 알고리즘 결과).
 // 경계 근처 픽셀은 빼고 비교한다.
@@ -95,18 +95,17 @@ function truth(o) {
     const rot = rotator(o.vx, o.vy, o.vz), axis = rot([0, 1, 0]), e0 = rot([0, 0, 1]), e90 = rot([1, 0, 0]);
     const dir = psi => [0, 1, 2].map(i => e0[i] * Math.cos(psi) + e90[i] * Math.sin(psi));
     const p1 = (o.rot - o.cut / 2) * Math.PI / 180, p2 = (o.rot + o.cut / 2) * Math.PI / 180;
-    const nA = dir(p1 + Math.PI / 2), nB = dir(p2 - Math.PI / 2), h = R * Math.sin(o.lat * Math.PI / 180);
+    const nA = dir(p1 + Math.PI / 2), nB = dir(p2 - Math.PI / 2), L = o.lat * Math.PI / 180, mid = dir(o.rot * Math.PI / 180);
+    const nF = [0, 1, 2].map(i => Math.cos(L) * axis[i] - Math.sin(L) * mid[i]);
     const removed = p => {
-        if (dot(p, axis) <= h) return false;                   // 바닥은 절단 위도 높이의 수평면
+        if (dot(p, nF) <= 0) return false;                     // 바닥은 중심을 지나 쐐기 가운데 쪽으로 절단 위도만큼 기운 평면
         let d = Math.atan2(dot(p, e90), dot(p, e0)) - o.rot * Math.PI / 180;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         return Math.abs(d) < o.cut * Math.PI / 360;
     };
     return (x, y) => {
         const zf = Math.sqrt(R * R - x * x - y * y), zs = [zf, -zf];
-        for (const m of [nA, nB]) if (Math.abs(m[2]) > 1e-12) zs.push(-(m[0] * x + m[1] * y) / m[2]);
-        const a0 = axis[0] * x + axis[1] * y, a2 = axis[2];       // 수평면: p·축 = h
-        if (Math.abs(a2) > 1e-12) zs.push((h - a0) / a2);
+        for (const m of [nA, nB, nF]) if (Math.abs(m[2]) > 1e-12) zs.push(-(m[0] * x + m[1] * y) / m[2]);
         const cuts = zs.filter(z => z <= zf && z >= -zf).sort((u, v) => v - u);
         for (let i = 0; i + 1 < cuts.length; i++) {
             if (cuts[i] - cuts[i + 1] < 1e-9) continue;
@@ -163,8 +162,10 @@ const cases = [
     {lat:30, cut:90, rot:0, vx:-40, vy:20, vz:0},
     {lat:-30, cut:120, rot:20, vx:-20, vy:-30, vz:10},
     {lat:-51, cut:180, rot:40, vx:0, vy:0, vz:0},       // 사용자 그림(2026-12-12): 예전엔 바닥이 원뿔이라 삼각형 줄무늬가 됐다
-    {lat:-51, cut:90, rot:-45, vx:25, vy:0, vz:0},      // 적도 아래 수평면 바닥: 안쪽 껍질은 바닥에 닿지 않는다
-    {lat:40, cut:90, rot:-45, vx:30, vy:10, vz:0},      // 적도 위 수평면: 바깥 껍질만 경도면·바닥에 남는다
+    {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0},     // 사용자 그림(2026-12-12): 수평면 바닥에선 경계선이 중심 아래에서 만났다
+    {lat:-51, cut:90, rot:-45, vx:25, vy:0, vz:0},
+    {lat:40, cut:90, rot:-45, vx:30, vy:10, vz:0},
+    {lat:-85, cut:180, rot:0, vx:20, vy:30, vz:0},      // 거의 세운 바닥: 경도면 아래 반이 바닥에 덮인다
     {lat:-60, cut:180, rot:0, vx:30, vy:0, vz:0},
 ];
 for (let n = 0; n < 50; n++) {
