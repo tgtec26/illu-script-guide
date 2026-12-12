@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 기하 묶음(기하.jsx)의 "도형" 탭 엔진에서 글 읽기·그림 계산 함수만 잘라 읽는다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "기하.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "기하.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeGeometryEngine(");
   assert.ok(start >= 0, "missing engine: makeGeometryEngine");
@@ -372,7 +372,7 @@ function lineWidthStore(constNames, raw) {
   assert.deepStrictEqual(api({ pointsText: "O(0,0) V(1,1)", parabolaText: "V:0:r, (1,2):1:q", hyperbolaText: "3x-2, O:3x2:z" }).buildGeometry().notes.filter((n) => /포물선|쌍곡선/.test(n)).length, 4);
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-geometry.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["parabolaCurve", "hyperbolaCurves", "asymptoteSegments"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
@@ -468,7 +468,7 @@ console.log("geometry arc marks ok");
   assert.strictEqual(api({ pointsText: "A(0,3) B(0,0) C(2,0)", areaText: "AB" }).buildGeometry().notes.length, 1);
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-geometry.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["measureLength", "measureAngle", "measureArea"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
@@ -495,7 +495,7 @@ console.log("geometry measure ok");
   if (fs.existsSync(webDir)) {
     const pairs = [["math-function.js", "plotParametric"], ["math-function.js", "toBezierCurve"], ["math-geometry.js", "withT"]];
     for (const [file, name] of pairs) {
-      const web = fs.readFileSync(path.join(webDir, file), "utf8"), start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
+      const web = fs.readFileSync(path.join(webDir, file), "utf8").replace(/\r\n/g, "\n"), start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
       assert.strictEqual(scriptText, web.slice(start + "export ".length, end), name + " differs from the web");
     }

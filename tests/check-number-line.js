@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 중학교 수학 묶음(중학교 수학.jsx)의 "NumberLine" 탭 엔진만 잘라 읽는다. 탭마다 같은 이름의 함수가 있다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeNumberLineEngine(");
   assert.ok(start >= 0, "missing engine: makeNumberLineEngine");
@@ -164,7 +164,7 @@ assert.ok(!/[(,=]\s*\/=/.test(source), "regex literal must not start with =");
   // 웹과 글자 그대로 같다 (들여쓰기만 다르다)
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-number-line.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["buildNumberLine", "tickLabelAt", "labelHalfWidth", "parseSolutions", "parseMoves", "parseTickLabels"]) {
       const key = web.includes(`export function ${name}(`) ? `export function ${name}(` : `function ${name}(`;
       const start = web.indexOf(key), end = web.indexOf("\n}\n", start) + 2;

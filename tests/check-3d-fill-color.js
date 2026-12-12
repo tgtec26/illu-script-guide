@@ -42,7 +42,7 @@ const cmykOf = (color) => [color.cyan, color.magenta, color.yellow, color.black]
 const webFile = path.resolve(root, "..", "sci-illu-web", "src", "generators", "solid-view.js");
 const done = () => console.log("3d fill colour checks passed");
 if (fs.existsSync(webFile)) {
-  import(webFile).then(({ kToColor }) => {
+  import(require("url").pathToFileURL(webFile).href).then(({ kToColor }) => {
     const c = load(false);
     for (const hue of [0, 45, 210, 300, 359]) {
       for (const saturation of [0, 25, 60, 100]) {

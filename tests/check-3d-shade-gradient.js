@@ -81,7 +81,7 @@ for (const shape of ["box", "prism", "pyramid", "cutcube"]) assert.strictEqual(s
 const webDir = path.resolve(root, "..", "sci-illu-web", "src", "generators");
 const done = (note) => console.log(`3d shade gradient checks passed${note}`);
 if (fs.existsSync(path.join(webDir, "shade-gradient.js"))) {
-  Promise.all([import(path.join(webDir, "solid3d.js")), import(path.join(webDir, "solid-view.js"))]).then(([web, view]) => {
+  Promise.all([import(require("url").pathToFileURL(path.join(webDir, "solid3d.js")).href), import(require("url").pathToFileURL(path.join(webDir, "solid-view.js")).href)]).then(([web, view]) => {
     const kAt = (stops, o) => {
       let j = 1;
       while (j < stops.length - 1 && stops[j][0] < o) j++;

@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 const scriptPath = path.join(root, "스크립트", "01_물리학", "직선 운동 그래프.jsx");
-const source = fs.readFileSync(scriptPath, "utf8");
+const source = fs.readFileSync(scriptPath, "utf8").replace(/\r\n/g, "\n");
 
 // 문법만 확인 (실행하지 않는다)
 new Function(source);

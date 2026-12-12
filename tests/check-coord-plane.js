@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 중학교 수학 묶음(중학교 수학.jsx)의 "CoordPlane" 탭 엔진만 잘라 읽는다. 탭마다 같은 이름의 함수가 있다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeCoordPlaneEngine(");
   assert.ok(start >= 0, "missing engine: makeCoordPlaneEngine");
@@ -353,7 +353,7 @@ const d = g.buildPlane({ xMin: -5, xMax: 5, yMin: -5, yMax: 5, unit: 10, tick: 2
   // 웹 math-function.js의 plotParametric·toBezierCurve와 글자 그대로 같다 (들여쓰기만 다름, 웹 저장소가 옆 폴더에 있을 때만)
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-function.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["plotParametric", "toBezierCurve"]) {
       const start = web.indexOf(`export function ${name}(`);
       const end = web.indexOf("\n}\n", start) + 2;
@@ -388,7 +388,7 @@ const d = g.buildPlane({ xMin: -5, xMax: 5, yMin: -5, yMax: 5, unit: 10, tick: 2
   assert.ok(isNaN(values.f(3)), "f(3) 범위 밖");
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-coord-plane.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["parseDomain", "restrict", "splitDomain", "parseTangents", "tangentSegment"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
@@ -471,7 +471,7 @@ for (const [expr, value] of [["sqrt(9)", 3], ["arcsin(1)", Math.PI/2], ["sec(0)"
   assert.ok(source.includes("빗금") && source.includes("축 위 글자"), "대화상자");
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-coord-plane.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["hatchSegments", "parseAxisMarks", "scaleBezier"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
@@ -512,7 +512,7 @@ console.log("coord plane axis names ok");
   assert.ok(source.includes("arrowText"), "대화상자 칸");
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-coord-plane.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["parseArrows", "arrowEnd", "smoothBezier"]) {
       const start = web.indexOf(`${name === "parseArrows" ? "export " : ""}function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");

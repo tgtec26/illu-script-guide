@@ -5,7 +5,7 @@ const es3Lint = require("./es3-lint.js");
 
 const root = path.resolve(__dirname, "..");
 // 공통수학 묶음(공통수학.jsx)의 "대응 그림" 탭 엔진만 잘라 읽는다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "공통수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "공통수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeMappingEngine(");
   assert.ok(start >= 0, "missing engine: makeMappingEngine");
@@ -67,7 +67,7 @@ assert.strictEqual(g.parsePairs("1>d", ["1"], ["a"]), null);
 // 웹과 글자 그대로 같다 (들여쓰기만 다르다)
 const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-mapping.js");
 if (fs.existsSync(webPath)) {
-  const web = fs.readFileSync(webPath, "utf8");
+  const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
   for (const name of names) {
     const key = web.includes(`export function ${name}(`) ? `export function ${name}(` : `function ${name}(`;
     const start = web.indexOf(key), end = web.indexOf("\n}\n", start) + 2;

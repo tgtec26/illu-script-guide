@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 중학교 수학 묶음(중학교 수학.jsx)의 "StatChart" 탭 엔진만 잘라 읽는다. 탭마다 같은 이름의 함수가 있다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeStatChartEngine(");
   assert.ok(start >= 0, "missing engine: makeStatChartEngine");
@@ -181,7 +181,7 @@ assert.ok(/function addBar\([^)]*\) \{[^}]*strokeWidth = EDGE_PT;/.test(source),
   // 웹 math-stat-chart.js의 buildStemLeaf와 글자 그대로 같다 (들여쓰기만 다름)
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-stat-chart.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8"), start = web.indexOf("export function buildStemLeaf("), end = web.indexOf("\n}\n", start) + 2;
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n"), start = web.indexOf("export function buildStemLeaf("), end = web.indexOf("\n}\n", start) + 2;
     const scriptText = extractFunction("buildStemLeaf").split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
     assert.strictEqual(scriptText, web.slice(start + "export ".length, end), "buildStemLeaf differs from the web");
   }
@@ -208,7 +208,7 @@ assert.ok(/function addBar\([^)]*\) \{[^}]*strokeWidth = EDGE_PT;/.test(source),
   // 웹 math-stat-chart.js와 글자 그대로 같다 (들여쓰기만 다름)
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-stat-chart.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["buildCategoryChart", "wavePath", "parseCategories", "buildRatioChart", "percentages", "circleCurve", "frequencyTable", "buildFrequencyTable"]) {
       const start = web.indexOf("export function " + name + "("), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
@@ -260,7 +260,7 @@ assert.ok(/function addBar\([^)]*\) \{[^}]*strokeWidth = EDGE_PT;/.test(source),
   assert.ok(source.includes('p[0] === "v6" && p.length === 30'), "설정 v6");
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-stat-chart.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     const start = web.indexOf("export function waveAcross("), end = web.indexOf("\n}\n", start) + 2;
     const scriptText = extractFunction("waveAcross").split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");
     assert.strictEqual(scriptText, web.slice(start + "export ".length, end), "waveAcross differs from the web");

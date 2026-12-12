@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, "..");
 const scriptPath = path.join(root, "스크립트", "08_색상", "스펙트럼.jsx");
 
 assert.ok(fs.existsSync(scriptPath), "스펙트럼.jsx must exist");
-const source = fs.readFileSync(scriptPath, "utf8");
+const source = fs.readFileSync(scriptPath, "utf8").replace(/\r\n/g, "\n");
 
 function extractFunction(name) {
   const start = source.indexOf(`function ${name}(`);

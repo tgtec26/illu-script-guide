@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "..", "스크립트", "00_세팅", "ui_tab_helper.jsxinc"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "스크립트", "00_세팅", "ui_tab_helper.jsxinc"), "utf8").replace(/\r\n/g, "\n");
 const start = source.indexOf("function uiSlug(");
 const body = source.slice(start, source.indexOf("\n}\n", start) + 2);
 const uiSlug = new Function(`${body}\nreturn uiSlug;`)();

@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 확률과 통계 묶음(확률과 통계.jsx)의 "Distribution" 탭 엔진만 잘라 읽는다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "확률과 통계.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "확률과 통계.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeDistributionEngine(");
   assert.ok(start >= 0, "missing engine: makeDistributionEngine");
@@ -166,7 +166,7 @@ return { set: setLineWidth, get: currentLineWidth, save: saveLineWidths };`)(app
   assert.strictEqual(g.parseMarks("a:b"), null);
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-distribution.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["parseCurves", "parseMarks", "parseSeries", "buildBinomial"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");

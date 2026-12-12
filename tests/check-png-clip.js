@@ -8,7 +8,7 @@ const { execFileSync } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const folder = path.join(root, "스크립트", "11_내보내기");
-const source = fs.readFileSync(path.join(folder, "png_clip_helper.jsxinc"), "utf8");
+const source = fs.readFileSync(path.join(folder, "png_clip_helper.jsxinc"), "utf8").replace(/\r\n/g, "\n");
 
 // Mac에서 "Windows 전용" 알림으로 끝나지 않고 도우미 앱을 실행한다
 assert.ok(!/Windows에서만/.test(source), "helper must not stop on Mac");

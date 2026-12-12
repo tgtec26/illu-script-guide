@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 공통수학 묶음(공통수학.jsx)의 "Venn" 탭 엔진만 잘라 읽는다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "공통수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "공통수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeVennEngine(");
   assert.ok(start >= 0, "missing engine: makeVennEngine");
@@ -118,7 +118,7 @@ assert.ok(!/\.match\(/.test(source), "no whole-pattern regex match (ExtendScript
   // 웹과 글자 그대로 같다 (들여쓰기만 다르다)
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-venn.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     for (const name of ["vennSetCount", "vennLayout", "regionLoops", "parseSetExpression", "parseSetNames", "parseRegionTexts", "presentMasks", "regionPoint"]) {
       const start = web.indexOf(`export function ${name}(`), end = web.indexOf("\n}\n", start) + 2;
       const scriptText = extractFunction(name).split("\n").map((line) => line.replace(/^ {12}/, "").replace(/^ +/, (lead) => " ".repeat(lead.length / 2))).join("\n");

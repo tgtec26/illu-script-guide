@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.resolve(__dirname, "..");
 // 중학교 수학 묶음(중학교 수학.jsx)의 "GeoMarks" 탭 엔진만 잘라 읽는다. 탭마다 같은 이름의 함수가 있다
-const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8");
+const bundle = fs.readFileSync(path.join(root, "스크립트", "05_수학", "중학교 수학.jsx"), "utf8").replace(/\r\n/g, "\n");
 const source = (() => {
   const start = bundle.indexOf("function makeGeoMarksEngine(");
   assert.ok(start >= 0, "missing engine: makeGeoMarksEngine");
@@ -146,7 +146,7 @@ assert.ok(source.includes("\\u02D8"), "degree sign uses the GSMediumB1 glyph");
 {
   const webPath = path.join(root, "..", "sci-illu-web", "src", "generators", "math-geo-marks.js");
   if (fs.existsSync(webPath)) {
-    const web = fs.readFileSync(webPath, "utf8");
+    const web = fs.readFileSync(webPath, "utf8").replace(/\r\n/g, "\n");
     const start = web.indexOf("export function buildMarks(");
     const end = web.indexOf("\n}\n", start) + 2;
     // 스크립트는 4칸, 웹은 2칸 들여쓰기
