@@ -271,9 +271,10 @@ function nearLine(pts, x, y, eps) {
     return false;
 }
 function coreLeaks(o) {
-    let leaks = 0;
+    let leaks = 0, count = 0;
     run({}, ui => {
         setCase(ui, o);
+        count = ui.latest().items.length;
         const items = ui.latest().items.map(it => ({it, polys:(it.compound ? it.subs : [it]).map(p => flatten(p.points)),
             lines:it.compound || !it.stroked ? [] : [polyline(it)], covers:!!(it.compound || it.filled)}));
         const want = truth(o), G = 200, d = R * 0.02;
@@ -289,7 +290,7 @@ function coreLeaks(o) {
         }
         return 2;
     });
-    return leaks;
+    return {leaks, count};
 }
 const stopCases = [
     {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0},          // 사용자 그림: 경도면 둘 + 바닥
@@ -304,8 +305,11 @@ const stopCases = [
 let leaksWithout = 0;
 for (const c of stopCases) {
     const o = {shells:5, ...c};
-    leaksWithout += coreLeaks(o);
-    assert.equal(coreLeaks({...o, stop:true}), 0, JSON.stringify(c) + ': no boundary line inside the innermost shell');
+    const off = coreLeaks(o), on = coreLeaks({...o, stop:true});
+    leaksWithout += off.leaks;
+    assert.equal(on.leaks, 0, JSON.stringify(c) + ': no boundary line inside the innermost shell');
+    // 덮개는 패스 하나(칠+선). 왼쪽 대비로 두 면 색이 다를 때만 칠 둘 + 윤곽선
+    assert(on.count - off.count <= (o.axisOff ? 3 : 1), JSON.stringify(c) + ': cover adds ' + (on.count - off.count) + ' items');
 }
 assert(leaksWithout > 0, 'without the option the boundary lines reach the centre');
 console.log('PASS: shell spacing (ratio, repeat, save, invalid) and edges stopping at the innermost shell');

@@ -425,23 +425,6 @@ try {
         function shellGray(i) {
             return (shellCount <= 1) ? 8 : 8 + (shellCount - i) / (shellCount - 1) * 36;
         }
-        // 경계선을 가장 안쪽 구까지만: 가장 안쪽 껍질 조각을 선 없이 다시 칠해 그 안의 경계선을 덮고, 바깥 호만 다시 긋는다
-        function coverCore(fillPts, gray, arcs) {
-            fillOnly(buildPath(group, fillPts), makeGray(Math.min(100, gray)));
-            var pts = arcs[0].slice(0);
-            for (var k = 1; k < arcs.length; k++) {
-                pts[pts.length - 1].right = arcs[k][0].right;
-                pts[pts.length - 1].corner = true;
-                pts = pts.concat(arcs[k].slice(1));
-            }
-            var line = buildPath(group, pts);
-            line.closed = false;
-            strokeOnly(line, black);
-        }
-        function coverFaceCore(ek) {
-            var s = shellFrac(1);
-            coverCore(scalePts(facePts(ek), s), shellGray(1), [scalePts(rimArc(ek, Math.PI, 0), s)]);
-        }
         function drawFaceWithRings(faceBase) { // 바깥 껍질부터 (나중에 그린 것이 위)
             for (var i = shellCount; i >= 1; i--) {
                 stylePath(buildPath(group, scalePts(faceBase, shellFrac(i))), black, makeGray(shellGray(i)));
@@ -560,18 +543,34 @@ try {
             }
             // ---- 바닥: 잘라낸 쪽(법선)이 시청자를 향할 때만 보인다 ----
             if (floorN[2] > 1e-4) drawRings(function(r) { return sectorPts(floorSector(r)); });
+            // ---- 경계선을 가장 안쪽 구까지만: 보이는 면들의 가장 안쪽 조각을 합친 패스 하나로 덮는다 ----
+            // 이웃한 두 면이 나눠 갖는 경계선은 윤곽에 넣지 않고, 면과 표면 사이 경계만 남긴다
             if (edgeStopAtCore) {
                 var r1 = radius * shellFrac(1);
-                var g1 = shellGray(1);
-                var leftA = eA[0] <= eB[0];
-                if (f1 && f2 && !(!axisLineOn && contrastK > 0)) {  // 두 경도면이 같은 색: 축 선 없는 한 조각으로
-                    coverCore(mergedSectorPts(r1), g1, [arcPts(reverseArc(meridianSector(psi1, r1))), arcPts(meridianSector(psi2, r1))]);
-                } else {                                            // 한 면만 보이거나 왼쪽 대비로 색이 다르다
-                    var split = f1 && f2;
-                    if (f1) coverCore(sectorPts(meridianSector(psi1, r1)), g1 + (split && leftA ? contrastK : 0), [arcPts(meridianSector(psi1, r1))]);
-                    if (f2) coverCore(sectorPts(meridianSector(psi2, r1)), g1 + (split && !leftA ? contrastK : 0), [arcPts(meridianSector(psi2, r1))]);
+                // 북극에서 시작해 한 바퀴: psi2 경도면(북극 → 경계선) → 바닥(psi2 쪽 → psi1 쪽) → psi1 경도면(경계선 → 북극)
+                var chain = [{on: f2, arc: meridianSector(psi2, r1)},
+                             {on: floorN[2] > 1e-4, arc: reverseArc(floorSector(r1))},
+                             {on: f1, arc: reverseArc(meridianSector(psi1, r1))}];
+                var outline = coreOutline(chain);
+                if (outline !== null && f1 && f2 && !axisLineOn && contrastK > 0) {
+                    // 왼쪽 대비로 두 경도면 색이 다르다: 칠 두 개(전체, 어두운 면)와 윤곽선
+                    var darkPsi = (eA[0] <= eB[0]) ? psi1 : psi2;
+                    fillOnly(buildPath(group, outline), makeGray(shellGray(1)));
+                    fillOnly(buildPath(group, sectorPts(meridianSector(darkPsi, r1))), makeGray(Math.min(100, shellGray(1) + contrastK)));
+                    strokeOnly(buildPath(group, outline), black);
+                } else if (outline !== null) {
+                    stylePath(buildPath(group, outline), black, makeGray(shellGray(1)));
                 }
-                if (floorN[2] > 1e-4) coverCore(sectorPts(floorSector(r1)), g1, [arcPts(floorSector(r1))]);
+            }
+            // 보이는 조각이 둘 이상이면 이어진 조각들의 윤곽(나눠 갖는 경계선 제외). 하나뿐이면 가릴 경계선이 없다
+            function coreOutline(chain) {
+                var n = 0, start = 0, i;
+                for (i = 0; i < 3; i++) if (chain[i].on) n++;
+                if (n < 2) return null;
+                if (n === 3) return joinLoop([arcPts(chain[0].arc), arcPts(chain[1].arc), arcPts(chain[2].arc)]);
+                for (i = 0; i < 3; i++) if (chain[i].on && !chain[(i + 2) % 3].on) start = i;
+                var a = chain[start].arc, b = chain[(start + 1) % 3].arc;
+                return joinLoop([segPts(origin, arcAt(a, a.t1)), arcPts(a), arcPts(b), segPts(arcAt(b, b.t1 + b.sweep), origin)]);
             }
 
             // ---- 앞쪽 표면 = 앞 반구 − 잘린 구면 ----
@@ -722,7 +721,6 @@ try {
             // 절단면 하나만 보임: 절단면을 먼저 그리고 표면(몸체)으로 덮어
             // 가려지는 부분을 정확히 감춘다. 다리 너머로 삐져나온 조각만 남는다.
             drawFaceWithRings(isFullPlane ? fullFacePts() : facePts(f1 ? eA : eB));
-            if (edgeStopAtCore && !isFullPlane) coverFaceCore(f1 ? eA : eB);
             drawBody();
         }
         return group;
