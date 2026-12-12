@@ -74,7 +74,7 @@ const saved = run({}, ui => {
     ui.set('절단 위도', 0);
     return 1;
 }).prefs[KEY];
-assert.equal(saved.split('|')[0], 'v8');
+assert.equal(saved.split('|')[0], 'v9');
 assert.equal(saved.split('|')[12], '0');
 run({[KEY]:saved}, ui => { assert.equal(ui.row('절단 위도')[1].text, '0'); return 2; });
 run({[KEY]:'v7|6|180|40|0|0|0|1|15|0|0|100'}, ui => { assert.equal(ui.row('절단 위도')[1].text, '-90', 'v7 settings keep the full wedge'); return 2; });
@@ -91,6 +91,13 @@ function rotator(vx, vy, vz) {
     };
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// 껍질 j의 바깥 반지름 비율: 간격(중심부터)이 있으면 그 비율, 짧으면 마지막 값을 되풀이
+function frac(o, j) {
+    if (!o.weights) return j / o.shells;
+    let sum = 0, inner = 0;
+    for (let k = 0; k < o.shells; k++) { const w = o.weights[Math.min(k, o.weights.length - 1)]; sum += w; if (k < j) inner += w; }
+    return inner / sum;
+}
 function truth(o) {
     const rot = rotator(o.vx, o.vy, o.vz), axis = rot([0, 1, 0]), e0 = rot([0, 0, 1]), e90 = rot([1, 0, 0]);
     const dir = psi => [0, 1, 2].map(i => e0[i] * Math.cos(psi) + e90[i] * Math.sin(psi));
@@ -112,7 +119,9 @@ function truth(o) {
             if (!removed([x, y, (cuts[i] + cuts[i + 1]) / 2])) {
                 if (i === 0) return 'S';
                 const depth = Math.hypot(x, y, cuts[i]) / R;
-                return 'F' + Math.min(o.shells, Math.max(1, Math.ceil(depth * o.shells - 1e-9)));
+                let shell = 1;
+                while (shell < o.shells && depth > frac(o, shell) + 1e-9) shell++;
+                return 'F' + shell;
             }
         }
         return 'B';
@@ -172,13 +181,28 @@ for (let n = 0; n < 50; n++) {
     cases.push({lat:pick([-75, -45, -20, 0, 15, 45, 70]), cut:pick([30, 60, 90, 135, 170, 180]), rot:pick([-150, -60, 0, 40, 110, 180]),
         vx:pick([-80, -45, -20, 0, 25, 60, 90]), vy:pick([-120, -30, 0, 30, 75, 150]), vz:pick([-40, 0, 0, 20])});
 }
+const checkbox = (ui, text) => ui.controls.find(c => c.type === 'checkbox' && c.text === text);
+function setCase(ui, o) {
+    ui.set('껍질 수', o.shells);
+    ui.set('절단 각도', o.cut); ui.set('회전', o.rot); ui.set('절단 위도', o.lat);
+    ui.set('X축', o.vx); ui.set('Y축', o.vy); ui.set('Z축', o.vz);
+    if (o.weights) {
+        const box = checkbox(ui, '간격'); box.value = true; box.onClick();
+        const input = box.parent.children[1]; input.text = o.weights.join(', '); input.onChanging();
+    }
+    if (o.axisOff) { const box = checkbox(ui, '중심 축 선 표시'); box.value = false; box.onClick(); }
+    if (o.stop) { const box = checkbox(ui, '경계선을 가장 안쪽 구까지만'); box.value = true; box.onClick(); }
+}
 let worst = {rate:0};
+cases.push({lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0, shells:4, weights:[25, 25, 30, 20]},
+    {lat:-90, cut:90, rot:-45, vx:25, vy:0, vz:0, shells:4, weights:[5, 5, 6, 4]},
+    {lat:-30, cut:150, rot:10, vx:-20, vy:40, vz:0, shells:5, weights:[3, 1]},       // 껍질 수보다 짧으면 마지막 값 되풀이
+    {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0, stop:true},
+    {lat:-90, cut:90, rot:-45, vx:25, vy:0, vz:0, stop:true, weights:[40, 20, 20, 20]});
 for (const c of cases) {
-    const o = {...c, shells:5};
+    const o = {shells:5, ...c};
     run({}, ui => {
-        ui.set('껍질 수', o.shells);
-        ui.set('절단 각도', o.cut); ui.set('회전', o.rot); ui.set('절단 위도', o.lat);
-        ui.set('X축', o.vx); ui.set('Y축', o.vy); ui.set('Z축', o.vz);
+        setCase(ui, o);
         // 닫힌 패스에 같은 자리 점이 이어지면 길이 0 마디의 손잡이가 윤곽 밖으로 돌기를 만든다
         for (const item of ui.latest().items) for (const p of item.compound ? item.subs : [item]) {
             p.points.forEach((pt, i) => {
@@ -204,3 +228,84 @@ for (const c of cases) {
     });
 }
 console.log(`PASS: latitude cut dialog/save, ${cases.length} cuts and views match ray casting (worst ${(worst.rate * 100).toFixed(2)}%)`);
+
+// ---- 간격: 비율이 같으면 합이 달라도 같은 그림 ----
+function anchors(o) {
+    let out;
+    run({}, ui => { setCase(ui, o); out = JSON.stringify(ui.latest().items.map(it => (it.compound ? it.subs : [it]).map(p => p.points.map(q => q.anchor.map(v => v.toFixed(6)))))); return 2; });
+    return out;
+}
+const base = {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0, shells:4};
+assert.equal(anchors({...base, weights:[25, 25, 30, 20]}), anchors({...base, weights:[5, 5, 6, 4]}), '25,25,30,20 and 5,5,6,4 draw the same');
+assert.equal(anchors({...base, weights:[7, 7, 7, 7]}), anchors(base), 'equal weights match the default spacing');
+assert.notEqual(anchors({...base, weights:[25, 25, 30, 20]}), anchors(base), 'unequal weights change the drawing');
+
+// 간격 저장·복원, 잘못된 값
+const spacingSaved = run({}, ui => { setCase(ui, {...base, weights:[25, 25, 30, 20], stop:true}); return 1; }).prefs[KEY];
+assert.deepEqual(spacingSaved.split('|').slice(13), ['1', '25, 25, 30, 20', '1']);
+run({[KEY]:spacingSaved}, ui => {
+    assert.equal(checkbox(ui, '간격').value, true);
+    assert.equal(checkbox(ui, '간격').parent.children[1].text, '25, 25, 30, 20');
+    assert.equal(checkbox(ui, '경계선을 가장 안쪽 구까지만').value, true);
+    return 2;
+});
+run({[KEY]:spacingSaved.replace('25, 25, 30, 20', '25, -1')}, ui => { assert.equal(checkbox(ui, '간격').value, false, 'invalid saved spacing is ignored'); return 2; });
+assert.throws(() => run({}, ui => {
+    const box = checkbox(ui, '간격'); box.value = true; box.onClick();
+    box.parent.children[1].text = '25, abc';
+    ui.controls.find(c => c.type === 'button' && c.text === '확인').onClick();
+    return 2;
+}), /간격은 0보다 큰 숫자/);
+
+// ---- 경계선을 가장 안쪽 구까지만: 가장 안쪽 껍질 안에서 보이는 선이 없어야 한다 ----
+function polyline(p) {
+    const pts = flatten(p.points);
+    return p.closed === false ? pts.slice(0, (p.points.length - 1) * 16 + 1) : pts.concat([pts[0]]);
+}
+function nearLine(pts, x, y, eps) {
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+        const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+        if (Math.hypot(ax + t * dx - x, ay + t * dy - y) < eps) return true;
+    }
+    return false;
+}
+function coreLeaks(o) {
+    let leaks = 0;
+    run({}, ui => {
+        setCase(ui, o);
+        const items = ui.latest().items.map(it => ({it, polys:(it.compound ? it.subs : [it]).map(p => flatten(p.points)),
+            lines:it.compound || !it.stroked ? [] : [polyline(it)], covers:!!(it.compound || it.filled)}));
+        const want = truth(o), G = 200, d = R * 0.02;
+        for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+            const x = -R + (i + 0.5) * 2 * R / G, y = -R + (j + 0.5) * 2 * R / G;
+            if (want(x, y) !== 'F1' || [[d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => want(x + dx, y + dy) !== 'F1')) continue;
+            let seen = false;
+            for (const item of items) {
+                if (item.covers && inside(item.polys, x, y)) seen = false;       // 나중에 칠한 면이 앞선 선을 덮는다
+                if (item.lines.length && nearLine(item.lines[0], x, y, R * 0.006)) seen = true;
+            }
+            if (seen) leaks++;
+        }
+        return 2;
+    });
+    return leaks;
+}
+const stopCases = [
+    {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0},          // 사용자 그림: 경도면 둘 + 바닥
+    {lat:-51, cut:180, rot:40, vx:0, vy:0, vz:0},
+    {lat:-90, cut:90, rot:-45, vx:25, vy:0, vz:0},            // 통째 쐐기, 축 선
+    {lat:-90, cut:120, rot:100, vx:20, vy:30, vz:0},          // 통째 쐐기, 면 하나
+    {lat:20, cut:90, rot:-30, vx:40, vy:10, vz:0},
+    {lat:-8, cut:118, rot:40, vx:23, vy:-32, vz:0, axisOff:true},   // 축 선 없음 + 왼쪽 대비
+    {lat:-90, cut:90, rot:-45, vx:25, vy:0, vz:0, axisOff:true},
+    {lat:-30, cut:150, rot:10, vx:-20, vy:40, vz:0, weights:[40, 20, 20, 20, 20]},
+];
+let leaksWithout = 0;
+for (const c of stopCases) {
+    const o = {shells:5, ...c};
+    leaksWithout += coreLeaks(o);
+    assert.equal(coreLeaks({...o, stop:true}), 0, JSON.stringify(c) + ': no boundary line inside the innermost shell');
+}
+assert(leaksWithout > 0, 'without the option the boundary lines reach the centre');
+console.log('PASS: shell spacing (ratio, repeat, save, invalid) and edges stopping at the innermost shell');

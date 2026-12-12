@@ -17,6 +17,8 @@ try {
     - 회전 = 절개 방향을 세로축 중심으로 회전 (0° = 정면, 90° = 옆, 180° = 뒤)
     - 절단 위도 = 쐐기 바닥을 구 중심을 지나는 평면으로 자르고 쐐기 가운데 쪽으로 이 각도만큼 기울임
       (-90° = 극에서 극까지 통째, 0° = 적도 위쪽만)
+    - 간격 = 껍질 두께 비율을 중심(가장 안쪽)부터 쉼표로 (예: 25, 25, 30, 20). 합은 아무 값이어도 된다
+    - 경계선을 가장 안쪽 구까지만 = 절단면 사이 경계선이 중심까지 가지 않고 가장 안쪽 껍질 바깥에서 멈춘다
     - 시점 X/Y/Z 회전은 sphere 스크립트와 같은 방식 (Rx→Ry→Rz)
     - 절단면은 항상 구의 중심을 지나므로 모든 껍질의 단면이 보입니다
   사용법: 정원을 선택한 뒤 실행. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다
@@ -77,6 +79,10 @@ try {
     var rotationDeg = 40;
     var latDeg = -90;
     var axisLineOn = true;
+    var spacingOn = false;     // 껍질 간격 직접 입력
+    var spacingText = "";
+    var shellWeights = null;   // 직접 준 간격(중심부터). null이면 등간격
+    var edgeStopAtCore = false;
     var contrastK = 15;
     var POSITION_LIMIT_MM = 100;
     var offsetXmm = 0;
@@ -105,12 +111,24 @@ try {
 
     var optionPanel = addPanel(dlg, "구조");
     var shellField = addNumberField(optionPanel, "껍질 수", "개", shellCount, 1, 2, 9, DEFAULTS.shellCount);
+    var spacingRow = optionPanel.add("group");
+    spacingRow.alignChildren = ["left", "center"];
+    var spacingCheck = spacingRow.add("checkbox", undefined, "간격");
+    spacingCheck.value = spacingOn;
+    var spacingInput = spacingRow.add("edittext", undefined, spacingText);
+    spacingInput.preferredSize.width = 200;
+    spacingInput.enabled = spacingOn;
+    spacingRow.helpTip = "껍질 두께 비율을 중심(가장 안쪽)부터 쉼표로 나눠 씁니다. 예: 25, 25, 30, 20\n" +
+        "합은 100이 아니어도 됩니다(5, 5, 6, 4도 같은 그림). 껍질 수보다 적으면 마지막 값을 되풀이합니다. 끄면 등간격";
     var cutField = addNumberField(optionPanel, "절단 각도", "°", cutDeg, 5, 0, 180, DEFAULTS.cutDeg);
     var rotationField = addNumberField(optionPanel, "회전", "°", rotationDeg, 5, -180, 180, DEFAULTS.rotationDeg);
     var latField = addNumberField(optionPanel, "절단 위도", "°", latDeg, 5, -90, 90, DEFAULTS.latDeg);
     latField.row.helpTip = "쐐기 바닥이 구 중심을 지나 쐐기 가운데 쪽으로 이 각도만큼 기울어집니다. -90°는 극에서 극까지 통째로, 0°는 적도 위쪽만";
     var axisLineCheck = optionPanel.add("checkbox", undefined, "중심 축 선 표시");
     axisLineCheck.value = axisLineOn;
+    var edgeStopCheck = optionPanel.add("checkbox", undefined, "경계선을 가장 안쪽 구까지만");
+    edgeStopCheck.value = edgeStopAtCore;
+    edgeStopCheck.helpTip = "절단면 사이 경계선이 중심까지 가지 않고 가장 안쪽 껍질의 바깥에서 멈춥니다";
     // 축 선을 감추면 두 절단면이 붙어 보이므로 왼쪽 면을 어둡게 해 대비를 준다
     var contrastField = addNumberField(optionPanel, "왼쪽 대비", "K", contrastK, 5, 0, 50, DEFAULTS.contrastK);
     contrastField.row.enabled = !axisLineOn;
@@ -155,6 +173,21 @@ try {
     axisLineCheck.onClick = function() {
         axisLineOn = axisLineCheck.value;
         contrastField.row.enabled = !axisLineOn;
+        updatePreview();
+    };
+    spacingCheck.onClick = function() {
+        spacingOn = spacingCheck.value;
+        spacingInput.enabled = spacingOn;
+        if (spacingOn && parseSpacing(spacingInput.text) === null) {
+            var equal = [];
+            for (var i = 0; i < shellCount; i++) equal.push(10);
+            spacingInput.text = equal.join(", ");
+        }
+        updatePreview();
+    };
+    spacingInput.onChanging = function() { updatePreview(); };
+    edgeStopCheck.onClick = function() {
+        edgeStopAtCore = edgeStopCheck.value;
         updatePreview();
     };
     previewCheck.onClick = function() {
@@ -385,15 +418,33 @@ try {
             ? joinLoop([silArcPts].concat(bridgeArcs)) : null;
 
         function drawBody() {
-            if (bodyPts !== null) stylePath(buildPath(group, bodyPts), black, bodyFill);
-            else drawFullCircle(group, black, bodyFill);
+            var body = (bodyPts !== null) ? stylePath(buildPath(group, bodyPts), black, bodyFill)
+                                          : drawFullCircle(group, black, bodyFill);
+            body.name = "별의 표면";
         }
         function shellGray(i) {
             return (shellCount <= 1) ? 8 : 8 + (shellCount - i) / (shellCount - 1) * 36;
         }
+        // 경계선을 가장 안쪽 구까지만: 가장 안쪽 껍질 조각을 선 없이 다시 칠해 그 안의 경계선을 덮고, 바깥 호만 다시 긋는다
+        function coverCore(fillPts, gray, arcs) {
+            fillOnly(buildPath(group, fillPts), makeGray(Math.min(100, gray)));
+            var pts = arcs[0].slice(0);
+            for (var k = 1; k < arcs.length; k++) {
+                pts[pts.length - 1].right = arcs[k][0].right;
+                pts[pts.length - 1].corner = true;
+                pts = pts.concat(arcs[k].slice(1));
+            }
+            var line = buildPath(group, pts);
+            line.closed = false;
+            strokeOnly(line, black);
+        }
+        function coverFaceCore(ek) {
+            var s = shellFrac(1);
+            coverCore(scalePts(facePts(ek), s), shellGray(1), [scalePts(rimArc(ek, Math.PI, 0), s)]);
+        }
         function drawFaceWithRings(faceBase) { // 바깥 껍질부터 (나중에 그린 것이 위)
             for (var i = shellCount; i >= 1; i--) {
-                stylePath(buildPath(group, scalePts(faceBase, i / shellCount)), black, makeGray(shellGray(i)));
+                stylePath(buildPath(group, scalePts(faceBase, shellFrac(i))), black, makeGray(shellGray(i)));
             }
         }
         // 축 선 없이 두 절단면을 구분: 면은 선 없이 채우고, 바깥 윤곽만 따로 긋는다
@@ -402,7 +453,7 @@ try {
             var faceA = facePts(eA);
             var faceB = facePts(eB);
             for (var i = shellCount; i >= 1; i--) {
-                var s = i / shellCount;
+                var s = shellFrac(i);
                 var k = shellGray(i);
                 fillOnly(buildPath(group, scalePts(faceA, s)),
                     makeGray(Math.min(100, k + (leftIsA ? contrastK : 0))));
@@ -475,7 +526,7 @@ try {
             // 바깥 껍질부터 그려 안쪽 껍질이 위에 온다
             function drawRings(ptsFor) {
                 for (var j = shellCount; j >= 1; j--) {
-                    stylePath(buildPath(group, ptsFor(radius * j / shellCount)), black, makeGray(shellGray(j)));
+                    stylePath(buildPath(group, ptsFor(radius * shellFrac(j))), black, makeGray(shellGray(j)));
                 }
             }
             function ringsOn(psi) {
@@ -484,7 +535,7 @@ try {
             function drawSplitRings() {
                 var leftIsA = eA[0] <= eB[0];
                 for (var j = shellCount; j >= 1; j--) {
-                    var r = radius * j / shellCount;
+                    var r = radius * shellFrac(j);
                     var gray = shellGray(j);
                     fillOnly(buildPath(group, sectorPts(meridianSector(psi1, r))), makeGray(Math.min(100, gray + (leftIsA ? contrastK : 0))));
                     fillOnly(buildPath(group, sectorPts(meridianSector(psi2, r))), makeGray(Math.min(100, gray + (leftIsA ? 0 : contrastK))));
@@ -509,6 +560,19 @@ try {
             }
             // ---- 바닥: 잘라낸 쪽(법선)이 시청자를 향할 때만 보인다 ----
             if (floorN[2] > 1e-4) drawRings(function(r) { return sectorPts(floorSector(r)); });
+            if (edgeStopAtCore) {
+                var r1 = radius * shellFrac(1);
+                var g1 = shellGray(1);
+                var leftA = eA[0] <= eB[0];
+                if (f1 && f2 && !(!axisLineOn && contrastK > 0)) {  // 두 경도면이 같은 색: 축 선 없는 한 조각으로
+                    coverCore(mergedSectorPts(r1), g1, [arcPts(reverseArc(meridianSector(psi1, r1))), arcPts(meridianSector(psi2, r1))]);
+                } else {                                            // 한 면만 보이거나 왼쪽 대비로 색이 다르다
+                    var split = f1 && f2;
+                    if (f1) coverCore(sectorPts(meridianSector(psi1, r1)), g1 + (split && leftA ? contrastK : 0), [arcPts(meridianSector(psi1, r1))]);
+                    if (f2) coverCore(sectorPts(meridianSector(psi2, r1)), g1 + (split && !leftA ? contrastK : 0), [arcPts(meridianSector(psi2, r1))]);
+                }
+                if (floorN[2] > 1e-4) coverCore(sectorPts(floorSector(r1)), g1, [arcPts(floorSector(r1))]);
+            }
 
             // ---- 앞쪽 표면 = 앞 반구 − 잘린 구면 ----
             // 잘린 구면의 테두리(잘린 구면이 왼쪽): 위도 호 psi1→psi2, 경도 psi2를 따라 북극으로, 경도 psi1을 따라 내려옴.
@@ -646,6 +710,9 @@ try {
             } else if (axisLineOn) {
                 drawFaceWithRings(facePts(eA));
                 drawFaceWithRings(facePts(eB));
+                if (edgeStopAtCore) { // 두 면이 같은 색이라 축 선 없는 한 패스로 덮는다
+                    stylePath(buildPath(group, scalePts(mergedFacePts(), shellFrac(1))), black, makeGray(shellGray(1)));
+                }
             } else if (contrastK > 0) {
                 drawSplitFaceWithRings(mergedFacePts());
             } else {
@@ -655,6 +722,7 @@ try {
             // 절단면 하나만 보임: 절단면을 먼저 그리고 표면(몸체)으로 덮어
             // 가려지는 부분을 정확히 감춘다. 다리 너머로 삐져나온 조각만 남는다.
             drawFaceWithRings(isFullPlane ? fullFacePts() : facePts(f1 ? eA : eB));
+            if (edgeStopAtCore && !isFullPlane) coverFaceCore(f1 ? eA : eB);
             drawBody();
         }
         return group;
@@ -884,6 +952,7 @@ try {
         var vx = parseNumber(viewXField.input.text);
         var vy = parseNumber(viewYField.input.text);
         var vz = parseNumber(viewZField.input.text);
+        var weights = spacingOn ? parseSpacing(spacingInput.text) : null;
 
         if (size === null || size < 10 || size > 300) {
             if (showAlert) alert("별 크기는 10부터 300% 사이로 입력해주세요.");
@@ -891,6 +960,10 @@ try {
         }
         if (shells === null || shells < 2) {
             if (showAlert) alert("껍질 수는 2 이상의 정수로 입력해주세요.");
+            return false;
+        }
+        if (spacingOn && weights === null) {
+            if (showAlert) alert("간격은 0보다 큰 숫자를 쉼표로 나눠 입력해주세요. 예: 25, 25, 30, 20");
             return false;
         }
         if (cut === null || cut < 0 || cut > 180) {
@@ -922,6 +995,8 @@ try {
         sizePercent = size;
         radius = diameter * sizePercent / 200;
         shellCount = Math.round(shells);
+        shellWeights = weights;
+        spacingText = spacingInput.text;
         cutDeg = cut;
         rotationDeg = rotation;
         latDeg = lat;
@@ -932,6 +1007,31 @@ try {
         viewY = vy;
         viewZ = vz;
         return true;
+    }
+
+    // 간격 "25, 25, 30, 20" → [25, 25, 30, 20]. 비었거나 0 이하·숫자 아닌 값이 있으면 null
+    function parseSpacing(text) {
+        var parts = String(text).replace(/^[\s,]+|[\s,]+$/g, "").split(/[\s,]+/);
+        if (parts.length === 1 && parts[0] === "") return null;
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var value = Number(parts[i]);
+            if (!isFinite(value) || value <= 0) return null;
+            out.push(value);
+        }
+        return out;
+    }
+
+    // 껍질 i(1 = 가장 안쪽)의 바깥 반지름 비율. 간격을 주면 중심부터 그 비율로 쌓고, 껍질 수보다 짧으면 마지막 값을 되풀이한다
+    function shellFrac(i) {
+        if (shellWeights === null) return i / shellCount;
+        var sum = 0, inner = 0;
+        for (var j = 0; j < shellCount; j++) {
+            var w = shellWeights[Math.min(j, shellWeights.length - 1)];
+            sum += w;
+            if (j < i) inner += w;
+        }
+        return inner / sum;
     }
 
     function isEmptySelection(selection) {
@@ -1073,8 +1173,9 @@ try {
     }
 
     function saveSettings() {
-        var parts = ["v8", shellCount, cutDeg, rotationDeg, viewX, viewY, viewZ,
-            axisLineOn ? 1 : 0, contrastK, offsetXmm, offsetYmm, sizePercent, latDeg];
+        var parts = ["v9", shellCount, cutDeg, rotationDeg, viewX, viewY, viewZ,
+            axisLineOn ? 1 : 0, contrastK, offsetXmm, offsetYmm, sizePercent, latDeg,
+            spacingOn ? 1 : 0, String(spacingText).replace(/\|/g, ","), edgeStopAtCore ? 1 : 0];
         try { app.preferences.setStringPreference(PREF_KEY, parts.join("|")); } catch (e) {}
     }
 
@@ -1083,8 +1184,9 @@ try {
         try { raw = app.preferences.getStringPreference(PREF_KEY); } catch (e) { return; }
         if (!raw) return;
         var p = raw.split("|");
-        var fieldCounts = {v3: 7, v4: 8, v5: 9, v6: 11, v7: 12, v8: 13};
+        var fieldCounts = {v3: 7, v4: 8, v5: 9, v6: 11, v7: 12, v8: 13, v9: 16};
         if (!fieldCounts[p[0]] || p.length !== fieldCounts[p[0]]) return;
+        var ver = parseInt(p[0].substring(1), 10);
 
         var shells = parseInt(p[1], 10);
         var cut = parseFloat(p[2]);
@@ -1098,24 +1200,31 @@ try {
         if (vx >= -180 && vx <= 180) viewX = vx;
         if (vy >= -180 && vy <= 180) viewY = vy;
         if (vz >= -180 && vz <= 180) viewZ = vz;
-        if (p[0] !== "v3" && p.length >= 8) axisLineOn = p[7] === "1";
-        if (p[0] === "v5" || p[0] === "v6" || p[0] === "v7" || p[0] === "v8") {
+        if (ver >= 4) axisLineOn = p[7] === "1";
+        if (ver >= 5) {
             var contrast = parseFloat(p[8]);
             if (contrast >= 0 && contrast <= 50) contrastK = contrast;
         }
-        if (p[0] === "v6" || p[0] === "v7" || p[0] === "v8") {
+        if (ver >= 6) {
             var offX = parseFloat(p[9]);
             var offY = parseFloat(p[10]);
             if (offX >= -POSITION_LIMIT_MM && offX <= POSITION_LIMIT_MM) offsetXmm = offX;
             if (offY >= -POSITION_LIMIT_MM && offY <= POSITION_LIMIT_MM) offsetYmm = offY;
         }
-        if (p[0] === "v7" || p[0] === "v8") {
+        if (ver >= 7) {
             var size = parseNumber(p[11]);
             if (size !== null && size >= 10 && size <= 300) sizePercent = size;
         }
-        if (p[0] === "v8") {
+        if (ver >= 8) {
             var lat = parseNumber(p[12]);
             if (lat !== null && lat >= -90 && lat <= 90) latDeg = lat;
+        }
+        if (ver >= 9) {
+            if (parseSpacing(p[14]) !== null) {
+                spacingText = p[14];
+                spacingOn = p[13] === "1";
+            }
+            edgeStopAtCore = p[15] === "1";
         }
     }
 })();
