@@ -22,6 +22,8 @@
                     <ScriptPath>./host.jsx</ScriptPath>
                     <CEFCommandLine>
                         <Parameter>--enable-nodejs</Parameter>
+                        <!-- Windows: 한글 조합 글자가 화면 왼쪽 위 작은 상자에 뜨는 CEP 12 버그(Adobe CEP-3029) 우회 시험. TSF 대신 IMM32 입력기 경로를 쓴다 -->
+                        <Parameter>--disable-features=TSFImeSupport</Parameter>
                     </CEFCommandLine>
                 </Resources>
                 <Lifecycle>
