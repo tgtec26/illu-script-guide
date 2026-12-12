@@ -95,10 +95,9 @@ function truth(o) {
     const rot = rotator(o.vx, o.vy, o.vz), axis = rot([0, 1, 0]), e0 = rot([0, 0, 1]), e90 = rot([1, 0, 0]);
     const dir = psi => [0, 1, 2].map(i => e0[i] * Math.cos(psi) + e90[i] * Math.sin(psi));
     const p1 = (o.rot - o.cut / 2) * Math.PI / 180, p2 = (o.rot + o.cut / 2) * Math.PI / 180;
-    const nA = dir(p1 + Math.PI / 2), nB = dir(p2 - Math.PI / 2), s = Math.sin(o.lat * Math.PI / 180);
+    const nA = dir(p1 + Math.PI / 2), nB = dir(p2 - Math.PI / 2), h = R * Math.sin(o.lat * Math.PI / 180);
     const removed = p => {
-        const r = Math.hypot(...p);
-        if (dot(p, axis) / r <= s) return false;
+        if (dot(p, axis) <= h) return false;                   // 바닥은 절단 위도 높이의 수평면
         let d = Math.atan2(dot(p, e90), dot(p, e0)) - o.rot * Math.PI / 180;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         return Math.abs(d) < o.cut * Math.PI / 360;
@@ -106,14 +105,8 @@ function truth(o) {
     return (x, y) => {
         const zf = Math.sqrt(R * R - x * x - y * y), zs = [zf, -zf];
         for (const m of [nA, nB]) if (Math.abs(m[2]) > 1e-12) zs.push(-(m[0] * x + m[1] * y) / m[2]);
-        const a0 = axis[0] * x + axis[1] * y, a2 = axis[2];       // 원뿔: (p·축)² = s²|p|²
-        const qa = a2 * a2 - s * s, qb = 2 * a0 * a2, qc = a0 * a0 - s * s * (x * x + y * y);
-        if (Math.abs(s) < 1e-12) {                                  // 위도 0°: 원뿔이 적도 평면이라 중근 대신 평면 교점
-            if (Math.abs(a2) > 1e-12) zs.push(-a0 / a2);
-        } else if (Math.abs(qa) > 1e-12) {
-            const disc = qb * qb - 4 * qa * qc;
-            if (disc >= 0) zs.push((-qb + Math.sqrt(disc)) / (2 * qa), (-qb - Math.sqrt(disc)) / (2 * qa));
-        } else if (Math.abs(qb) > 1e-12) zs.push(-qc / qb);
+        const a0 = axis[0] * x + axis[1] * y, a2 = axis[2];       // 수평면: p·축 = h
+        if (Math.abs(a2) > 1e-12) zs.push((h - a0) / a2);
         const cuts = zs.filter(z => z <= zf && z >= -zf).sort((u, v) => v - u);
         for (let i = 0; i + 1 < cuts.length; i++) {
             if (cuts[i] - cuts[i + 1] < 1e-9) continue;
@@ -168,7 +161,10 @@ const cases = [
     {lat:0, cut:90, rot:-45, vx:-25, vy:0, vz:0},      // 아래에서 올려다봄: 적도면이 안 보임
     {lat:0, cut:180, rot:40, vx:0, vy:0, vz:0},        // 시점 0: 위도면이 옆으로 누워 선으로만 보임
     {lat:30, cut:90, rot:0, vx:-40, vy:20, vz:0},
-    {lat:-30, cut:120, rot:20, vx:-20, vy:-30, vz:10}, // 원뿔이 아래로 열려 경도면 일부를 가림
+    {lat:-30, cut:120, rot:20, vx:-20, vy:-30, vz:10},
+    {lat:-51, cut:180, rot:40, vx:0, vy:0, vz:0},       // 사용자 그림(2026-12-12): 예전엔 바닥이 원뿔이라 삼각형 줄무늬가 됐다
+    {lat:-51, cut:90, rot:-45, vx:25, vy:0, vz:0},      // 적도 아래 수평면 바닥: 안쪽 껍질은 바닥에 닿지 않는다
+    {lat:40, cut:90, rot:-45, vx:30, vy:10, vz:0},      // 적도 위 수평면: 바깥 껍질만 경도면·바닥에 남는다
     {lat:-60, cut:180, rot:0, vx:30, vy:0, vz:0},
 ];
 for (let n = 0; n < 50; n++) {

@@ -15,7 +15,7 @@ try {
     - 구에서 세로축을 모서리로 하는 쐐기(wedge)를 잘라낸 절개도
     - 절단 각도 = 쐐기의 벌어진 각 (0° = 온전한 구, 90° = 1/4 절개, 180° = 반구)
     - 회전 = 절개 방향을 세로축 중심으로 회전 (0° = 정면, 90° = 옆, 180° = 뒤)
-    - 절단 위도 = 쐐기를 이 위도부터 북극까지만 잘라냄 (-90° = 극에서 극까지 통째, 0° = 적도 위쪽만)
+    - 절단 위도 = 쐐기를 이 위도 높이의 수평면 위쪽만 잘라냄 (-90° = 극에서 극까지 통째, 0° = 적도 위쪽만)
     - 시점 X/Y/Z 회전은 sphere 스크립트와 같은 방식 (Rx→Ry→Rz)
     - 절단면은 항상 구의 중심을 지나므로 모든 껍질의 단면이 보입니다
   사용법: 정원을 선택한 뒤 실행. 선택이 없으면 마지막에 쓴 크기(없으면 기본 크기)로 화면 가운데에 그린다
@@ -411,10 +411,9 @@ try {
             }
         }
 
-        // 위도 절단: 쐐기(방위각 psi1~psi2)를 절단 위도보다 위쪽만 잘라낸다. 잘린 자리는 두 경도면(부채꼴)과
-        // 위도면(구 중심이 꼭짓점인 원뿔, 0°면 적도 평면)이 막는다. 화가 순서로 그린다:
-        //   시청자 쪽을 향한 경도면 → 시청자 쪽을 향한 위도면 → 남은 앞쪽 표면.
-        // 시선이 위도면과 경도면을 모두 지나면 위도면이 늘 앞이다(쐐기를 벗어나는 경도면이 시선의 마지막 경계).
+        // 위도 절단: 쐐기(방위각 psi1~psi2)를 절단 위도 높이의 수평면 위쪽만 잘라낸다. 잘린 자리는 두 경도면과
+        // 바닥(수평면, 0°면 적도 평면)이 막는다. 시청자 쪽을 향한 절단면을 그리고 남은 앞쪽 표면으로 덮는다.
+        // (2026-12-12 전에는 바닥이 구 중심이 꼭짓점인 원뿔이라 음수 위도에서 가운데로 모이는 삼각형이 됐다)
         // 앞쪽 표면은 구의 원판에서 '앞 반구에 있는 잘린 구면'의 투영을 뺀 모양이라 가려질 절단면을 덮고,
         // 잘린 구면 너머로 아무것도 없는 곳(윤곽이 파인 곳)은 비워 둔다.
         function drawLatitudeCut() {
@@ -447,67 +446,83 @@ try {
                 return {C: scale3(axis, radius * sinL), U: scale3(e0, radius * cosL), W: scale3(e90, radius * cosL),
                     t1: fromPsi, sweep: toPsi - fromPsi};
             }
-            function sectorPts(arc) {
-                return joinLoop([segPts(origin, arcAt(arc, arc.t1)), arcPts(arc), segPts(arcAt(arc, arc.t1 + arc.sweep), origin)]);
-            }
 
-            // ---- 경도면 (두 면이 다 보이면 축 선 설정은 통째 쐐기와 같다) ----
-            var faceA = sectorPts(meridianArc(psi1, t0, 0));
-            var faceB = sectorPts(meridianArc(psi2, 0, t0));
-            function mergedPts() {
-                var a = meridianArc(psi1, t0, 0);
-                var b = meridianArc(psi2, 0, t0);
-                return joinLoop([segPts(origin, arcAt(a, t0)), arcPts(a), arcPts(b), segPts(arcAt(b, t0), origin)]);
+            // ---- 껍질(반지름 r)이 절단면에 남기는 조각. 바닥은 절단 위도 높이 h의 수평면이다 ----
+            // 경도면 조각 = 반원판(반지름 r) 중 높이 h보다 위: 축을 따라 올라가 북극 쪽에서 호를 타고 내려와 바닥 현으로 돌아온다
+            var h = radius * sinL;
+            var tiny = radius * 1e-4;
+            function meridianRing(r) {
+                if (r <= h + tiny) return null;                    // 껍질 전체가 바닥 아래
+                var full = h + r < tiny;                           // 반원판 전체가 바닥 위: 현이 없다
+                var tEnd = full ? Math.PI : Math.acos(h / r);
+                return {r: r, low: scale3(axis, full ? -r : h), tEnd: tEnd, full: full};
             }
-            function drawSplitSectors(outline) {
+            function ringArc(ring, psi) {
+                return {C: origin, U: scale3(axis, ring.r), W: scale3(eDir(psi), ring.r), t1: 0, sweep: ring.tEnd};
+            }
+            function meridianPts(ring, psi) {
+                var arc = ringArc(ring, psi);
+                var parts = [segPts(ring.low, scale3(axis, ring.r)), arcPts(arc)];
+                if (!ring.full) parts.push(segPts(arcAt(arc, ring.tEnd), ring.low));
+                return joinLoop(parts);
+            }
+            function mergedRingPts(ring) { // 두 경도면을 축 선 없이 한 패스로
+                var a = reverseArc(ringArc(ring, psi1));
+                var b = ringArc(ring, psi2);
+                var parts = [];
+                if (!ring.full) parts.push(segPts(ring.low, arcAt(a, a.t1)));
+                parts.push(arcPts(a), arcPts(b));
+                if (!ring.full) parts.push(segPts(arcAt(b, ring.tEnd), ring.low));
+                return joinLoop(parts);
+            }
+            // 바닥 조각 = 높이 h의 원판(반지름 √(r²−h²)) 중 쐐기 안의 부채꼴
+            function floorPts(r) {
+                var rr = r * r - h * h;
+                if (rr <= tiny * tiny) return null;
+                var rho = Math.sqrt(rr);
+                var C = scale3(axis, h);
+                var arc = {C: C, U: scale3(e0, rho), W: scale3(e90, rho), t1: psi1, sweep: psi2 - psi1};
+                return joinLoop([segPts(C, arcAt(arc, psi1)), arcPts(arc), segPts(arcAt(arc, psi2), C)]);
+            }
+            // 바깥 껍질부터 그려 안쪽 껍질이 위에 온다
+            function drawRings(ptsFor) {
+                for (var j = shellCount; j >= 1; j--) {
+                    var pts = ptsFor(radius * j / shellCount);
+                    if (pts !== null) stylePath(buildPath(group, pts), black, makeGray(shellGray(j)));
+                }
+            }
+            function ringsOn(psi) {
+                return function(r) { var ring = meridianRing(r); return ring === null ? null : meridianPts(ring, psi); };
+            }
+            function drawSplitRings() {
                 var leftIsA = eA[0] <= eB[0];
                 for (var j = shellCount; j >= 1; j--) {
-                    var s = j / shellCount;
+                    var ring = meridianRing(radius * j / shellCount);
+                    if (ring === null) continue;
                     var gray = shellGray(j);
-                    fillOnly(buildPath(group, scalePts(faceA, s)), makeGray(Math.min(100, gray + (leftIsA ? contrastK : 0))));
-                    fillOnly(buildPath(group, scalePts(faceB, s)), makeGray(Math.min(100, gray + (leftIsA ? 0 : contrastK))));
-                    strokeOnly(buildPath(group, scalePts(outline, s)), black);
+                    fillOnly(buildPath(group, meridianPts(ring, psi1)), makeGray(Math.min(100, gray + (leftIsA ? contrastK : 0))));
+                    fillOnly(buildPath(group, meridianPts(ring, psi2)), makeGray(Math.min(100, gray + (leftIsA ? 0 : contrastK))));
+                    strokeOnly(buildPath(group, mergedRingPts(ring)), black);
                 }
-            }
-            if (f1 && f2) {
-                if (cutDeg > 179.99 || !axisLineOn) {
-                    if (!axisLineOn && contrastK > 0) drawSplitSectors(mergedPts());
-                    else drawFaceWithRings(mergedPts());
-                } else {
-                    drawFaceWithRings(faceA);
-                    drawFaceWithRings(faceB);
-                }
-            } else if (f1) {
-                drawFaceWithRings(faceA);
-            } else if (f2) {
-                drawFaceWithRings(faceB);
             }
 
-            // ---- 위도면: 법선(재료 → 잘린 자리) = cos(위도)·축 − sin(위도)·수평 방향. z가 양수인 방위각 구간만 보인다 ----
-            function coneNz(psi) {
-                return cosL * axis[2] - sinL * (Math.cos(psi) * e0[2] + Math.sin(psi) * e90[2]);
-            }
-            var coneCuts = [psi1, psi2];
-            function addConeCut(psi) {
-                var d = psi - psi1;
-                d -= 2 * Math.PI * Math.floor(d / (2 * Math.PI));
-                if (d > 1e-9 && d < psi2 - psi1 - 1e-9) coneCuts.push(psi1 + d);
-            }
-            var rho = Math.sqrt(e0[2] * e0[2] + e90[2] * e90[2]);
-            if (Math.abs(sinL) * rho > 1e-9) {
-                var c = cosL * axis[2] / (sinL * rho);
-                if (Math.abs(c) < 1) {
-                    var beta = Math.atan2(e90[2], e0[2]);
-                    addConeCut(beta + Math.acos(c));
-                    addConeCut(beta - Math.acos(c));
+            // 잘린 자리(쐐기 ∩ 수평면 위 ∩ 구)는 볼록해서 보이는 절단면끼리 겹치지 않는다. 그리는 순서는 상관없다.
+            // ---- 경도면 (두 면이 다 보이면 축 선 설정은 통째 쐐기와 같다) ----
+            if (f1 && f2) {
+                if (cutDeg > 179.99 || !axisLineOn) {
+                    if (!axisLineOn && contrastK > 0) drawSplitRings();
+                    else drawRings(function(r) { var ring = meridianRing(r); return ring === null ? null : mergedRingPts(ring); });
+                } else {
+                    drawRings(ringsOn(psi1));
+                    drawRings(ringsOn(psi2));
                 }
+            } else if (f1) {
+                drawRings(ringsOn(psi1));
+            } else if (f2) {
+                drawRings(ringsOn(psi2));
             }
-            coneCuts.sort(function(a, b) { return a - b; });
-            for (i = 0; i + 1 < coneCuts.length; i++) {
-                if (coneNz((coneCuts[i] + coneCuts[i + 1]) / 2) > 1e-4) {
-                    drawFaceWithRings(sectorPts(latitudeArc(coneCuts[i], coneCuts[i + 1])));
-                }
-            }
+            // ---- 바닥(수평면): 위에서 내려다볼 때만 보인다 ----
+            if (axis[2] > 1e-4) drawRings(floorPts);
 
             // ---- 앞쪽 표면 = 앞 반구 − 잘린 구면 ----
             // 잘린 구면의 테두리(잘린 구면이 왼쪽): 위도 호 psi1→psi2, 경도 psi2를 따라 북극으로, 경도 psi1을 따라 내려옴.
