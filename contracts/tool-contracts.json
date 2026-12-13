@@ -12243,6 +12243,87 @@
         }
       }
     },
+    "star-interior": {
+      "schemaVersion": 1,
+      "toolId": "star-interior",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "axisLineOn": {
+          "type": "boolean",
+          "default": true
+        },
+        "contrastK": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "maximum": 50
+        },
+        "cutDeg": {
+          "type": "number",
+          "default": 180,
+          "minimum": 0,
+          "maximum": 180
+        },
+        "edgeStopAtCore": {
+          "type": "boolean",
+          "default": false
+        },
+        "latDeg": {
+          "type": "number",
+          "default": -90,
+          "minimum": -90,
+          "maximum": 90
+        },
+        "radiusMm": {
+          "type": "number",
+          "default": 25,
+          "minimum": 5,
+          "maximum": 100
+        },
+        "rotationDeg": {
+          "type": "number",
+          "default": 40,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "shellCount": {
+          "type": "number",
+          "default": 6,
+          "minimum": 2,
+          "maximum": 9
+        },
+        "spacingOn": {
+          "type": "boolean",
+          "default": false
+        },
+        "spacingText": {
+          "type": "string",
+          "default": ""
+        },
+        "viewX": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "viewY": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "viewZ": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
     "star-trails": {
       "schemaVersion": 1,
       "toolId": "star-trails",
