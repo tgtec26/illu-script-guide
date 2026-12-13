@@ -1,0 +1,71 @@
+const fs = require("fs");
+const vm = require("vm");
+const assert = require("node:assert/strict");
+const source = fs.readFileSync("스크립트/09_삽입/완성 그림 삽입.jsx", "utf8");
+let saved = "v1|0|301", interact, art;
+function control(type, _, text) {
+    const item = {type, text, preferredSize: {}, children: [], add(...args) {
+        const child = control(...args);
+        this.children.push(child);
+        return child;
+    }};
+    return item;
+}
+function Window() {
+    const win = control("dialog");
+    win.close = value => win.result = value;
+    win.show = () => {
+        win.onShow();
+        const [choices, row, footer] = win.children;
+        interact(choices.children, row.children, footer.children);
+        return win.result || 2;
+    };
+    return win;
+}
+const doc = {activeLayer:{visible:true}, activeView:{centerPoint:[45,80]}, groupItems:{
+    createFromFile(file) {
+        assert.equal(art, undefined);
+        art = {width:80, height:40, groupItems:[], remove(){art = undefined;},
+            resize(x,y){this.width *= x/100; this.height *= y/100;}};
+        return art;
+    }
+}};
+function run(callback) {
+    interact = callback;
+    vm.runInNewContext(source, {Window, File:function(){this.parent={fsName:""};this.exists=true;},
+        $:{}, Transformation:{}, app:{documents:[doc],activeDocument:doc,redraw(){},preferences:{
+            getStringPreference(){return saved;}, setStringPreference(key,value){saved=value;}
+        }}});
+}
+run(([first,second],[,input,bar,reset],[preview,,ok])=>{
+    assert.equal(input.text,"20");
+    assert.equal(art.name,"헤모글로빈");
+    second.value=true;
+    second.onClick();
+    assert.equal(art.name,"인공 위성");
+    const group=art;
+    bar.value=30;
+    bar.onChanging();
+    assert.equal(art,group);
+    assert.ok(Math.abs(art.width-30*72/25.4)<1e-6);
+    assert.equal(art.width,2*art.height);
+    assert.equal(art.position[0]+art.width/2,45);
+    reset.onClick();
+    assert.equal(input.text,"20");
+    preview.value=false;
+    preview.onClick();
+    assert.equal(art,undefined);
+    input.text="17.5";
+    ok.onClick();
+});
+assert.equal(saved,"v1|1|17.5");
+assert.equal(art.selected,true);
+art=undefined;
+run(([,second],[,input])=>{
+    assert.equal(second.value,true);
+    assert.equal(input.text,"17.5");
+    input.text="42";
+    input.onChange();
+});
+assert.equal(art,undefined);
+assert.equal(saved,"v1|1|17.5");
