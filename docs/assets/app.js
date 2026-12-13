@@ -446,6 +446,19 @@ const scripts = [
   { id: "gray-toggle", category: "색상", name: "회색 선택 적용", file: "08_색상/음영(K) 적용.jsx", summary: "면 또는 선에 순수 K 회색을 적용합니다. 낮은 농도에서 CMY가 섞이는 문제를 피합니다.", tags: ["회색", "K"] },
   { id: "white-fill", category: "색상", name: "흰색 면", file: "08_색상/면 흰색.jsx", summary: "선택한 모든 개체의 면을 흰색으로 바꿉니다.", tags: ["흰색", "면"] },
   { id: "white-stroke", category: "색상", name: "흰색 선", file: "08_색상/선 흰색.jsx", summary: "선택한 모든 개체의 선을 흰색으로 바꿉니다.", tags: ["흰색", "선"] },
+  {
+    id: "finished-art", category: "삽입", name: "완성 그림 삽입", file: "09_삽입/완성 그림 삽입.jsx",
+    summary: "과목 탭에서 그림을 골라 현재 화면 가운데에 삽입합니다.",
+    shared: "가로 길이(mm)를 바꾸면 비율이 유지됩니다. 선과 효과 크기 조절을 끄면 원본 선 두께를 유지합니다.",
+    tags: ["삽입", "인공 위성", "비커", "헤모글로빈"],
+    tabs: [
+      { id: "physics", name: "물리학", summary: "인공 위성을 삽입합니다." },
+      { id: "chemistry", name: "화학", summary: "비커를 삽입합니다." },
+      { id: "biology", name: "생명과학", summary: "헤모글로빈을 삽입합니다." },
+      { id: "earth-science", name: "지구과학", summary: "등록된 그림이 없습니다." },
+      { id: "other", name: "기타", summary: "등록된 그림이 없습니다." }
+    ]
+  },
   { id: "textbox-4mm", category: "삽입", name: "4mm 텍스트 박스", file: "09_삽입/4mm 글상자.jsx", summary: "현재 화면 중앙에 8mm x 4mm 사각형을 만듭니다.", tags: ["상자", "삽입"] },
   { id: "box-2mm", category: "삽입", name: "2mm 여백 사각형", file: "09_삽입/2mm 상자.jsx", summary: "선택한 개체(여러 개면 전체)의 보이는 영역에서 상하좌우 2mm 여백을 둔 0.3pt 사각형을 바로 그립니다.", tags: ["상자", "여백", "삽입"] },
   { id: "dash-cross", category: "삽입", name: "십자 파선", file: "09_삽입/파선 삽입.jsx", summary: "현재 화면 정중앙에 4mm 십자 파선을 만듭니다.", tags: ["십자", "파선"] },

@@ -16,6 +16,14 @@ try {
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
     var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg"];
+    // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
+    var subjects = [
+        {name: "물리학", items: [1]},
+        {name: "화학", items: [2]},
+        {name: "생명과학", items: [0]},
+        {name: "지구과학", items: []},
+        {name: "기타", items: []}
+    ];
     var PREF_KEY = "InsertFinishedArt/settings";
     var DEFAULT_SIZE = 20, MIN = 1, MAX = 300;
     var index = 0, size = DEFAULT_SIZE, scaleLines = true, art = null, loaded = -1;
@@ -32,13 +40,32 @@ try {
 
     var win = new Window("dialog", "완성 그림 삽입");
     win.alignChildren = "fill";
-    var choices = win.add("group");
-    for (var i = 0; i < files.length; i++) {
-        var choice = choices.add("radiobutton", undefined, files[i].split(".")[0]);
-        choice.value = index === i;
-        choice.artIndex = i;
-        choice.onClick = selectArt;
+    var tabs = win.add("group");
+    var holder = win.add("group");
+    holder.orientation = "stack";
+    holder.alignChildren = ["left", "top"];
+    var pages = [], current = 0;
+    for (var i = 0; i < subjects.length; i++) {
+        var subject = subjects[i];
+        var tab = tabs.add("radiobutton", undefined, subject.name);
+        tab.subjectIndex = i;
+        tab.onClick = selectSubject;
+        var page = holder.add("group");
+        pages.push(page);
+        page.artIndex = subject.items.length ? subject.items[0] : -1;
+        if (!subject.items.length) page.add("statictext", undefined, "등록된 그림이 없습니다.");
+        for (var j = 0; j < subject.items.length; j++) {
+            var id = subject.items[j];
+            var choice = page.add("radiobutton", undefined, files[id].split(".")[0]);
+            choice.artIndex = id;
+            choice.onClick = selectArt;
+            if (id === index) {
+                current = i;
+                page.artIndex = id;
+            }
+        }
     }
+    tabs.children[current].value = true;
     var row = win.add("group");
     var label = row.add("statictext", undefined, "크기");
     var input = row.add("edittext", undefined, String(size));
@@ -84,6 +111,7 @@ try {
     }
 
     function draw() {
+        if (index < 0) return false;
         try {
             if (loaded !== index) {
                 clearArt();
@@ -111,7 +139,7 @@ try {
     }
 
     function refresh() {
-        if (preview.value) draw();
+        if (index >= 0 && preview.value) draw();
         else { clearArt(); app.redraw(); }
     }
     function setSize(value) {
@@ -121,8 +149,23 @@ try {
         bar.value = size;
         if (previous !== size && preview.value) draw();
     }
+    function showSubject() {
+        for (var n = 0; n < pages.length; n++) pages[n].visible = n === current;
+        var active = pages[current];
+        index = active.artIndex;
+        for (var k = 0; k < subjects[current].items.length; k++) {
+            active.children[k].value = active.children[k].artIndex === index;
+        }
+        row.enabled = lineCheck.enabled = ok.enabled = index >= 0;
+        refresh();
+    }
+    function selectSubject() {
+        current = this.subjectIndex;
+        showSubject();
+    }
     function selectArt() {
         index = this.artIndex;
+        pages[current].artIndex = index;
         refresh();
     }
     input.onChange = function () { setSize(/\S/.test(input.text) ? Number(input.text) : size); };
@@ -138,7 +181,8 @@ try {
         input.onChange();
         if (art || draw()) win.close(1);
     };
-    win.onShow = refresh;
+    win.onShow = showSubject;
+    if (typeof bindPageScroll === "function") bindPageScroll(win, holder);
     if (typeof bindTabOrder === "function") bindTabOrder(win);
     var confirmed = false;
     try {

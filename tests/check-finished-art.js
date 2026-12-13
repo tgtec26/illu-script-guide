@@ -16,8 +16,11 @@ function Window() {
     win.close = value => win.result = value;
     win.show = () => {
         win.onShow();
-        const [choices, row, lines, footer] = win.children;
-        interact(choices.children, row.children, footer.children, lines);
+        const [tabs, holder, row, lines, footer] = win.children;
+        assert.deepEqual(tabs.children.map(t=>t.text),["물리학","화학","생명과학","지구과학","기타"]);
+        const pages=holder.children;
+        assert.equal(pages.findIndex(p=>p.visible),tabs.children.findIndex(t=>t.value));
+        interact(tabs.children, row.children, footer.children, lines, pages);
         return win.result || 2;
     };
     return win;
@@ -40,12 +43,22 @@ function run(callback) {
             getStringPreference(){return saved;}, setStringPreference(key,value){saved=value;}
         }}});
 }
-run(([first,second],[,input,bar,reset],[preview,,ok],lines)=>{
+run(([physics,,biology,earth,other],[,input,bar,reset],[preview,,ok],lines,pages)=>{
+    assert.equal(biology.value,true);
     assert.equal(lines.value,true);
     assert.equal(input.text,"20");
     assert.equal(art.name,"헤모글로빈");
-    second.value=true;
-    second.onClick();
+    for (const empty of [earth,other]) {
+        empty.onClick();
+        assert.equal(art,undefined);
+        assert.equal(ok.enabled,false);
+        assert.equal(lines.enabled,false);
+        assert.equal(pages.filter(p=>p.visible).length,1);
+        ok.onClick();
+    }
+    physics.onClick();
+    assert.equal(ok.enabled,true);
+    assert.equal(pages[0].children[0].text,"인공 위성");
     assert.equal(art.name,"인공 위성");
     const group=art;
     bar.value=30;
@@ -74,18 +87,20 @@ assert.equal(saved,"v2|1|17.5|0");
 assert.equal(art.stroke,1);
 assert.equal(art.selected,true);
 art=undefined;
-run(([,second],[,input],footer,lines)=>{
+run(([physics],[,input],footer,lines)=>{
     assert.equal(lines.value,false);
     lines.value=true;
     lines.onClick();
-    assert.equal(second.value,true);
+    assert.equal(physics.value,true);
     assert.equal(input.text,"17.5");
     input.text="42";
     input.onChange();
 });
 assert.equal(art,undefined);
 assert.equal(saved,"v2|1|17.5|0");
-run(([,,beaker],row,[,,ok])=>{
+run(([,chemistry],row,[,,ok],lines,pages)=>{
+    chemistry.onClick();
+    const beaker=pages[1].children[0];
     assert.equal(beaker.text,"비커");
     beaker.onClick();
     assert.equal(art.name,"비커");
@@ -94,8 +109,8 @@ run(([,,beaker],row,[,,ok])=>{
 });
 assert.equal(saved,"v2|2|17.5|0");
 art=undefined;
-run(([,,beaker])=>{
-    assert.equal(beaker.value,true);
+run(([,chemistry])=>{
+    assert.equal(chemistry.value,true);
     assert.equal(art.name,"비커");
 });
 assert.equal(art,undefined);
