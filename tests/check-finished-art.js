@@ -32,7 +32,10 @@ const doc = {activeLayer:{visible:true}, activeView:{centerPoint:[45,80]}, group
 }};
 function run(callback) {
     interact = callback;
-    vm.runInNewContext(source, {Window, File:function(){this.parent={fsName:""};this.exists=true;},
+    vm.runInNewContext(source, {Window, File:function(path){
+        this.parent={fsName:"스크립트/09_삽입"};
+        this.exists=!!path && fs.existsSync(path);
+    },
         $:{}, Transformation:{}, app:{documents:[doc],activeDocument:doc,redraw(){},preferences:{
             getStringPreference(){return saved;}, setStringPreference(key,value){saved=value;}
         }}});

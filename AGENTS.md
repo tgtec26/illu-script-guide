@@ -12,6 +12,7 @@ For contained Adobe Illustrator JSX requests, default to direct implementation i
 - Verify with focused safety tests, JSX syntax check, and `git diff --check`. Broaden tests only when a failure or shared behavior requires it.
 - Commit automatically when a unit of work is done and its tests pass. Push automatically only after the script was actually run in Illustrator and the PNG checked (Node tests alone are not enough); ask first if Illustrator verification was not possible, or if the change touches `setup-*`/`UPDATE.md`/shared `.jsxinc` files or deletes/renames scripts colleagues use (they receive pushes via `git pull`). Report what was pushed in one line.
 - `스크립트/` is mirrored into Illustrator's scripts folder, so edits reach Illustrator immediately. Never copy scripts or ask whether to copy them.
+- `완성 그림 삽입.jsx`에 추가하는 그림은 Mac·Windows에서 함께 쓰도록 `스크립트/09_삽입/완성 그림/`에 넣고 스크립트와 함께 공개 저장소에 커밋·푸시한다(2026-12-13 사용자 승인).
 - Keep progress updates short. Do not pause for process-only choices.
 
 ## Script File Names (2026-10-10)
