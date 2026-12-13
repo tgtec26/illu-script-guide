@@ -15,13 +15,14 @@ try {
     if (layer.locked || !layer.visible) return alert("편집할 수 있는 레이어를 선택해 주세요.");
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
-    var files = ["헤모글로빈.ai", "인공 위성.svg"];
+    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg"];
     var PREF_KEY = "InsertFinishedArt/settings";
     var DEFAULT_SIZE = 20, MIN = 1, MAX = 300;
     var index = 0, size = DEFAULT_SIZE, scaleLines = true, art = null, loaded = -1;
     try {
         var saved = app.preferences.getStringPreference(PREF_KEY).split("|");
-        if (saved.length === 4 && saved[0] === "v2" && /^[01]$/.test(saved[1]) && /^[01]$/.test(saved[3]) &&
+        if (saved.length === 4 && saved[0] === "v2" && /^\d+$/.test(saved[1]) &&
+                Number(saved[1]) < files.length && /^[01]$/.test(saved[3]) &&
                 Number(saved[2]) >= MIN && Number(saved[2]) <= MAX) {
             index = Number(saved[1]);
             size = Math.round(Number(saved[2]) * 10) / 10;
@@ -32,10 +33,12 @@ try {
     var win = new Window("dialog", "완성 그림 삽입");
     win.alignChildren = "fill";
     var choices = win.add("group");
-    var hemoglobin = choices.add("radiobutton", undefined, "헤모글로빈");
-    var satellite = choices.add("radiobutton", undefined, "인공 위성");
-    hemoglobin.value = index === 0;
-    satellite.value = index === 1;
+    for (var i = 0; i < files.length; i++) {
+        var choice = choices.add("radiobutton", undefined, files[i].split(".")[0]);
+        choice.value = index === i;
+        choice.artIndex = i;
+        choice.onClick = selectArt;
+    }
     var row = win.add("group");
     var label = row.add("statictext", undefined, "크기");
     var input = row.add("edittext", undefined, String(size));
@@ -118,10 +121,10 @@ try {
         bar.value = size;
         if (previous !== size && preview.value) draw();
     }
-    hemoglobin.onClick = satellite.onClick = function () {
-        index = satellite.value ? 1 : 0;
+    function selectArt() {
+        index = this.artIndex;
         refresh();
-    };
+    }
     input.onChange = function () { setSize(/\S/.test(input.text) ? Number(input.text) : size); };
     bar.onChanging = bar.onChange = function () { setSize(bar.value); };
     reset.onClick = function () { setSize(DEFAULT_SIZE); };

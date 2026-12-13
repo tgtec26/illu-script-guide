@@ -82,3 +82,17 @@ run(([,second],[,input],footer,lines)=>{
 });
 assert.equal(art,undefined);
 assert.equal(saved,"v2|1|17.5|0");
+run(([,,beaker],row,[,,ok])=>{
+    assert.equal(beaker.text,"비커");
+    beaker.onClick();
+    assert.equal(art.name,"비커");
+    assert.equal(art.stroke,1);
+    ok.onClick();
+});
+assert.equal(saved,"v2|2|17.5|0");
+art=undefined;
+run(([,,beaker])=>{
+    assert.equal(beaker.value,true);
+    assert.equal(art.name,"비커");
+});
+assert.equal(art,undefined);
