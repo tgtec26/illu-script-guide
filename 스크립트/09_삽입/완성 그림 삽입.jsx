@@ -18,13 +18,14 @@ try {
     var files = ["헤모글로빈.ai", "인공 위성.svg"];
     var PREF_KEY = "InsertFinishedArt/settings";
     var DEFAULT_SIZE = 20, MIN = 1, MAX = 300;
-    var index = 0, size = DEFAULT_SIZE, art = null, loaded = -1;
+    var index = 0, size = DEFAULT_SIZE, scaleLines = true, art = null, loaded = -1;
     try {
         var saved = app.preferences.getStringPreference(PREF_KEY).split("|");
-        if (saved.length === 3 && saved[0] === "v1" && /^[01]$/.test(saved[1]) &&
+        if (saved.length === 4 && saved[0] === "v2" && /^[01]$/.test(saved[1]) && /^[01]$/.test(saved[3]) &&
                 Number(saved[2]) >= MIN && Number(saved[2]) <= MAX) {
             index = Number(saved[1]);
             size = Math.round(Number(saved[2]) * 10) / 10;
+            scaleLines = saved[3] === "1";
         }
     } catch (e) {}
 
@@ -47,6 +48,8 @@ try {
     var reset = row.add("button", undefined, "R");
     reset.preferredSize.width = 34;
     reset.helpTip = "처음 값으로 되돌리기";
+    var lineCheck = win.add("checkbox", undefined, "선과 효과 크기 조절");
+    lineCheck.value = scaleLines;
     var footer = win.add("group");
     var preview = footer.add("checkbox", undefined, "미리보기");
     preview.value = true;
@@ -91,7 +94,7 @@ try {
             if (!(art.width > 0)) throw new Error("그림의 너비를 확인할 수 없습니다.");
             var scale = size * 72 / 25.4 / art.width * 100;
             if (Math.abs(scale - 100) > 0.001) {
-                art.resize(scale, scale, true, true, true, true, scale, Transformation.CENTER);
+                art.resize(scale, scale, true, true, true, true, lineCheck.value ? scale : 100, Transformation.CENTER);
             }
             art.position = [center[0] - art.width / 2, center[1] + art.height / 2];
             app.redraw();
@@ -122,6 +125,11 @@ try {
     input.onChange = function () { setSize(/\S/.test(input.text) ? Number(input.text) : size); };
     bar.onChanging = bar.onChange = function () { setSize(bar.value); };
     reset.onClick = function () { setSize(DEFAULT_SIZE); };
+    lineCheck.onClick = function () {
+        // 이미 배율이 적용된 선도 원본 두께를 기준으로 다시 계산한다.
+        clearArt();
+        refresh();
+    };
     preview.onClick = refresh;
     ok.onClick = function () {
         input.onChange();
@@ -135,7 +143,7 @@ try {
         if (confirmed) {
             doc.selection = null;
             art.selected = true;
-            try { app.preferences.setStringPreference(PREF_KEY, ["v1", index, size].join("|")); } catch (e) {}
+            try { app.preferences.setStringPreference(PREF_KEY, ["v2", index, size, lineCheck.value ? 1 : 0].join("|")); } catch (e) {}
         }
     } finally {
         if (!confirmed && art) { clearArt(); app.redraw(); }

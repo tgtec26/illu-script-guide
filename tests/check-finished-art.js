@@ -16,8 +16,8 @@ function Window() {
     win.close = value => win.result = value;
     win.show = () => {
         win.onShow();
-        const [choices, row, footer] = win.children;
-        interact(choices.children, row.children, footer.children);
+        const [choices, row, lines, footer] = win.children;
+        interact(choices.children, row.children, footer.children, lines);
         return win.result || 2;
     };
     return win;
@@ -26,7 +26,7 @@ const doc = {activeLayer:{visible:true}, activeView:{centerPoint:[45,80]}, group
     createFromFile(file) {
         assert.equal(art, undefined);
         art = {width:80, height:40, groupItems:[], remove(){art = undefined;},
-            resize(x,y){this.width *= x/100; this.height *= y/100;}};
+            stroke:1, resize(x,y,...args){this.width *= x/100; this.height *= y/100; this.stroke *= args[4]/100;}};
         return art;
     }
 }};
@@ -37,7 +37,8 @@ function run(callback) {
             getStringPreference(){return saved;}, setStringPreference(key,value){saved=value;}
         }}});
 }
-run(([first,second],[,input,bar,reset],[preview,,ok])=>{
+run(([first,second],[,input,bar,reset],[preview,,ok],lines)=>{
+    assert.equal(lines.value,true);
     assert.equal(input.text,"20");
     assert.equal(art.name,"헤모글로빈");
     second.value=true;
@@ -50,7 +51,15 @@ run(([first,second],[,input,bar,reset],[preview,,ok])=>{
     assert.ok(Math.abs(art.width-30*72/25.4)<1e-6);
     assert.equal(art.width,2*art.height);
     assert.equal(art.position[0]+art.width/2,45);
+    const width=art.width;
+    for (const enabled of [false,true,false]) {
+        lines.value=enabled;
+        lines.onClick();
+        assert.ok(Math.abs(art.width-width)<1e-6);
+        assert.ok(Math.abs(art.stroke-(enabled ? width/80 : 1))<1e-6);
+    }
     reset.onClick();
+    assert.equal(art.stroke,1);
     assert.equal(input.text,"20");
     preview.value=false;
     preview.onClick();
@@ -58,14 +67,18 @@ run(([first,second],[,input,bar,reset],[preview,,ok])=>{
     input.text="17.5";
     ok.onClick();
 });
-assert.equal(saved,"v1|1|17.5");
+assert.equal(saved,"v2|1|17.5|0");
+assert.equal(art.stroke,1);
 assert.equal(art.selected,true);
 art=undefined;
-run(([,second],[,input])=>{
+run(([,second],[,input],footer,lines)=>{
+    assert.equal(lines.value,false);
+    lines.value=true;
+    lines.onClick();
     assert.equal(second.value,true);
     assert.equal(input.text,"17.5");
     input.text="42";
     input.onChange();
 });
 assert.equal(art,undefined);
-assert.equal(saved,"v1|1|17.5");
+assert.equal(saved,"v2|1|17.5|0");
