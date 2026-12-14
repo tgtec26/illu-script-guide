@@ -1324,6 +1324,341 @@
         }
       }
     },
+    "crystal-cubic": {
+      "schemaVersion": 1,
+      "toolId": "crystal-cubic",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "angleL": {
+          "type": "number",
+          "default": 109,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "angleR": {
+          "type": "number",
+          "default": 131,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "cellMm": {
+          "type": "number",
+          "default": 20,
+          "minimum": 5,
+          "maximum": 80
+        },
+        "cells": {
+          "type": "string",
+          "default": "one"
+        },
+        "colorMode": {
+          "type": "string",
+          "default": "gray"
+        },
+        "cornerBrightnessPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "cornerPackPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 10,
+          "maximum": 150
+        },
+        "cornerSphereMm": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0.5,
+          "maximum": 20
+        },
+        "depthPercent": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "gapMm": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 40
+        },
+        "hiddenDashed": {
+          "type": "boolean",
+          "default": true
+        },
+        "latticeBcc": {
+          "type": "boolean",
+          "default": true
+        },
+        "latticeCo2": {
+          "type": "boolean",
+          "default": false
+        },
+        "latticeCscl": {
+          "type": "boolean",
+          "default": false
+        },
+        "latticeFcc": {
+          "type": "boolean",
+          "default": true
+        },
+        "latticeI2": {
+          "type": "boolean",
+          "default": false
+        },
+        "latticeNacl": {
+          "type": "boolean",
+          "default": false
+        },
+        "latticeSc": {
+          "type": "boolean",
+          "default": true
+        },
+        "lit3D": {
+          "type": "boolean",
+          "default": true
+        },
+        "modeCut": {
+          "type": "boolean",
+          "default": false
+        },
+        "modePack": {
+          "type": "boolean",
+          "default": false
+        },
+        "modeWire": {
+          "type": "boolean",
+          "default": true
+        },
+        "otherBrightnessPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "otherPackPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 10,
+          "maximum": 150
+        },
+        "otherSphereMm": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0.5,
+          "maximum": 20
+        },
+        "outline": {
+          "type": "boolean",
+          "default": true
+        },
+        "rotX": {
+          "type": "number",
+          "default": 35.3,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "rotY": {
+          "type": "number",
+          "default": -45,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "rotZ": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        },
+        "viewMode": {
+          "type": "string",
+          "default": "angles"
+        }
+      }
+    },
+    "crystal-diamond": {
+      "schemaVersion": 1,
+      "toolId": "crystal-diamond",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "angleL": {
+          "type": "number",
+          "default": 109,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "angleR": {
+          "type": "number",
+          "default": 131,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "atomMm": {
+          "type": "number",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 12
+        },
+        "bondWidthPt": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0.1,
+          "maximum": 2
+        },
+        "brightnessPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "cellMm": {
+          "type": "number",
+          "default": 28,
+          "minimum": 8,
+          "maximum": 80
+        },
+        "cells": {
+          "type": "string",
+          "default": "one"
+        },
+        "colorMode": {
+          "type": "string",
+          "default": "gray"
+        },
+        "completeBoundary": {
+          "type": "boolean",
+          "default": true
+        },
+        "depthPercent": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "hiddenDashed": {
+          "type": "boolean",
+          "default": true
+        },
+        "lit3D": {
+          "type": "boolean",
+          "default": true
+        },
+        "outline": {
+          "type": "boolean",
+          "default": true
+        },
+        "showBonds": {
+          "type": "boolean",
+          "default": true
+        },
+        "showCell": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "crystal-graphite": {
+      "schemaVersion": 1,
+      "toolId": "crystal-graphite",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "angleL": {
+          "type": "number",
+          "default": 109,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "angleR": {
+          "type": "number",
+          "default": 131,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "atomMm": {
+          "type": "number",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 12
+        },
+        "bondMm": {
+          "type": "number",
+          "default": 6,
+          "minimum": 2,
+          "maximum": 15
+        },
+        "brightnessPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "colorMode": {
+          "type": "string",
+          "default": "gray"
+        },
+        "columns": {
+          "type": "number",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 10
+        },
+        "depthPercent": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "maximum": 160
+        },
+        "interlayer": {
+          "type": "boolean",
+          "default": true
+        },
+        "layerGapMm": {
+          "type": "number",
+          "default": 14,
+          "minimum": 3,
+          "maximum": 35
+        },
+        "layers": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 8
+        },
+        "lit3D": {
+          "type": "boolean",
+          "default": true
+        },
+        "outline": {
+          "type": "boolean",
+          "default": true
+        },
+        "rows": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 8
+        },
+        "stacking": {
+          "type": "string",
+          "default": "AB"
+        }
+      }
+    },
     "curve-graph": {
       "schemaVersion": 1,
       "toolId": "curve-graph",
@@ -3954,6 +4289,150 @@
           "default": 20,
           "minimum": 4,
           "maximum": 100
+        }
+      }
+    },
+    "ionic-compound": {
+      "schemaVersion": 1,
+      "toolId": "ionic-compound",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "chargeFont": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 20
+        },
+        "compound": {
+          "type": "string",
+          "default": "NaCl"
+        },
+        "electron": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0.2,
+          "maximum": 4
+        },
+        "electronLit": {
+          "type": "string",
+          "default": "on"
+        },
+        "firstShell": {
+          "type": "string",
+          "default": "vertical"
+        },
+        "ionFont": {
+          "type": "number",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 20
+        },
+        "ionGapMm": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 20
+        },
+        "nucleus": {
+          "type": "number",
+          "default": 6,
+          "minimum": 0.5,
+          "maximum": 8
+        },
+        "nucleusStyle": {
+          "type": "string",
+          "default": "charge"
+        },
+        "shell1": {
+          "type": "number",
+          "default": 13,
+          "minimum": 2,
+          "maximum": 16
+        },
+        "shellStyle": {
+          "type": "string",
+          "default": "fill"
+        },
+        "showMinus": {
+          "type": "string",
+          "default": "show"
+        }
+      }
+    },
+    "iso-box": {
+      "schemaVersion": 1,
+      "toolId": "iso-box",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "angleL": {
+          "type": "number",
+          "default": 120,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "angleR": {
+          "type": "number",
+          "default": 120,
+          "minimum": 91,
+          "maximum": 179
+        },
+        "compressPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 30,
+          "maximum": 100
+        },
+        "curveShape": {
+          "type": "string",
+          "default": "bell"
+        },
+        "cutPct": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "depthMm": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0.05,
+          "maximum": 20
+        },
+        "heightMm": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0.05,
+          "maximum": 20
+        },
+        "kind": {
+          "type": "string",
+          "default": "box"
+        },
+        "layers": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 8
+        },
+        "liftPct": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "widthMm": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0.05,
+          "maximum": 50
         }
       }
     },
@@ -11573,6 +12052,41 @@
           "default": 1,
           "minimum": 0.25,
           "maximum": 4
+        }
+      }
+    },
+    "region-brace": {
+      "schemaVersion": 1,
+      "toolId": "region-brace",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "flipHorizontalLine": {
+          "type": "boolean",
+          "default": false
+        },
+        "flipVerticalLine": {
+          "type": "boolean",
+          "default": false
+        },
+        "headSize": {
+          "type": "number",
+          "default": 100,
+          "minimum": 30,
+          "maximum": 300
+        },
+        "lengthMm": {
+          "type": "number",
+          "default": 20,
+          "minimum": 2,
+          "maximum": 200
+        },
+        "orientation": {
+          "type": "string",
+          "default": "horizontal"
         }
       }
     },
