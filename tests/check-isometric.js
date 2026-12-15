@@ -96,6 +96,35 @@ for (let i = 0; i < 3; i++) {
 const yMid = band.pathPoints[1].anchor[1], yEnds = (band.pathPoints[0].anchor[1] + band.pathPoints[2].anchor[1]) / 2;
 assert.ok(yMid < yEnds, "visible side band is the front (lower) arc");
 
+// 압축 + 단면: 절단 평면 띠가 맨 앞이다(먼저 만든 면이 위, PLACEATEND).
+// 뒤에 두면 먼 쪽 흰 윗면이 절단면 위로 비쳐 곡선이 튄다.
+// 절단 띠 = 폭 방향 변 + 깊이 방향 변으로 된 평행사변형, 모두 같은 높이(Y − X·tan30 일정)
+for (const shape of [0, 1]) {
+  const cutDoc = makeDoc(Infinity);
+  const W = 20, D = 8;
+  createIsometricBox(cutDoc, W, D, 8, 120, 120, 0, 0, 0, 0, 60, 30, 3, shape, 60, false);
+  const mm = 2.834645;
+  const dz = [-D * mm * Math.cos(Math.PI / 6), D * mm * Math.sin(Math.PI / 6)];
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const level = (p) => p[1] - p[0] * Math.tan(Math.PI / 6);
+  const isCutStrip = (face) => {
+    const p = face.pathPoints.map((q) => q.anchor);
+    if (p.length !== 4) return false;
+    const wx = p[1][0] - p[0][0], wy = p[1][1] - p[0][1];
+    return wx > 0 && near(wy, wx * Math.tan(Math.PI / 6))
+      && near(p[2][0] - p[1][0], dz[0]) && near(p[2][1] - p[1][1], dz[1])
+      && near(p[3][0] - p[0][0], dz[0]) && near(p[3][1] - p[0][1], dz[1]);
+  };
+  const flags = cutDoc.faces.map(isCutStrip);
+  const count = flags.filter(Boolean).length;
+  assert.ok(count >= 1, `shape ${shape}: cut strips exist`);
+  assert.ok(flags.slice(0, count).every(Boolean), `shape ${shape}: cut strips are the first (frontmost) faces: ${flags.join(",")}`);
+  const lv = level(cutDoc.faces[0].pathPoints[0].anchor);
+  for (let i = 0; i < count; i++) {
+    for (const q of cutDoc.faces[i].pathPoints.slice(0, 2)) assert.ok(near(level(q.anchor), lv), `shape ${shape}: all cut strips at the cut height`);
+  }
+}
+
 // clearPreview는 참조가 죽었어도 이름으로 남은 미리보기 그룹을 지운다
 const clearSource = extractFunction("clearPreview");
 assert.ok(/name === PREVIEW_GROUP_NAME/.test(clearSource), "clearPreview sweeps leftover preview groups by name");

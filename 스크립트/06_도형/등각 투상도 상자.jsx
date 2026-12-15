@@ -1079,24 +1079,13 @@ function createIsometricBox(doc, w_mm, d_mm, h_mm, angleR, angleL, offX_mm, offY
         var bottomRuns = collectSurfaceRuns(0, false, true);    // 밑면 (뒤집힌 구간에서 노출)
 
         // Illustrator는 먼저 만든 면이 위에 쌓이므로(PLACEATEND) 앞에 보일 것부터 push:
-        // 층 앞면/끝면 → 곡면 run들을 x가 작은 것(왼쪽 = 가까운 쪽)부터.
-        // 예: 왼쪽 윗면(맨 위) > 노출된 밑면 > 오른쪽 윗면(맨 뒤)
-        for (i = 0; i < frontFacesArr.length; i++) {
-            faceDefs.push(frontFacesArr[i]);
-        }
-        var surfaceRuns = [];
-        for (i = 0; i < topRuns.length; i++) {
-            surfaceRuns.push({white: 100, pts: topRuns[i].pts, x0: topRuns[i].x0});
-        }
-        for (i = 0; i < bottomRuns.length; i++) {
-            surfaceRuns.push({white: layerWhite(0), pts: bottomRuns[i].pts, x0: bottomRuns[i].x0});
-        }
-        surfaceRuns.sort(function (a, b) { return a.x0 - b.x0; });
-        for (i = 0; i < surfaceRuns.length; i++) {
-            faceDefs.push({white: surfaceRuns[i].white, pts: surfaceRuns[i].pts});
-        }
+        // 절단 평면 띠 → 층 앞면/끝면 → 곡면 run들을 x가 작은 것(왼쪽 = 가까운 쪽)부터.
+        // 예: 절단 평면(맨 위) > 왼쪽 윗면 > 노출된 밑면 > 오른쪽 윗면(맨 뒤)
 
-        // 절단 평면: 노출된 층별로 수평 띠를 그린다 (층 색 = 해당 층 명도)
+        // 절단 평면: 노출된 층별로 수평 띠를 그린다 (층 색 = 해당 층 명도).
+        // 맨 앞에 둔다: 보는 쪽은 x·z가 작고 위쪽이라, 절단면에서 눈 쪽으로 가는 시선은 곧바로 절단 높이 위로
+        // 올라가고 그 위에는 재료가 없다. 그래서 절단면을 가리는 면은 없고, 다른 면과는 모서리에서만 만난다.
+        // (뒤에 두면 먼 쪽 흰 윗면이 절단면 위로 비쳐 곡선이 하나 튄다)
         if (!noCut) {
             var exposureAt = function (x) {
                 var yb = yBAt(x);
@@ -1136,6 +1125,21 @@ function createIsometricBox(doc, w_mm, d_mm, h_mm, angleR, angleL, offX_mm, offY
                 }
             }
             pushRun(runStart, xs[N], prevE);
+        }
+
+        for (i = 0; i < frontFacesArr.length; i++) {
+            faceDefs.push(frontFacesArr[i]);
+        }
+        var surfaceRuns = [];
+        for (i = 0; i < topRuns.length; i++) {
+            surfaceRuns.push({white: 100, pts: topRuns[i].pts, x0: topRuns[i].x0});
+        }
+        for (i = 0; i < bottomRuns.length; i++) {
+            surfaceRuns.push({white: layerWhite(0), pts: bottomRuns[i].pts, x0: bottomRuns[i].x0});
+        }
+        surfaceRuns.sort(function (a, b) { return a.x0 - b.x0; });
+        for (i = 0; i < surfaceRuns.length; i++) {
+            faceDefs.push({white: surfaceRuns[i].white, pts: surfaceRuns[i].pts});
         }
     }
 
