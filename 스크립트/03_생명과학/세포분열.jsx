@@ -2475,8 +2475,8 @@ try {
             var innerMm = 16;
             var percents = [40, 30, 20, 10];
             var labelIndexes = [0, 1, 2, 3];
-            var arrowWidthPt = 3;
-            var arrowScale = 200;
+            var arrowWidthPt = 1;
+            var arrowScale = 100;
             var headShape2 = 0;   // 기본 삼각형
             // 화살촉 모양 4종류(위 감수 분열 탭과 같다)
             var HEAD_SHAPES2 = ["삼각형", "꺾쇠 (열린 V)", "제비꼬리", "작살형 (평가원식)"];
