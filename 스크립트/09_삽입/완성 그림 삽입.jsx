@@ -15,10 +15,10 @@ try {
     if (layer.locked || !layer.visible) return alert("편집할 수 있는 레이어를 선택해 주세요.");
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
-    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg"];
+    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg"];
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
     var subjects = [
-        {name: "물리학", items: [1]},
+        {name: "물리학", items: [1, 4, 5]},
         {name: "화학", items: [2]},
         {name: "생명과학", items: [0, 3]},
         {name: "지구과학", items: []},

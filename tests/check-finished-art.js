@@ -71,7 +71,7 @@ run((tabs,[,input,bar,reset],[preview,,ok],lines)=>{
     }
     physics.select();
     assert.equal(ok.enabled,true);
-    assert.equal(physics.children[0].text,"인공 위성");
+    assert.deepEqual(physics.children.map(c=>c.text),["인공 위성","꼬마 전구","전지"]);
     assert.equal(art.name,"인공 위성");
     const group=art;
     bar.value=30;
@@ -187,3 +187,25 @@ run((tabs,row,footer,lines,[x,y])=>{
 });
 assert.equal(position,"v1|3.5|-2");
 assert.equal(art,undefined);
+doc.selection=null;
+for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"]]) {
+    run((tabs,row,[,,ok])=>{
+        const [physics,chemistry]=tabs.children;
+        physics.select();
+        physics.children.find(c=>c.text===name).select();
+        assert.equal(art.name,name);
+        chemistry.select();
+        physics.select();
+        assert.equal(art.name,name);
+        ok.onClick();
+    });
+    assert.equal(saved,`v2|${id}|55|0`);
+    assert.equal(art.selected,true);
+    art=undefined;
+    run(tabs=>{
+        assert.equal(tabs.selection,tabs.children[0]);
+        assert.deepEqual(tabs.selection.children.filter(c=>c.value).map(c=>c.text),[name]);
+        assert.equal(art.name,name);
+    });
+    assert.equal(art,undefined);
+}
