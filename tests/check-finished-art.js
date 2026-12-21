@@ -71,7 +71,7 @@ run((tabs,[,input,bar,reset],[preview,,ok],lines)=>{
     }
     physics.select();
     assert.equal(ok.enabled,true);
-    assert.deepEqual(physics.children.map(c=>c.text),["인공 위성","꼬마 전구","전지"]);
+    assert.deepEqual(physics.children.map(c=>c.text),["인공 위성","꼬마 전구","전지","악어 집게"]);
     assert.equal(art.name,"인공 위성");
     const group=art;
     bar.value=30;
@@ -188,7 +188,7 @@ run((tabs,row,footer,lines,[x,y])=>{
 assert.equal(position,"v1|3.5|-2");
 assert.equal(art,undefined);
 doc.selection=null;
-for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"]]) {
+for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"],[6,"악어 집게"]]) {
     run((tabs,row,[,,ok])=>{
         const [physics,chemistry]=tabs.children;
         physics.select();
