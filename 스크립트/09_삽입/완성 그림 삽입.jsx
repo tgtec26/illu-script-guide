@@ -15,17 +15,18 @@ try {
     if (layer.locked || !layer.visible) return alert("편집할 수 있는 레이어를 선택해 주세요.");
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
-    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg"];
+    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg"];
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
     var subjects = [
         {name: "물리학", items: [1]},
         {name: "화학", items: [2]},
-        {name: "생명과학", items: [0]},
+        {name: "생명과학", items: [0, 3]},
         {name: "지구과학", items: []},
         {name: "기타", items: []}
     ];
     var PREF_KEY = "InsertFinishedArt/settings";
     var DEFAULT_SIZE = 20, MIN = 1, MAX = 300;
+    var MM = 72 / 25.4, LIMIT = 300, offset = [0, 0];
     var index = 0, size = DEFAULT_SIZE, scaleLines = true, art = null, loaded = -1;
     try {
         var saved = app.preferences.getStringPreference(PREF_KEY).split("|");
@@ -37,21 +38,30 @@ try {
             scaleLines = saved[3] === "1";
         }
     } catch (e) {}
+    // 기존 v2 그림·크기 설정과 독립적으로 저장한다. 선택이 없으면 화면 가운데에서 시작한다.
+    if (doc.selection && doc.selection.length) {
+        try {
+            var pos = app.preferences.getStringPreference(PREF_KEY + "/position").split("|");
+            if (pos.length === 3 && pos[0] === "v1") {
+                for (var axis = 0; axis < 2; axis++) {
+                    var value = Number(pos[axis + 1]);
+                    if (Math.abs(value) <= LIMIT && value * 2 === Math.round(value * 2)) offset[axis] = value;
+                }
+            }
+        } catch (e) {}
+    }
 
     var win = new Window("dialog", "완성 그림 삽입");
     win.alignChildren = "fill";
-    var tabs = win.add("group");
-    var holder = win.add("group");
-    holder.orientation = "stack";
-    holder.alignChildren = ["left", "top"];
-    var pages = [], current = 0;
+    var tabs = win.add("tabbedpanel");
+    tabs.minimumSize.width = 360; // 가장 짧은 페이지에서도 다섯 과목 이름이 한 줄에 들어가도록 한다.
+    tabs.alignChildren = ["fill", "top"];
+    var initialTab;
     for (var i = 0; i < subjects.length; i++) {
         var subject = subjects[i];
-        var tab = tabs.add("radiobutton", undefined, subject.name);
-        tab.subjectIndex = i;
-        tab.onClick = selectSubject;
-        var page = holder.add("group");
-        pages.push(page);
+        var page = tabs.add("tab", undefined, subject.name);
+        page.orientation = "row";
+        page.alignChildren = ["left", "center"];
         page.artIndex = subject.items.length ? subject.items[0] : -1;
         if (!subject.items.length) page.add("statictext", undefined, "등록된 그림이 없습니다.");
         for (var j = 0; j < subject.items.length; j++) {
@@ -60,26 +70,22 @@ try {
             choice.artIndex = id;
             choice.onClick = selectArt;
             if (id === index) {
-                current = i;
+                initialTab = page;
                 page.artIndex = id;
             }
         }
     }
-    tabs.children[current].value = true;
-    var row = win.add("group");
-    var label = row.add("statictext", undefined, "크기");
-    var input = row.add("edittext", undefined, String(size));
-    input.preferredSize.width = 54;
-    var bar = row.add("scrollbar", undefined, size, MIN, MAX);
-    bar.preferredSize.width = 118;
-    bar.stepdelta = 0.1;
-    bar.jumpdelta = 1;
-    label.helpTip = input.helpTip = bar.helpTip = "가로 길이(mm) · 비율 유지";
-    var reset = row.add("button", undefined, "R");
-    reset.preferredSize.width = 34;
-    reset.helpTip = "처음 값으로 되돌리기";
+    tabs.selection = initialTab;
+    var width = numberRow(win, "크기", "가로 길이(mm) · 비율 유지", size, MIN, MAX, 0.1, DEFAULT_SIZE, function (v) {
+        size = v;
+        if (preview.value) draw();
+    });
     var lineCheck = win.add("checkbox", undefined, "선과 효과 크기 조절");
     lineCheck.value = scaleLines;
+    var position = win.add("panel", undefined, "위치");
+    position.alignChildren = "fill";
+    var horizontal = positionRow(0, "가로", "가로 이동(mm) · 오른쪽 +");
+    var vertical = positionRow(1, "세로", "세로 이동(mm) · 위쪽 +");
     var footer = win.add("group");
     var preview = footer.add("checkbox", undefined, "미리보기");
     preview.value = true;
@@ -87,6 +93,46 @@ try {
     var ok = footer.add("button", undefined, "확인");
     footer.add("button", undefined, "취소", {name: "cancel"});
     win.defaultElement = null;
+
+    function numberRow(parent, title, tip, value, min, max, step, first, change) {
+        var row = parent.add("group");
+        var label = row.add("statictext", undefined, title);
+        var input = row.add("edittext", undefined, String(value));
+        input.preferredSize.width = min < 0 ? 60 : 54;
+        var bar = row.add("scrollbar", undefined, value, min, max);
+        bar.preferredSize.width = 118;
+        bar.stepdelta = step;
+        bar.jumpdelta = step * 10;
+        label.helpTip = input.helpTip = bar.helpTip = tip;
+        var reset = row.add("button", undefined, "R");
+        reset.preferredSize.width = 34;
+        reset.helpTip = "처음 값으로 되돌리기";
+        function commit(v) {
+            var before = value;
+            if (isFinite(v)) {
+                var rounded = Math.round(v * (1 / bar.stepdelta)) * bar.stepdelta;
+                value = Math.max(bar.minvalue, Math.min(bar.maxvalue, Number(rounded.toFixed(6))));
+            }
+            input.text = String(value);
+            bar.value = value;
+            if (before !== value) change(value);
+        }
+        input.onChange = function () { commit(/\S/.test(input.text) ? Number(input.text) : value); };
+        bar.onChanging = bar.onChange = function () { commit(bar.value); };
+        reset.onClick = function () { commit(first); };
+        return {row: row, input: input};
+    }
+
+    function positionRow(axis, title, tip) {
+        return numberRow(position, title, tip, offset[axis], -LIMIT, LIMIT, 0.5, 0, function (v) {
+            var delta = (v - offset[axis]) * MM;
+            offset[axis] = v;
+            if (art) {
+                art.translate(axis === 0 ? delta : 0, axis === 1 ? delta : 0);
+                app.redraw();
+            }
+        });
+    }
 
     function clearArt() {
         if (art) art.remove();
@@ -123,11 +169,11 @@ try {
                 loaded = index;
             }
             if (!(art.width > 0)) throw new Error("그림의 너비를 확인할 수 없습니다.");
-            var scale = size * 72 / 25.4 / art.width * 100;
+            var scale = size * MM / art.width * 100;
             if (Math.abs(scale - 100) > 0.001) {
                 art.resize(scale, scale, true, true, true, true, lineCheck.value ? scale : 100, Transformation.CENTER);
             }
-            art.position = [center[0] - art.width / 2, center[1] + art.height / 2];
+            art.position = [center[0] + offset[0] * MM - art.width / 2, center[1] + offset[1] * MM + art.height / 2];
             app.redraw();
             return true;
         } catch (err) {
@@ -142,35 +188,23 @@ try {
         if (index >= 0 && preview.value) draw();
         else { clearArt(); app.redraw(); }
     }
-    function setSize(value) {
-        var previous = size;
-        if (isFinite(value)) size = Math.max(MIN, Math.min(MAX, Math.round(value * 10) / 10));
-        input.text = String(size);
-        bar.value = size;
-        if (previous !== size && preview.value) draw();
-    }
     function showSubject() {
-        for (var n = 0; n < pages.length; n++) pages[n].visible = n === current;
-        var active = pages[current];
+        var active = tabs.selection;
+        if (!active) return;
         index = active.artIndex;
-        for (var k = 0; k < subjects[current].items.length; k++) {
-            active.children[k].value = active.children[k].artIndex === index;
+        for (var k = 0; k < active.children.length; k++) {
+            var choice = active.children[k];
+            if (choice.type === "radiobutton") choice.value = choice.artIndex === index;
         }
-        row.enabled = lineCheck.enabled = ok.enabled = index >= 0;
+        width.row.enabled = position.enabled = lineCheck.enabled = ok.enabled = index >= 0;
         refresh();
-    }
-    function selectSubject() {
-        current = this.subjectIndex;
-        showSubject();
     }
     function selectArt() {
         index = this.artIndex;
-        pages[current].artIndex = index;
+        tabs.selection.artIndex = index;
         refresh();
     }
-    input.onChange = function () { setSize(/\S/.test(input.text) ? Number(input.text) : size); };
-    bar.onChanging = bar.onChange = function () { setSize(bar.value); };
-    reset.onClick = function () { setSize(DEFAULT_SIZE); };
+    tabs.onChange = showSubject;
     lineCheck.onClick = function () {
         // 이미 배율이 적용된 선도 원본 두께를 기준으로 다시 계산한다.
         clearArt();
@@ -178,11 +212,12 @@ try {
     };
     preview.onClick = refresh;
     ok.onClick = function () {
-        input.onChange();
+        width.input.onChange();
+        horizontal.input.onChange();
+        vertical.input.onChange();
         if (art || draw()) win.close(1);
     };
     win.onShow = showSubject;
-    if (typeof bindPageScroll === "function") bindPageScroll(win, holder);
     if (typeof bindTabOrder === "function") bindTabOrder(win);
     var confirmed = false;
     try {
@@ -191,6 +226,7 @@ try {
             doc.selection = null;
             art.selected = true;
             try { app.preferences.setStringPreference(PREF_KEY, ["v2", index, size, lineCheck.value ? 1 : 0].join("|")); } catch (e) {}
+            try { app.preferences.setStringPreference(PREF_KEY + "/position", ["v1", offset[0], offset[1]].join("|")); } catch (e) {}
         }
     } finally {
         if (!confirmed && art) { clearArt(); app.redraw(); }

@@ -2,13 +2,22 @@ const fs = require("fs");
 const vm = require("vm");
 const assert = require("node:assert/strict");
 const source = fs.readFileSync("스크립트/09_삽입/완성 그림 삽입.jsx", "utf8");
-let saved = "v1|0|301", interact, art;
-function control(type, _, text) {
-    const item = {type, text, preferredSize: {}, children: [], add(...args) {
+let saved = "v1|0|301", position, interact, art;
+function control(type, _, text, minvalue, maxvalue) {
+    const item = {type, text, preferredSize: {}, minimumSize: {}, children: [], add(...args) {
         const child = control(...args);
         this.children.push(child);
+        if (child.type === "tab") child.select = () => {
+            item.selection = child;
+            item.onChange();
+        };
+        if (child.type === "radiobutton") child.select = () => {
+            for (const button of item.children) button.value = button === child;
+            child.onClick();
+        };
         return child;
     }};
+    if (type === "scrollbar") Object.assign(item, {value:text, minvalue, maxvalue});
     return item;
 }
 function Window() {
@@ -16,11 +25,12 @@ function Window() {
     win.close = value => win.result = value;
     win.show = () => {
         win.onShow();
-        const [tabs, holder, row, lines, footer] = win.children;
+        const [tabs, row, lines, panel, footer] = win.children;
+        assert.equal(tabs.type, "tabbedpanel");
+        assert.ok(tabs.children.every(t=>t.type === "tab"));
         assert.deepEqual(tabs.children.map(t=>t.text),["물리학","화학","생명과학","지구과학","기타"]);
-        const pages=holder.children;
-        assert.equal(pages.findIndex(p=>p.visible),tabs.children.findIndex(t=>t.value));
-        interact(tabs.children, row.children, footer.children, lines, pages);
+        assert.equal(panel.text, "위치");
+        interact(tabs, row.children, footer.children, lines, panel.children.map(r=>r.children));
         return win.result || 2;
     };
     return win;
@@ -29,6 +39,7 @@ const doc = {activeLayer:{visible:true}, activeView:{centerPoint:[45,80]}, group
     createFromFile(file) {
         assert.equal(art, undefined);
         art = {width:80, height:40, groupItems:[], remove(){art = undefined;},
+            translate(x,y){this.position[0] += x; this.position[1] += y;},
             stroke:1, resize(x,y,...args){this.width *= x/100; this.height *= y/100; this.stroke *= args[4]/100;}};
         return art;
     }
@@ -40,25 +51,27 @@ function run(callback) {
         this.exists=!!path && fs.existsSync(path);
     },
         $:{}, Transformation:{}, app:{documents:[doc],activeDocument:doc,redraw(){},preferences:{
-            getStringPreference(){return saved;}, setStringPreference(key,value){saved=value;}
+            getStringPreference(key){return key.endsWith("/position") ? position : saved;},
+            setStringPreference(key,value){if (key.endsWith("/position")) position=value; else saved=value;}
         }}});
 }
-run(([physics,,biology,earth,other],[,input,bar,reset],[preview,,ok],lines,pages)=>{
-    assert.equal(biology.value,true);
+run((tabs,[,input,bar,reset],[preview,,ok],lines)=>{
+    const [physics,,biology,earth,other] = tabs.children;
+    assert.equal(tabs.selection,biology);
     assert.equal(lines.value,true);
     assert.equal(input.text,"20");
     assert.equal(art.name,"헤모글로빈");
     for (const empty of [earth,other]) {
-        empty.onClick();
+        empty.select();
         assert.equal(art,undefined);
         assert.equal(ok.enabled,false);
         assert.equal(lines.enabled,false);
-        assert.equal(pages.filter(p=>p.visible).length,1);
+        assert.equal(empty.children[0].text,"등록된 그림이 없습니다.");
         ok.onClick();
     }
-    physics.onClick();
+    physics.select();
     assert.equal(ok.enabled,true);
-    assert.equal(pages[0].children[0].text,"인공 위성");
+    assert.equal(physics.children[0].text,"인공 위성");
     assert.equal(art.name,"인공 위성");
     const group=art;
     bar.value=30;
@@ -87,30 +100,90 @@ assert.equal(saved,"v2|1|17.5|0");
 assert.equal(art.stroke,1);
 assert.equal(art.selected,true);
 art=undefined;
-run(([physics],[,input],footer,lines)=>{
+run((tabs,[,input],footer,lines)=>{
     assert.equal(lines.value,false);
     lines.value=true;
     lines.onClick();
-    assert.equal(physics.value,true);
+    assert.equal(tabs.selection,tabs.children[0]);
     assert.equal(input.text,"17.5");
     input.text="42";
     input.onChange();
 });
 assert.equal(art,undefined);
 assert.equal(saved,"v2|1|17.5|0");
-run(([,chemistry],row,[,,ok],lines,pages)=>{
-    chemistry.onClick();
-    const beaker=pages[1].children[0];
+run((tabs,row,[,,ok])=>{
+    const chemistry = tabs.children[1];
+    chemistry.select();
+    const beaker=chemistry.children[0];
     assert.equal(beaker.text,"비커");
-    beaker.onClick();
+    beaker.select();
     assert.equal(art.name,"비커");
     assert.equal(art.stroke,1);
     ok.onClick();
 });
 assert.equal(saved,"v2|2|17.5|0");
 art=undefined;
-run(([,chemistry])=>{
-    assert.equal(chemistry.value,true);
+run(tabs=>{
+    assert.equal(tabs.selection,tabs.children[1]);
     assert.equal(art.name,"비커");
 });
+assert.equal(art,undefined);
+run((tabs,[,input],[preview,,ok],lines,[x,y])=>{
+    const [physics,,biology] = tabs.children;
+    biology.select();
+    assert.deepEqual(biology.children.map(c=>c.text),["헤모글로빈","콜라겐"]);
+    assert.ok(biology.children.every(c=>c.type==="radiobutton"));
+    assert.equal(biology.children[0].value,true);
+    biology.children[1].select();
+    assert.equal(art.name,"콜라겐");
+    physics.select();
+    biology.select();
+    assert.equal(art.name,"콜라겐");
+    assert.equal(biology.children[1].value,true);
+    const group=art;
+    assert.equal(x[2].stepdelta,0.5);
+    x[1].text="3.4";
+    x[1].onChange();
+    y[2].value=-2;
+    y[2].onChanging();
+    assert.equal(art,group);
+    function checkCenter() {
+        assert.ok(Math.abs(art.position[0]+art.width/2-45-3.5*72/25.4)<1e-6);
+        assert.ok(Math.abs(art.position[1]-art.height/2-80+2*72/25.4)<1e-6);
+    }
+    checkCenter();
+    input.text="55";
+    input.onChange();
+    checkCenter();
+    preview.value=false;
+    preview.onClick();
+    assert.equal(art,undefined);
+    preview.value=true;
+    preview.onClick();
+    checkCenter();
+    ok.onClick();
+});
+assert.equal(saved,"v2|3|55|0");
+assert.equal(position,"v1|3.5|-2");
+assert.equal(art.selected,true);
+art=undefined;
+run((tabs,row,footer,lines,[x,y])=>{
+    assert.equal(tabs.selection,tabs.children[2]);
+    assert.equal(tabs.selection.children[1].value,true);
+    assert.equal(art.name,"콜라겐");
+    assert.equal(x[1].text,"0");
+    assert.equal(y[1].text,"0");
+    tabs.selection.children[0].select();
+    assert.equal(art.name,"헤모글로빈");
+});
+assert.equal(art,undefined);
+assert.equal(saved,"v2|3|55|0");
+doc.selection=[{}];
+run((tabs,row,footer,lines,[x,y])=>{
+    assert.equal(x[1].text,"3.5");
+    assert.equal(y[1].text,"-2");
+    x[3].onClick();
+    assert.equal(x[1].text,"0");
+});
+assert.equal(position,"v1|3.5|-2");
 assert.equal(art,undefined);
