@@ -61,7 +61,7 @@ function Window() {
         const [tabs, row, lines, panel, footer] = win.children;
         assert.equal(tabs.type, "tabbedpanel");
         assert.ok(tabs.children.every(t=>t.type === "tab"));
-        assert.deepEqual(tabs.children.map(t=>t.text),["물리학","화학","생명과학","지구과학","기타"]);
+        assert.deepEqual(tabs.children.map(t=>t.text),["물리학","화학","생명과학","지구과학","기타","3D 실험","3D 기기"]);
         assert.equal(panel.text, "위치");
         interact(tabs, row.children, footer.children, lines, panel.children.map(r=>r.children));
         return win.result || 2;
@@ -79,11 +79,11 @@ const doc = {activeLayer:{visible:true}, activeView:{centerPoint:[45,80]}, group
 }};
 function run(callback) {
     interact = callback;
-    vm.runInNewContext(source, {Window, File:function(path){
+    vm.runInNewContext(source, {Window, alert(m){throw Error(m)}, File:function(path){
         this.parent={fsName:"스크립트/09_삽입"};
         this.exists=!!path && fs.existsSync(path);
     },
-        $:{}, Transformation:{}, app:{documents:[doc],activeDocument:doc,redraw(){},preferences:{
+        $:{}, DocumentColorSpace:{CMYK:"CMYK"}, Transformation:{}, app:{documents:[doc],activeDocument:doc,redraw(){},preferences:{
             getStringPreference(key){return key.endsWith("/position") ? position : key.endsWith("/numbers") ? numbers : saved;},
             setStringPreference(key,value){
                 if (key.endsWith("/position")) position=value;
@@ -300,3 +300,27 @@ for (numbers of [undefined,"v1|0|99","v1|3|-1","v0|3|5","v1|2|6|0"]) {
         checkChoice(physics,"스위치",1);
     });
 }
+
+art=undefined; saved="v2|0|20|1";
+run((tabs,row,[,,ok])=>{
+    let count=0;
+    for (const tab of tabs.children.slice(5)) {
+        tab.select();
+        for (const group of tab.children) {
+            const [button, list]=group.children;
+            button.onClick();
+            for (let j=0;j<list.items.length;j++) {
+                list.select(list.items[j].text);
+                assert.equal(art.name,button.text+" "+(j+1));
+                count++;
+            }
+        }
+    }
+    assert.equal(count,77);
+    ok.onClick();
+});
+art=undefined;
+run((tabs)=>{
+    assert.equal(tabs.selection.text,"3D 기기");
+    assert.equal(art.name,"규산염 결합 3");
+});

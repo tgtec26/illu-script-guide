@@ -29,12 +29,37 @@ try {
     }
 
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
+    function catalog(name, labels) {
+        var series = numberedArt(name, labels.length);
+        series.labels = labels;
+        return series;
+    }
     var subjects = [
         {name: "물리학", items: [1, 4, 5, 6], series: [bulbs, switches]},
         {name: "화학", items: [2]},
         {name: "생명과학", items: [0, 3]},
         {name: "지구과학", items: []},
-        {name: "기타", items: []}
+        {name: "기타", items: []},
+        {name: "3D 실험", items: [], series: [
+            catalog("전극과 뚜껑", ["막대 정면", "막대 위 15°", "막대 위 30°", "판 정면", "판 위 15°", "판 위 30°"]),
+            catalog("낱개 전극", ["막대 정면", "막대 위 15°", "판 정면", "판 위 15°"]),
+            catalog("시험관대", ["2구 정면", "2구 위 15°", "2구 사선", "3구 정면", "3구 위 15°", "3구 사선"]),
+            catalog("스포이트", ["정면", "위 20°", "위 40°"]),
+            catalog("프리즘", ["위 15° 사선", "위 30° 사선", "위 45°", "정면", "윗면", "위 60°"]),
+            catalog("분광 장치", ["전체 위 15°", "전체 사선", "전체 위 60°", "방전관 정면", "방전관 사선", "방전관 위 45°"]),
+            catalog("규산염", ["단사슬", "단사슬 두 줄", "단사슬 세로", "복사슬 12개", "복사슬 14개", "세로 복사슬 · 면", "판상 세로", "판상 가로", "판상 · 면", "세로 단사슬 · 면", "독립형"])
+        ]},
+        {name: "3D 기기", items: [], series: [
+            catalog("검류계", ["오른쪽 0점", "왼쪽 0점", "정면 0점", "왼쪽 편향", "오른쪽 편향", "정면 오른쪽 편향"]),
+            catalog("전원 장치", ["정면", "위 15°", "사선"]),
+            catalog("다이오드", ["정면", "위 15°", "위 35°"]),
+            catalog("발광 다이오드", ["정면", "위 15°", "위 35°"]),
+            catalog("집적 회로", ["위 20°", "위 40°", "윗면", "칩 노출 사선", "칩 노출 정면", "기판 위 30°", "기판 위 65°"]),
+            catalog("자동차", ["옆면", "윗면", "사선"]),
+            catalog("충돌 수레", ["옆면", "위 15°", "사선"]),
+            catalog("시험관", ["표준 위 8°", "중형 위 23°", "확대 위 8°", "중형 위 13°"]),
+            catalog("규산염 결합", ["공유 산소 정면", "공유 산소 사선", "공유 산소 위쪽"])
+        ]}
     ];
     var PREF_KEY = "InsertFinishedArt/settings";
     var DEFAULT_SIZE = 20, MIN = 1, MAX = 300;
@@ -77,7 +102,7 @@ try {
     var win = new Window("dialog", "완성 그림 삽입");
     win.alignChildren = "fill";
     var tabs = win.add("tabbedpanel");
-    tabs.minimumSize.width = 360; // 가장 짧은 페이지에서도 다섯 과목 이름이 한 줄에 들어가도록 한다.
+    tabs.minimumSize.width = 476;
     tabs.alignChildren = ["fill", "top"];
     var initialTab;
     for (var i = 0; i < subjects.length; i++) {
@@ -86,8 +111,8 @@ try {
         page.orientation = subject.series ? "column" : "row";
         page.alignChildren = subject.series ? ["fill", "center"] : ["left", "center"];
         page.choices = [];
-        page.artIndex = subject.items.length ? subject.items[0] : -1;
-        var singles = subject.series ? page.add("group") : page;
+        page.artIndex = subject.items.length ? subject.items[0] : (subject.series ? subject.series[0].first : -1);
+        var singles = subject.series && subject.items.length ? page.add("group") : page;
         for (var j = 0; j < subject.items.length; j++) {
             var id = subject.items[j];
             addChoice(page, singles, files[id].split(".")[0], id);
@@ -178,6 +203,35 @@ try {
         }
     }
 
+    // 새 3D SVG의 중성 회색을 인쇄용 문서에서 검정 분판으로 유지한다.
+    function blackPlate(group) {
+        function convert(color) {
+            if (color.typename === "GradientColor") {
+                var stops = color.gradient.gradientStops;
+                for (var j = 0; j < stops.length; j++) stops[j].color = convert(stops[j].color);
+                return color;
+            }
+            if (color.typename !== "CMYKColor" || !(color.cyan || color.magenta || color.yellow)) return color;
+            var rgb = app.convertSampleColor(ImageColorSpace.CMYK,
+                [color.cyan, color.magenta, color.yellow, color.black], ImageColorSpace.RGB,
+                ColorConvertPurpose.defaultpurpose);
+            var k = new CMYKColor();
+            k.cyan = k.magenta = k.yellow = 0;
+            k.black = Math.max(0, Math.min(100, Math.round(100 - rgb[1] / 2.55)));
+            return k;
+        }
+        var items = group.typename === "CompoundPathItem" ? group.pathItems : group.pageItems;
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (item.typename === "GroupItem" || item.typename === "CompoundPathItem") {
+                blackPlate(item);
+            } else if (item.typename === "PathItem") {
+                if (item.filled) item.fillColor = convert(item.fillColor);
+                if (item.stroked) item.strokeColor = convert(item.strokeColor);
+            }
+        }
+    }
+
     function draw() {
         if (index < 0) return false;
         try {
@@ -186,6 +240,7 @@ try {
                 var file = new File(folder + files[index]);
                 if (!file.exists) throw new Error("그림 파일을 찾을 수 없습니다.\n" + file.fsName);
                 art = doc.groupItems.createFromFile(file);
+                if (index >= 23 && doc.documentColorSpace === DocumentColorSpace.CMYK) blackPlate(art);
                 if (index === 0) removePageMasks(art, art.width, art.height);
                 art.name = files[index].split(".")[0];
                 loaded = index;
@@ -230,7 +285,7 @@ try {
         if (selected >= 0 && selected < series.count) series.selected = selected;
         var row = page.add("group");
         var choice = addChoice(page, row, series.name, series.first + series.selected);
-        choice.preferredSize.width = 72;
+        choice.preferredSize.width = series.labels ? 120 : 72;
         function update(number) {
             series.selected = number;
             choice.artIndex = series.first + series.selected;
@@ -240,7 +295,7 @@ try {
             choice.alignment = ["left", "top"];
             choice.artControls = addSwitchControls(row, series.selected, update);
         } else {
-            var list = row.add("dropdownlist", undefined, bulbLabels);
+            var list = row.add("dropdownlist", undefined, series.labels || bulbLabels);
             list.alignment = ["fill", "center"];
             list.selection = list.items[series.selected];
             choice.artControls = list;
