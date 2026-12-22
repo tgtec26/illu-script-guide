@@ -15,13 +15,26 @@ try {
     if (layer.locked || !layer.visible) return alert("편집할 수 있는 레이어를 선택해 주세요.");
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
-    var files = [
-        "헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg", "악어 집게.svg",
-        "전구 1.svg", "전구 2.svg", "전구 3.svg", "전구 4.svg"
-    ];
+    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg", "악어 집게.svg"];
+    // 저장된 그림 번호는 전구 1~4가 7~10, 스위치 1~12가 11~22다.
+    var bulbs = numberedArt("전구", ["1 · 꺼짐", "2 · 꺼짐", "3 · 켜짐", "4 · 켜짐"]);
+    var switchLabels = [];
+    for (var n = 0; n < 12; n++) {
+        var kind = n < 6 ? "간이 나이프 스위치" : "간이 스위치";
+        var state = n % 6 < 3 ? "열림" : "닫힘";
+        switchLabels.push([n + 1, kind, state, (n % 3 + 1) * 15 + "°"].join(" · "));
+    }
+    var switches = numberedArt("스위치", switchLabels);
+
+    function numberedArt(name, labels) {
+        var first = files.length;
+        for (var i = 1; i <= labels.length; i++) files.push(name + " " + i + ".svg");
+        return {name: name, first: first, labels: labels, selected: 0};
+    }
+
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
     var subjects = [
-        {name: "물리학", items: [1, 4, 5, 6, 7, 8, 9, 10]},
+        {name: "물리학", items: [1, 4, 5, 6], series: [bulbs, switches]},
         {name: "화학", items: [2]},
         {name: "생명과학", items: [0, 3]},
         {name: "지구과학", items: []},
@@ -41,6 +54,17 @@ try {
             scaleLines = saved[3] === "1";
         }
     } catch (e) {}
+    // 다른 그림을 확인한 뒤에도 두 목록에서 마지막으로 고른 번호를 유지한다.
+    try {
+        var numbers = app.preferences.getStringPreference(PREF_KEY + "/numbers").split("|");
+        if (numbers.length === 3 && numbers[0] === "v1") {
+            restoreNumber(bulbs, numbers[1]);
+            restoreNumber(switches, numbers[2]);
+        }
+    } catch (e) {}
+    function restoreNumber(series, value) {
+        if (/^\d+$/.test(value) && Number(value) < series.labels.length) series.selected = Number(value);
+    }
     // 기존 v2 그림·크기 설정과 독립적으로 저장한다. 선택이 없으면 화면 가운데에서 시작한다.
     if (doc.selection && doc.selection.length) {
         try {
@@ -63,34 +87,19 @@ try {
     for (var i = 0; i < subjects.length; i++) {
         var subject = subjects[i];
         var page = tabs.add("tab", undefined, subject.name);
-        page.orientation = "row";
-        page.alignChildren = ["left", "center"];
-        var names = [], selected = 0;
+        page.orientation = subject.series ? "column" : "row";
+        page.alignChildren = subject.series ? ["fill", "center"] : ["left", "center"];
+        page.choices = [];
+        page.artIndex = subject.items.length ? subject.items[0] : -1;
+        var singles = subject.series ? page.add("group") : page;
         for (var j = 0; j < subject.items.length; j++) {
             var id = subject.items[j];
-            names.push(files[id].split(".")[0]);
-            if (id === index) {
-                initialTab = page;
-                selected = j;
-            }
+            addChoice(page, singles, files[id].split(".")[0], id);
         }
-        page.artIndex = names.length ? subject.items[selected] : -1;
-        if (!names.length) {
-            page.add("statictext", undefined, "등록된 그림이 없습니다.");
-        } else if (names.length >= 6) {
-            page.add("statictext", undefined, "그림");
-            var list = page.add("dropdownlist", undefined, names);
-            list.alignment = ["fill", "center"];
-            list.artIds = subject.items;
-            list.selection = list.items[selected];
-            list.onChange = selectArt;
-        } else {
-            for (j = 0; j < names.length; j++) {
-                var choice = page.add("radiobutton", undefined, names[j]);
-                choice.artIndex = subject.items[j];
-                choice.onClick = selectArt;
-            }
+        if (subject.series) {
+            for (j = 0; j < subject.series.length; j++) addNumberChoice(page, subject.series[j]);
         }
+        if (!page.choices.length) page.add("statictext", undefined, "등록된 그림이 없습니다.");
     }
     tabs.selection = initialTab;
     var width = numberRow(win, "크기", "가로 길이(mm) · 비율 유지", size, MIN, MAX, 0.1, DEFAULT_SIZE, function (v) {
@@ -205,25 +214,49 @@ try {
         if (index >= 0 && preview.value) draw();
         else { clearArt(); app.redraw(); }
     }
+    function addChoice(page, row, name, id) {
+        var choice = row.add("radiobutton", undefined, name);
+        choice.artIndex = id;
+        choice.onClick = function () {
+            page.artIndex = choice.artIndex;
+            showSubject();
+        };
+        page.choices.push(choice);
+        if (index === id) {
+            initialTab = page;
+            page.artIndex = id;
+        }
+        return choice;
+    }
+    function addNumberChoice(page, series) {
+        // 기존 v2 설정만 있을 때에도 실제로 선택한 그림 번호가 우선한다.
+        var selected = index - series.first;
+        if (selected >= 0 && selected < series.labels.length) series.selected = selected;
+        var row = page.add("group");
+        var choice = addChoice(page, row, series.name, series.first + series.selected);
+        choice.preferredSize.width = 72;
+        var list = row.add("dropdownlist", undefined, series.labels);
+        list.alignment = ["fill", "center"];
+        list.selection = list.items[series.selected];
+        choice.list = list;
+        list.onChange = function () {
+            if (!list.selection) return;
+            series.selected = list.selection.index;
+            choice.artIndex = series.first + series.selected;
+            if (choice.value) choice.onClick();
+        };
+    }
     function showSubject() {
         var active = tabs.selection;
         if (!active) return;
         index = active.artIndex;
-        for (var k = 0; k < active.children.length; k++) {
-            var choice = active.children[k];
-            if (choice.type === "radiobutton") choice.value = choice.artIndex === index;
+        // ScriptUI가 같은 행의 라디오 버튼만 묶으므로 탭 전체에서 하나만 선택한다.
+        for (var k = 0; k < active.choices.length; k++) {
+            var choice = active.choices[k];
+            choice.value = choice.artIndex === index;
+            if (choice.list) choice.list.enabled = choice.value;
         }
         width.row.enabled = position.enabled = lineCheck.enabled = ok.enabled = index >= 0;
-        refresh();
-    }
-    function selectArt() {
-        if (this.type === "dropdownlist") {
-            if (!this.selection) return;
-            index = this.artIds[this.selection.index];
-        } else {
-            index = this.artIndex;
-        }
-        tabs.selection.artIndex = index;
         refresh();
     }
     tabs.onChange = showSubject;
@@ -248,6 +281,7 @@ try {
             doc.selection = null;
             art.selected = true;
             try { app.preferences.setStringPreference(PREF_KEY, ["v2", index, size, lineCheck.value ? 1 : 0].join("|")); } catch (e) {}
+            try { app.preferences.setStringPreference(PREF_KEY + "/numbers", ["v1", bulbs.selected, switches.selected].join("|")); } catch (e) {}
             try { app.preferences.setStringPreference(PREF_KEY + "/position", ["v1", offset[0], offset[1]].join("|")); } catch (e) {}
         }
     } finally {
