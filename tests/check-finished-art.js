@@ -18,7 +18,18 @@ function control(type, _, text, minvalue, maxvalue) {
         return child;
     }};
     if (type === "scrollbar") Object.assign(item, {value:text, minvalue, maxvalue});
+    if (type === "dropdownlist") {
+        item.items = Array.from(text, (label, index) => ({text:label, index}));
+        item.select = label => {
+            item.selection = item.items.find(option=>option.text===label);
+            assert.ok(item.selection, label);
+            item.onChange();
+        };
+    }
     return item;
+}
+function physicsList(tab) {
+    return tab.children.find(c=>c.type==="dropdownlist");
 }
 function Window() {
     const win = control("dialog");
@@ -71,7 +82,9 @@ run((tabs,[,input,bar,reset],[preview,,ok],lines)=>{
     }
     physics.select();
     assert.equal(ok.enabled,true);
-    assert.deepEqual(physics.children.map(c=>c.text),["인공 위성","꼬마 전구","전지","악어 집게"]);
+    assert.deepEqual(physicsList(physics).items.map(c=>c.text),
+        ["인공 위성","꼬마 전구","전지","악어 집게","전구 1","전구 2","전구 3","전구 4"]);
+    assert.equal(physicsList(physics).selection.text,"인공 위성");
     assert.equal(art.name,"인공 위성");
     const group=art;
     bar.value=30;
@@ -188,14 +201,16 @@ run((tabs,row,footer,lines,[x,y])=>{
 assert.equal(position,"v1|3.5|-2");
 assert.equal(art,undefined);
 doc.selection=null;
-for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"],[6,"악어 집게"]]) {
+for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"],[6,"악어 집게"],
+    [7,"전구 1"],[8,"전구 2"],[9,"전구 3"],[10,"전구 4"]]) {
     run((tabs,row,[,,ok])=>{
         const [physics,chemistry]=tabs.children;
         physics.select();
-        physics.children.find(c=>c.text===name).select();
+        physicsList(physics).select(name);
         assert.equal(art.name,name);
         chemistry.select();
         physics.select();
+        assert.equal(physicsList(physics).selection.text,name);
         assert.equal(art.name,name);
         ok.onClick();
     });
@@ -204,7 +219,7 @@ for (const [id,name] of [[4,"꼬마 전구"],[5,"전지"],[6,"악어 집게"]]) 
     art=undefined;
     run(tabs=>{
         assert.equal(tabs.selection,tabs.children[0]);
-        assert.deepEqual(tabs.selection.children.filter(c=>c.value).map(c=>c.text),[name]);
+        assert.equal(physicsList(tabs.selection).selection.text,name);
         assert.equal(art.name,name);
     });
     assert.equal(art,undefined);

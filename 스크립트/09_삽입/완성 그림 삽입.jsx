@@ -15,10 +15,13 @@ try {
     if (layer.locked || !layer.visible) return alert("편집할 수 있는 레이어를 선택해 주세요.");
     var center = doc.activeView.centerPoint;
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
-    var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg", "악어 집게.svg"];
+    var files = [
+        "헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg", "악어 집게.svg",
+        "전구 1.svg", "전구 2.svg", "전구 3.svg", "전구 4.svg"
+    ];
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
     var subjects = [
-        {name: "물리학", items: [1, 4, 5, 6]},
+        {name: "물리학", items: [1, 4, 5, 6, 7, 8, 9, 10]},
         {name: "화학", items: [2]},
         {name: "생명과학", items: [0, 3]},
         {name: "지구과학", items: []},
@@ -62,16 +65,30 @@ try {
         var page = tabs.add("tab", undefined, subject.name);
         page.orientation = "row";
         page.alignChildren = ["left", "center"];
-        page.artIndex = subject.items.length ? subject.items[0] : -1;
-        if (!subject.items.length) page.add("statictext", undefined, "등록된 그림이 없습니다.");
+        var names = [], selected = 0;
         for (var j = 0; j < subject.items.length; j++) {
             var id = subject.items[j];
-            var choice = page.add("radiobutton", undefined, files[id].split(".")[0]);
-            choice.artIndex = id;
-            choice.onClick = selectArt;
+            names.push(files[id].split(".")[0]);
             if (id === index) {
                 initialTab = page;
-                page.artIndex = id;
+                selected = j;
+            }
+        }
+        page.artIndex = names.length ? subject.items[selected] : -1;
+        if (!names.length) {
+            page.add("statictext", undefined, "등록된 그림이 없습니다.");
+        } else if (names.length >= 6) {
+            page.add("statictext", undefined, "그림");
+            var list = page.add("dropdownlist", undefined, names);
+            list.alignment = ["fill", "center"];
+            list.artIds = subject.items;
+            list.selection = list.items[selected];
+            list.onChange = selectArt;
+        } else {
+            for (j = 0; j < names.length; j++) {
+                var choice = page.add("radiobutton", undefined, names[j]);
+                choice.artIndex = subject.items[j];
+                choice.onClick = selectArt;
             }
         }
     }
@@ -200,7 +217,12 @@ try {
         refresh();
     }
     function selectArt() {
-        index = this.artIndex;
+        if (this.type === "dropdownlist") {
+            if (!this.selection) return;
+            index = this.artIds[this.selection.index];
+        } else {
+            index = this.artIndex;
+        }
         tabs.selection.artIndex = index;
         refresh();
     }
