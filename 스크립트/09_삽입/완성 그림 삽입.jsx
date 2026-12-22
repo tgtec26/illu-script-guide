@@ -17,19 +17,15 @@ try {
     var folder = new File($.fileName).parent.fsName + "/완성 그림/";
     var files = ["헤모글로빈.ai", "인공 위성.svg", "비커.svg", "콜라겐.svg", "꼬마 전구.svg", "전지.svg", "악어 집게.svg"];
     // 저장된 그림 번호는 전구 1~4가 7~10, 스위치 1~12가 11~22다.
-    var bulbs = numberedArt("전구", ["1 · 꺼짐", "2 · 꺼짐", "3 · 켜짐", "4 · 켜짐"]);
-    var switchLabels = [];
-    for (var n = 0; n < 12; n++) {
-        var kind = n < 6 ? "간이 나이프 스위치" : "간이 스위치";
-        var state = n % 6 < 3 ? "열림" : "닫힘";
-        switchLabels.push([n + 1, kind, state, (n % 3 + 1) * 15 + "°"].join(" · "));
-    }
-    var switches = numberedArt("스위치", switchLabels);
+    var bulbLabels = ["1 · 꺼짐", "2 · 꺼짐", "3 · 켜짐", "4 · 켜짐"];
+    var switchViews = ["15°", "30°", "45°"];
+    var bulbs = numberedArt("전구", bulbLabels.length);
+    var switches = numberedArt("스위치", 2 * 2 * switchViews.length);
 
-    function numberedArt(name, labels) {
+    function numberedArt(name, count) {
         var first = files.length;
-        for (var i = 1; i <= labels.length; i++) files.push(name + " " + i + ".svg");
-        return {name: name, first: first, labels: labels, selected: 0};
+        for (var i = 1; i <= count; i++) files.push(name + " " + i + ".svg");
+        return {name: name, first: first, count: count, selected: 0};
     }
 
     // 저장된 그림 번호를 유지하도록 files 끝에 추가하고 해당 과목에 번호를 등록한다.
@@ -54,7 +50,7 @@ try {
             scaleLines = saved[3] === "1";
         }
     } catch (e) {}
-    // 다른 그림을 확인한 뒤에도 두 목록에서 마지막으로 고른 번호를 유지한다.
+    // 전구 번호와 스위치 조합은 기존 그림 번호로 각각 유지한다.
     try {
         var numbers = app.preferences.getStringPreference(PREF_KEY + "/numbers").split("|");
         if (numbers.length === 3 && numbers[0] === "v1") {
@@ -63,7 +59,7 @@ try {
         }
     } catch (e) {}
     function restoreNumber(series, value) {
-        if (/^\d+$/.test(value) && Number(value) < series.labels.length) series.selected = Number(value);
+        if (/^\d+$/.test(value) && Number(value) < series.count) series.selected = Number(value);
     }
     // 기존 v2 그림·크기 설정과 독립적으로 저장한다. 선택이 없으면 화면 가운데에서 시작한다.
     if (doc.selection && doc.selection.length) {
@@ -231,20 +227,54 @@ try {
     function addNumberChoice(page, series) {
         // 기존 v2 설정만 있을 때에도 실제로 선택한 그림 번호가 우선한다.
         var selected = index - series.first;
-        if (selected >= 0 && selected < series.labels.length) series.selected = selected;
+        if (selected >= 0 && selected < series.count) series.selected = selected;
         var row = page.add("group");
         var choice = addChoice(page, row, series.name, series.first + series.selected);
         choice.preferredSize.width = 72;
-        var list = row.add("dropdownlist", undefined, series.labels);
-        list.alignment = ["fill", "center"];
-        list.selection = list.items[series.selected];
-        choice.list = list;
-        list.onChange = function () {
-            if (!list.selection) return;
-            series.selected = list.selection.index;
+        function update(number) {
+            series.selected = number;
             choice.artIndex = series.first + series.selected;
             if (choice.value) choice.onClick();
-        };
+        }
+        if (series === switches) {
+            choice.alignment = ["left", "top"];
+            choice.artControls = addSwitchControls(row, series.selected, update);
+        } else {
+            var list = row.add("dropdownlist", undefined, bulbLabels);
+            list.alignment = ["fill", "center"];
+            list.selection = list.items[series.selected];
+            choice.artControls = list;
+            list.onChange = function () { if (list.selection) update(list.selection.index); };
+        }
+    }
+    function addSwitchControls(row, number, update) {
+        // SVG 순서: 종류마다 열림·닫힘, 각 상태마다 15°·30°·45°.
+        var views = switchViews.length;
+        var group = row.add("group");
+        group.orientation = "column";
+        group.alignment = ["fill", "top"];
+        group.alignChildren = ["fill", "center"];
+        var models = group.add("group");
+        var knife = models.add("radiobutton", undefined, "간이 나이프 스위치");
+        var simple = models.add("radiobutton", undefined, "간이 스위치");
+        var bottom = group.add("group");
+        var states = bottom.add("group");
+        var opened = states.add("radiobutton", undefined, "열림");
+        var closed = states.add("radiobutton", undefined, "닫힘");
+        bottom.add("statictext", undefined, "시점");
+        var view = bottom.add("dropdownlist", undefined, switchViews);
+        view.alignment = ["fill", "center"];
+        simple.value = number >= 2 * views;
+        knife.value = !simple.value;
+        closed.value = Math.floor(number / views) % 2 === 1;
+        opened.value = !closed.value;
+        view.selection = view.items[number % views];
+        function change() {
+            if (!view.selection) return;
+            update(((simple.value ? 2 : 0) + (closed.value ? 1 : 0)) * views + view.selection.index);
+        }
+        knife.onClick = simple.onClick = opened.onClick = closed.onClick = view.onChange = change;
+        return group;
     }
     function showSubject() {
         var active = tabs.selection;
@@ -254,7 +284,7 @@ try {
         for (var k = 0; k < active.choices.length; k++) {
             var choice = active.choices[k];
             choice.value = choice.artIndex === index;
-            if (choice.list) choice.list.enabled = choice.value;
+            if (choice.artControls) choice.artControls.enabled = choice.value;
         }
         width.row.enabled = position.enabled = lineCheck.enabled = ok.enabled = index >= 0;
         refresh();

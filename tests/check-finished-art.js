@@ -32,14 +32,25 @@ function physicsControls(tab) {
     const [singles,bulb,switches] = tab.children;
     const radios = [...singles.children,bulb.children[0],switches.children[0]];
     assert.ok(radios.every(c=>c.type==="radiobutton"));
-    return {radios, bulbs:bulb.children[1], switches:switches.children[1]};
+    const options=switches.children[1];
+    const [models,bottom]=options.children;
+    const [states,label,view]=bottom.children;
+    assert.equal(label.text,"시점");
+    assert.equal(view.type,"dropdownlist");
+    assert.ok([...models.children,...states.children].every(c=>c.type==="radiobutton"));
+    return {radios, bulbs:bulb.children[1], switches:options, models:models.children, states:states.children, view};
 }
 function checkChoice(tab,kind,number) {
     const controls=physicsControls(tab);
     assert.deepEqual(controls.radios.filter(c=>c.value).map(c=>c.text),[kind]);
-    for (const [label,list] of [["전구",controls.bulbs],["스위치",controls.switches]]) {
-        assert.equal(list.enabled,kind===label);
-        if (list.enabled) assert.equal(list.selection.index,number-1);
+    assert.equal(controls.bulbs.enabled,kind==="전구");
+    assert.equal(controls.switches.enabled,kind==="스위치");
+    if (kind==="전구") assert.equal(controls.bulbs.selection.index,number-1);
+    if (kind==="스위치") {
+        const selected=buttons=>buttons.filter(c=>c.value).map(c=>c.text);
+        assert.deepEqual(selected(controls.models),[number<=6 ? "간이 나이프 스위치" : "간이 스위치"]);
+        assert.deepEqual(selected(controls.states),[[1,2,3,7,8,9].includes(number) ? "열림" : "닫힘"]);
+        assert.equal(controls.view.selection.text,["15°","30°","45°"][(number-1)%3]);
     }
 }
 function Window() {
@@ -100,7 +111,9 @@ run((tabs,[,input,bar,reset],[preview,,ok],lines)=>{
     const controls=physicsControls(physics);
     assert.deepEqual(controls.radios.map(c=>c.text),["인공 위성","꼬마 전구","전지","악어 집게","전구","스위치"]);
     assert.equal(controls.bulbs.items.length,4);
-    assert.equal(controls.switches.items.length,12);
+    assert.deepEqual(controls.models.map(c=>c.text),["간이 나이프 스위치","간이 스위치"]);
+    assert.deepEqual(controls.states.map(c=>c.text),["열림","닫힘"]);
+    assert.deepEqual(controls.view.items.map(c=>c.text),["15°","30°","45°"]);
     checkChoice(physics,"인공 위성");
     assert.equal(art.name,"인공 위성");
     const group=art;
@@ -228,19 +241,17 @@ for (const [id,kind,number] of cases) {
         physics.select();
         const controls=physicsControls(physics);
         controls.radios.find(c=>c.text===kind).select();
-        if (number) {
-            const list=kind==="전구" ? controls.bulbs : controls.switches;
-            const label=list.items[number-1].text;
-            if (kind==="스위치") {
-                const model=number<=6 ? "간이 나이프 스위치" : "간이 스위치";
-                const state=[1,2,3,7,8,9].includes(number) ? "열림" : "닫힘";
-                const angle=[15,30,45][(number-1)%3];
-                assert.equal(label,[number,model,state,angle+"°"].join(" · "));
-                const svg=fs.readFileSync("스크립트/09_삽입/완성 그림/"+name+".svg","utf8");
-                assert.ok(svg.includes('id="'+(state==="열림"?"Open":"Closed")+'-'+angle+'"'));
-                assert.equal(svg.match(/<path /g).length,number<=6 ? 18 : 19);
-            }
-            list.select(label);
+        if (kind==="전구") {
+            controls.bulbs.select(controls.bulbs.items[number-1].text);
+        } else if (kind==="스위치") {
+            const open=[1,2,3,7,8,9].includes(number);
+            const angle=[15,30,45][(number-1)%3];
+            controls.models[number<=6 ? 0 : 1].select();
+            controls.states[open ? 0 : 1].select();
+            controls.view.select(angle+"°");
+            const svg=fs.readFileSync("스크립트/09_삽입/완성 그림/"+name+".svg","utf8");
+            assert.ok(svg.includes('id="'+(open?"Open":"Closed")+'-'+angle+'"'));
+            assert.equal(svg.match(/<path /g).length,number<=6 ? 18 : 19);
         }
         checkChoice(physics,kind,number);
         assert.equal(art.name,name);
@@ -263,12 +274,18 @@ for (const [id,kind,number] of cases) {
 assert.equal(numbers,"v1|3|11");
 run(tabs=>{
     const physics=tabs.children[0];
-    const {radios,bulbs}=physicsControls(physics);
+    const {radios,bulbs,models,states,view}=physicsControls(physics);
+    models[0].select();
+    assert.equal(art.name,"스위치 6");
+    states[0].select();
+    assert.equal(art.name,"스위치 3");
+    view.select("30°");
+    assert.equal(art.name,"스위치 2");
     radios[4].select();
     checkChoice(physics,"전구",4);
     bulbs.select(bulbs.items[1].text);
     radios[5].select();
-    checkChoice(physics,"스위치",12);
+    checkChoice(physics,"스위치",2);
     radios[0].select();
     checkChoice(physics,"인공 위성");
 });
