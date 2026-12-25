@@ -1769,6 +1769,12 @@
         "yAxis": "up"
       },
       "properties": {
+        "breakWidth": {
+          "type": "number",
+          "default": 1.13,
+          "minimum": 0.5,
+          "maximum": 10
+        },
         "c1Dash": {
           "type": "boolean",
           "default": false
@@ -1909,6 +1915,12 @@
           "minimum": 0.1,
           "maximum": 2
         },
+        "xBreak": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 90
+        },
         "xMarks": {
           "type": "string",
           "default": ""
@@ -1928,6 +1940,12 @@
           "default": 0,
           "minimum": 0,
           "maximum": 500
+        },
+        "yBreak": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 90
         },
         "yMarks": {
           "type": "string",
