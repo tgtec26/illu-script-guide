@@ -3,6 +3,8 @@
 set -eu
 export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never
 repo="$1"; job="$2"; branch="$3"
+shift 3 # the rest: Illustrator apps that were running when the update was requested
+closed=
 log="$(dirname "$0")/update.log"
 save_job() {
   local tmp
@@ -15,7 +17,14 @@ save_job() {
   /usr/bin/plutil -convert json "$tmp"
   /bin/mv -f "$tmp" "$job"
 }
-fail() { save_job failed "$1"; exit 1; }
+# Call after the final save_job: the reopened panel reads the result.
+reopen() {
+  local app
+  [ -n "$closed" ] || return 0
+  for app in "$@"; do /usr/bin/open "$app" || true; done
+}
+apps=("$@")
+fail() { save_job failed "$1"; reopen ${apps[@]+"${apps[@]}"}; exit 1; }
 save_job waiting 'Illustrator 종료를 기다리고 있습니다. 저장 확인 창을 확인하세요.'
 waited=0
 while /bin/ps -axo comm= | /usr/bin/grep -qE '/Adobe Illustrator[^/]*/Contents/MacOS/Adobe Illustrator$'; do
@@ -23,6 +32,7 @@ while /bin/ps -axo comm= | /usr/bin/grep -qE '/Adobe Illustrator[^/]*/Contents/M
   /bin/sleep 2
   waited=$((waited + 2))
 done
+closed=1
 save_job running 'Git 갱신과 설치를 진행하고 있습니다. 터미널의 안내를 확인하세요.'
 current="$(git -C "$repo" symbolic-ref --quiet --short HEAD)" || fail '브랜치를 확인하지 못했습니다.'
 [ "$current" = "$branch" ] || fail '브랜치가 변경되었습니다. 다시 확인하세요.'
@@ -32,4 +42,5 @@ changes="$(git -C "$repo" status --porcelain --untracked-files=no)" || fail '로
 git -C "$repo" pull --ff-only > "$log" 2>&1 || fail 'Git 갱신에 실패했습니다. 로그를 확인하세요.'
 # Keep Terminal attached so sudo can prompt if installation requires it.
 /bin/bash "$repo/setup-mac.command" > >(tee -a "$log") 2>&1 || fail '설치에 실패했습니다. 로그를 확인하세요.'
-save_job done '업데이트 완료. Illustrator를 다시 실행하세요. 액션이 바뀌었다면 setup을 실행하세요.'
+save_job done '업데이트 완료. 액션이 바뀌었다면 setup을 실행하세요.'
+reopen ${apps[@]+"${apps[@]}"}

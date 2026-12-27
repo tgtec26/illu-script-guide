@@ -1,6 +1,11 @@
 /* Git runs outside Illustrator. All arguments use execFile/spawn, never a shell command. */
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+// macOS: app bundles of the running Illustrators, from `ps -axo comm=`. Helper apps inside the bundle do not count.
+function illustratorApps(ps) {
+    return ps.split('\n').filter(function(line) { return /\/Adobe Illustrator[^\/]*\/Contents\/MacOS\/Adobe Illustrator$/.test(line); })
+        .map(function(line) { return line.replace(/\/Contents\/MacOS\/Adobe Illustrator$/,''); });
+}
 function createUpdater(panelDir, stateDir) {
     panelDir = fs.realpathSync(panelDir);
     var repo = fs.realpathSync(path.resolve(panelDir, '../..'));
@@ -92,9 +97,13 @@ function createUpdater(panelDir, stateDir) {
                 var powershell = path.join(process.env.SystemRoot || 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
                 await launchWindows(powershell,['-NoProfile','-ExecutionPolicy','Bypass','-File',worker,'-RepoDir',repo,'-JobFile',jobFile,'-Branch',state.branch]);
             } else {
+                // Look now: Illustrator may already be gone when Terminal starts the worker.
+                var apps = await new Promise(function(resolve) {
+                    cp.execFile('/bin/ps',['-axo','comm='],{timeout:10000,maxBuffer:1024*1024},function(err,out) { resolve(illustratorApps(out || '')); });
+                });
                 var runner = path.join(work,'update.command');
                 fs.copyFileSync(path.join(panelDir,'update-after-close.command'),path.join(work,'worker.sh'));
-                fs.writeFileSync(runner,'#!/bin/bash\nexec /bin/bash ' + [path.join(work,'worker.sh'),repo,jobFile,state.branch].map(quote).join(' ') + '\n',{mode:0o700});
+                fs.writeFileSync(runner,'#!/bin/bash\nexec /bin/bash ' + [path.join(work,'worker.sh'),repo,jobFile,state.branch].concat(apps).map(quote).join(' ') + '\n',{mode:0o700});
                 await launch('/usr/bin/open',['-a','Terminal',runner]);
             }
             return readJob();
@@ -113,4 +122,4 @@ function createUpdater(panelDir, stateDir) {
     // The Windows worker asks Illustrator to quit by itself; elsewhere the panel does.
     return {check:check,schedule:schedule,readJob:readJob,workerQuitsApp:process.platform === 'win32'};
 }
-module.exports = {createUpdater:createUpdater};
+module.exports = {createUpdater:createUpdater,illustratorApps:illustratorApps};

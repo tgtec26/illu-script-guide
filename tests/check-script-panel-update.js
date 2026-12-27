@@ -21,6 +21,11 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
     assert(!matchesProcess('/Applications/Adobe Illustrator 2026/Adobe Illustrator.app/Contents/MacOS/IllustratorDiagnosys.app/Contents/MacOS/IllustratorDiagnosys'));
     assert(!matchesProcess('/Applications/Adobe Illustrator 2026/Adobe Illustrator.app/Contents/MacOS/CEPHtmlEngine/CEPHtmlEngine.app/Contents/MacOS/CEPHtmlEngine'));
     }
+    const {illustratorApps} = require('../tools/script-panel/updater');
+    assert.deepEqual(illustratorApps([
+        '/Applications/Adobe Illustrator (Beta)/Adobe Illustrator.app/Contents/MacOS/Adobe Illustrator',
+        '/Applications/Adobe Illustrator (Beta)/Adobe Illustrator.app/Contents/MacOS/AIRobin.app/Contents/MacOS/AIRobin',
+        '/bin/bash',''].join('\n')), ['/Applications/Adobe Illustrator (Beta)/Adobe Illustrator.app']);
     const panelSource = fs.readFileSync(path.join(__dirname, '../tools/script-panel/main.js'), 'utf8');
     assert(panelSource.includes('host("spQuitForUpdate")'), 'scheduled update must request a normal Illustrator quit');
     const remote = path.join(base,'remote.git'), local = path.join(base,'local with spaces'), peer = path.join(base,'peer');
@@ -74,6 +79,38 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
     git(local,'checkout','main');
     git(local,'remote','set-url','origin',path.join(base,'missing'));
     await assert.rejects(updater.check(local));
+    // Execute the real macOS worker: it must reopen the closed app after success and after a failure,
+    // but not when the app never quit. No real Illustrator is looked at or opened.
+    if (process.platform === 'darwin') {
+        const macRepo = path.join(base,'mac repo'), macRemote = path.join(base,'mac-remote.git');
+        fs.mkdirSync(macRepo); git(macRepo,'init','-b','main'); git(base,'init','--bare',macRemote);
+        const macSetup = path.join(macRepo,'setup-mac.command');
+        fs.writeFileSync(macSetup,'exit 0\n'); commit(macRepo,'seed'); git(macRepo,'add','.');
+        git(macRepo,'-c','user.name=fixture','-c','user.email=fixture@example.test','commit','-m','setup');
+        git(macRepo,'remote','add','origin',macRemote); git(macRepo,'push','-u','origin','main');
+        const opened = path.join(base,'opened.txt'), probe = path.join(base,'open-probe'), macJob = path.join(base,'mac-job.json');
+        // The probe records what was opened and the job state at that moment.
+        fs.writeFileSync(probe,'#!/bin/bash\nprintf "%s|%s\\n" "$1" "$(/usr/bin/plutil -extract state raw "$PROBE_JOB")" >> "$PROBE_OUT"\n',{mode:0o755});
+        const app = '/Applications/Adobe Illustrator (Beta)/Adobe Illustrator.app';
+        assert(workerSource.includes('/usr/bin/open '), 'macOS worker must reopen Illustrator');
+        const runMac = function (expected, apps, running) {
+            const macWorker = path.join(base,'mac-worker.sh');
+            fs.writeFileSync(macWorker, workerSource.replace(/\/usr\/bin\/open /g, '"$PROBE_OPEN" ')
+                .replace(/while \/bin\/ps [^;]+;/, running ? 'while true;' : 'while false;').replace('-lt 120','-lt 2'));
+            fs.rmSync(opened,{force:true});
+            const result = cp.spawnSync('/bin/bash',[macWorker,macRepo,macJob,'main'].concat(apps),
+                {encoding:'utf8',timeout:20000,env:Object.assign({},process.env,{PROBE_OPEN:probe,PROBE_OUT:opened,PROBE_JOB:macJob})});
+            assert.equal(JSON.parse(fs.readFileSync(macJob,'utf8')).state,expected,result.stderr);
+            assert.equal(result.status,expected === 'done' ? 0 : 1,result.stderr);
+            return fs.existsSync(opened) ? fs.readFileSync(opened,'utf8') : '';
+        };
+        assert.equal(runMac('done',[app]),app + '|done\n');
+        assert.equal(runMac('done',[]),'');
+        assert.equal(runMac('failed',[app],true),'');
+        fs.writeFileSync(path.join(macRepo,'seed'),'edited');
+        assert.equal(runMac('failed',[app]),app + '|failed\n');
+        git(macRepo,'checkout','--','seed');
+    }
     // Execute the real Windows worker against a disposable checkout and fake setup.
     if (process.platform === 'win32') {
         const workerRepo = path.join(base,'worker repo'); fs.mkdirSync(workerRepo);
@@ -87,6 +124,7 @@ function commit(dir, name) { fs.writeFileSync(path.join(dir, name), name); git(d
         let source = fs.readFileSync(path.join(__dirname,'../tools/script-panel/update-after-close.ps1'),'utf8');
         // Never wait on or interact with a real Illustrator process in automated tests.
         assert(source.includes('CloseMainWindow()'), 'Windows worker must request a normal Illustrator quit');
+        assert(source.indexOf('$Apps = ') > 0 && source.indexOf('$Apps = ') < source.indexOf('CloseMainWindow()'), 'Windows worker must remember the app before closing it');
         source = source.replace(/-Name Illustrator\b/g,'-Name IlluFixtureNotRunning');
         // Outside comments and messages, nothing may still name the real process.
         assert(!/Illustrator/.test(source.replace(/#.*$/gm,'').replace(/'[^']*'/g,'')), 'test worker must not reach a real Illustrator process');

@@ -13,6 +13,13 @@ function Save-Job($State, $Message) {
     [IO.File]::WriteAllText($TempJob, ($Job | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
     [IO.File]::Replace($TempJob, $JobFile, "$JobFile.bak")
 }
+$Apps = @(Get-Process -Name Illustrator -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch {} } | Where-Object { $_ } | Select-Object -Unique)
+$Closed = $false
+# Call after the final Save-Job: the reopened panel reads the result.
+function Open-ClosedApps {
+    if (-not $Closed) { return }
+    foreach ($App in $Apps) { try { Start-Process -FilePath $App } catch {} }
+}
 try {
     Save-Job 'waiting' 'Illustrator 종료를 기다리고 있습니다. 저장 확인 창을 확인하세요.'
     # Ask for a normal quit from outside, as if the user closed the window. app.quit() called from the panel's
@@ -24,6 +31,7 @@ try {
         Start-Sleep -Seconds 2
         $Waited += 2
     }
+    $Closed = $true
     Save-Job 'running' 'Git 갱신과 설치를 진행하고 있습니다. 권한 확인 창에서 예를 누르세요.'
     $CurrentBranch = & git -C $RepoDir symbolic-ref --quiet --short HEAD
     if ($LASTEXITCODE -ne 0 -or $CurrentBranch -ne $Branch) { throw '브랜치가 변경되었습니다. 패널에서 다시 확인하세요.' }
@@ -34,8 +42,10 @@ try {
     # Load the newly pulled setup, not an old copy already running during pull.
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoDir 'setup-windows.ps1') *>> $Job.log
     if ($LASTEXITCODE -ne 0) { throw "설치에 실패했습니다. 로그: $($Job.log)" }
-    Save-Job 'done' '업데이트 완료. Illustrator를 다시 실행하세요. 액션이 변경되었다면 파일 > 스크립트 > setup을 실행하세요.'
+    Save-Job 'done' '업데이트 완료. 액션이 변경되었다면 파일 > 스크립트 > setup을 실행하세요.'
+    Open-ClosedApps
 } catch {
     Save-Job 'failed' $_.Exception.Message
+    Open-ClosedApps
     exit 1
 }
