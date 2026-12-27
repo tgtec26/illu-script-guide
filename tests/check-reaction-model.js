@@ -41,8 +41,8 @@ function extractVar(name) {
   return source.slice(start, end + 1);
 }
 
-const tables = ["MINUS", "ANGSTROM", "regionCache", "TEXTBOOK_OVERLAP", "TEXTBOOK_H_RADIUS", "ELEMENTS", "SPHERE_COLORS", "SPHERE_GRAYS", "ELEMENT_COLOR_KEYS", "ELEMENT_COLOR_LABELS", "ELEMENT_COLOR_ORDER", "NITRATE", "BRACKET", "MOLECULES", "REACT_PRESETS", "GAS_PRESETS"];
-const functions = ["dia", "atomRadius", "polygonArea", "pointInPolygon", "mergeHoles", "molRegions", "parseEquations", "parseSide", "molLayout", "clusterRows", "arrangeSpecies", "formSubFlags", "sphereTextK", "blockArrowPoints", "hexToRgb", "rgbToHexString", "pickedRgb", "sphereColors", "elementColorControls", "formulaPals"];
+const tables = ["MINUS", "ANGSTROM", "regionCache", "TEXTBOOK_OVERLAP", "TEXTBOOK_H_RADIUS", "ELEMENTS", "SPHERE_COLORS", "SPHERE_GRAYS", "ELEMENT_COLOR_KEYS", "ELEMENT_COLOR_LABELS", "ELEMENT_COLOR_ORDER", "NITRATE", "BRACKET", "MOLECULES", "REACT_PRESETS", "GAS_PRESETS", "MOLECULE_LIST", "MOLECULE_PALS"];
+const functions = ["dia", "atomRadius", "polygonArea", "pointInPolygon", "mergeHoles", "molRegions", "parseEquations", "parseSide", "molLayout", "clusterRows", "arrangeSpecies", "formSubFlags", "sphereTextK", "blockArrowPoints", "hexToRgb", "rgbToHexString", "pickedRgb", "sphereColors", "elementColorControls", "formulaPals", "addPals", "moleculeTitle"];
 const names = tables.concat(functions);
 const lib = new Function(`${tables.map(extractVar).join("\n")}\n${functions.map(extractFunction).join("\n")}\nreturn {${names.join(",")}};`)();
 
@@ -113,6 +113,20 @@ for (const presets of [lib.REACT_PRESETS, lib.GAS_PRESETS]) {
   for (const h of [0, 1, 3, 4]) near(dist("CH4", 2, h), 1.087, 0.01, "CH4 CH");
   near(angle("CH4", 0, 2, 1), 109.47, 0.5, "CH4 angle");
   near(angle("CH4", 3, 2, 4), 109.47, 0.5, "CH4 angle");
+  // 에테인(Herzberg 1966): 탄소 0·1, 수소 2~4는 탄소 0, 5~7은 탄소 1. 엇갈린 형태
+  near(dist("C2H6", 0, 1), 1.536, 0.01, "C2H6 CC");
+  for (const [c, h] of [[0, 2], [0, 3], [0, 4], [1, 5], [1, 6], [1, 7]]) {
+    near(dist("C2H6", c, h), 1.091, 0.01, "C2H6 CH");
+    near(angle("C2H6", 1 - c, c, h), 110.9, 0.5, "C2H6 CCH");
+  }
+  near(dist("C2H6", 2, 5), 3.084, 0.01, "C2H6 staggered (anti H-H)");
+  // 에탄올(Coussan 1998): 탄소 0(CH3)·1(CH2), 산소 2, 수소 3(OH), 4~6(CH3), 7~8(CH2)
+  near(dist("C2H5OH", 0, 1), 1.512, 0.01, "C2H5OH CC");
+  near(dist("C2H5OH", 1, 2), 1.431, 0.01, "C2H5OH CO");
+  near(dist("C2H5OH", 2, 3), 0.971, 0.01, "C2H5OH OH");
+  near(angle("C2H5OH", 0, 1, 2), 107.8, 0.5, "C2H5OH CCO");
+  near(angle("C2H5OH", 1, 2, 3), 105.4, 0.5, "C2H5OH COH");
+  for (const [c, h] of [[0, 4], [0, 5], [0, 6], [1, 7], [1, 8]]) near(dist("C2H5OH", c, h), 1.092, 0.012, "C2H5OH CH");
   near(dist("CO2", 0, 2), 1.162, 0.01, "CO2");
   near(angle("CO2", 0, 2, 1), 180, 0.5, "CO2 linear");
   near(dist("NO2", 0, 2), 1.194, 0.01, "NO2");
@@ -359,6 +373,21 @@ for (const presets of [lib.REACT_PRESETS, lib.GAS_PRESETS]) {
   assert.ok(source.includes("sphereColors(pal, o)") && source.includes("pickedRgb(t.options, el.pal)"), "drawing uses the picked colours");
   assert.ok(/ctl\.color\) \{\s*if \(!\/\^#\[0-9a-f\]\{6\}\$\/\.test\(text\)\) return;/.test(source), "load keeps only #rrggbb");
   assert.ok(source.includes("else if (ctl.color) addColor(panel, ctl);") && source.includes("o.colorMode !== 1 && (used === null || used[ctl.pal] === true)"), "colour rows are wired and follow colour mode/equation");
+}
+
+// 분자 탭: 분자 하나만 그린다. 목록은 분자만(이온 결합 물질·탄소 원자 제외), 색 줄은 목록에 나오는 원소만
+{
+  const all = Object.keys(lib.MOLECULES).filter((f) => !lib.MOLECULES[f].ionic && f !== "C");
+  assert.deepStrictEqual(lib.MOLECULE_LIST.slice().sort(), all.sort(), "every molecule is listed once");
+  assert.strictEqual(lib.moleculeTitle("H2O"), "물 (H₂O)");
+  assert.strictEqual(lib.moleculeTitle("C2H5OH"), "에탄올 (C₂H₅OH)");
+  const pals = {};
+  for (const formula of lib.MOLECULE_LIST) lib.addPals(formula, pals);
+  assert.deepStrictEqual(lib.MOLECULE_PALS.slice().sort(), Object.keys(pals).sort(), "colour rows = elements in the list");
+  assert.deepStrictEqual(lib.elementColorControls(lib.MOLECULE_PALS).slice(1).map((c) => c.key), ["colorH", "colorC", "colorN", "colorO", "colorCl"]);
+  assert.deepStrictEqual(Object.keys(lib.formulaPals("C2H5OH+3O2=2CO2+3H2O")).sort(), ["C", "H", "O"], "ethanol works in equations too");
+  assert.ok(source.includes('runFormHost("화학 반응 모형", [makeReactEngine(), makeGasEngine(), makeMoleculeEngine()], TAB_PREF_KEY);'), "molecule tab is last so saved tab numbers and UI paths stay");
+  assert.ok(source.includes('prefKey: "ObjectReactionModel/molecule"'), "own preference key");
 }
 
 console.log("check-reaction-model: ok");

@@ -13,11 +13,12 @@ try {
 // 화학 반응 모형: 분자를 공간 채움 모형(하이라이트가 있는 구)으로 그린다. 선택 없이 화면 가운데에 그린다.
 // 화학 반응 탭: 반응물 + 반응물 → 생성물을 분자 모형으로 늘어놓고 +·화살표로 잇고 이름을 단다 (이온 반응 포함). 분자 배치를 "상자 (반응 전·후)"로 하면 계수 × 배수만큼 상자에 담고, 화살표는 큰 화살표 또는 화살촉을 고르는 선 화살표다.
 // 기체 반응 탭: 분자를 정육면체 안에 담는다. 계수만큼 칸을 이어 붙이고(모서리는 경사 연결), 표 선·값은 그리지 않는다. 이름표는 고를 수 있다.
-// 두 탭 모두 컬러 / 회색 음영으로 바꿀 수 있고, 컬러 모드의 원소별 구 색은 색 패널의 #rrggbb 입력칸으로 고른다(웹은 색상 피커 단추).
+// 분자 탭: 목록에서 고른 분자 하나만 그린다 (이름표·원소 기호를 고를 수 있다).
+// 세 탭 모두 컬러 / 회색 음영으로 바꿀 수 있고, 컬러 모드의 원소별 구 색은 색 패널의 #rrggbb 입력칸으로 고른다(웹은 색상 피커 단추).
 // 공간 채움 모형: 구 반지름 = 반데르발스 반지름(Bondi: H 1.20, C 1.70, N 1.55, O 1.52, Cl 1.75 Å), 구 중심 간격 = 실제 결합 길이·각도(NIST CCCBDB)라
 // 결합한 원자의 구는 서로 많이 겹친다. 이온 결합은 이온 반지름(Shannon: Na+ 1.02, Cl- 1.81, Ag+ 1.15 Å)으로 맞닿게 그린다.
 // 반응식은 "2H2+O2=2H2O"처럼 적는다. 화살표는 =, >, ->, → 모두 되고, ;로 이으면 반응 여러 개(기체 반응 탭은 세로로 쌓음).
-// 쓸 수 있는 물질: H2 O2 N2 Cl2 H2O H2O2 NH3 HCl CH4 CO2 CO NO NO2 C NaCl AgCl AgNO3 NaNO3
+// 쓸 수 있는 물질: H2 O2 N2 Cl2 H2O H2O2 NH3 HCl CH4 C2H6 C2H5OH CO2 CO NO NO2 C NaCl AgCl AgNO3 NaNO3
 
 (function() {
     if (app.documents.length === 0) { alert("문서를 열어주세요."); return; }
@@ -96,6 +97,9 @@ try {
         NH3: {name: "암모니아", ref: [2, 0], atoms: [["H", -0.812, 0.198, -0.425], ["H", 0.812, 0.198, -0.425], ["N", 0, 0.345, 0.161], ["H", 0, -0.396, 0.85]]},
         HCl: {name: "염화 수소", ref: [0, 1], atoms: [["H", -1.198, 0, 0.436], ["Cl", 0, 0, 0]]},
         CH4: {name: "메테인", ref: [2, 0], atoms: [["H", -0.888, -0.483, -0.401], ["H", 0.888, -0.483, -0.401], ["C", 0, 0, 0], ["H", 0, 1.05, -0.281], ["H", 0, -0.085, 1.084]]},
+        // 에테인: 엇갈린 형태(Herzberg 1966), 탄소 둘 뒤에 수소 셋씩. 에탄올: 트랜스형(Coussan 1998), CH3 – CH2 – OH가 왼쪽에서 오른쪽
+        C2H6: {name: "에테인", ref: [0, 1], atoms: [["C", -0.696, 0, -0.325], ["C", 0.696, 0, 0.325], ["H", -0.902, -0.958, -0.805], ["H", -0.772, 0.781, -1.083], ["H", -1.473, 0.177, 0.421], ["H", 0.902, 0.958, 0.805], ["H", 0.772, -0.781, 1.083], ["H", 1.473, -0.177, -0.421]]},
+        C2H5OH: {name: "에탄올", ref: [0, 1], atoms: [["C", -1.116, -0.475, 0.293], ["C", 0, 0.534, 0.143], ["O", 1.115, -0.134, -0.456], ["H", 1.808, 0.542, -0.536], ["H", -1.972, 0.037, 0.753], ["H", -1.354, -0.858, -0.697], ["H", -0.748, -1.29, 0.913], ["H", -0.281, 1.358, -0.505], ["H", 0.324, 0.928, 1.102]]},
         CO2: {name: "이산화 탄소", ref: [0, 2], atoms: [["O", -1.162, 0, 0], ["O", 1.162, 0, 0], ["C", 0, 0, 0]]},
         CO: {name: "일산화 탄소", ref: [0, 1], atoms: [["C", -0.564, 0, 0], ["O", 0.564, 0, 0]]},
         NO: {name: "일산화 질소", ref: [0, 1], atoms: [["N", -0.576, 0, 0], ["O", 0.576, 0, 0]]},
@@ -107,6 +111,10 @@ try {
         AgNO3: {name: "질산 은", ionic: true, bracket: BRACKET, atoms: NITRATE.concat([["Ag+", -4.39, 0, 0]])},
         NaNO3: {name: "질산 나트륨", ionic: true, bracket: BRACKET, atoms: NITRATE.concat([["Na+", -4.26, 0, 0]])}
     };
+    // 분자 탭의 목록. 저장값이 번호라 새 분자는 끝에 더한다. 이온 결합 물질과 탄소 원자는 분자가 아니라 넣지 않는다
+    var MOLECULE_LIST = ["H2", "O2", "N2", "Cl2", "H2O", "H2O2", "NH3", "HCl", "CH4", "C2H6", "C2H5OH", "CO2", "CO", "NO", "NO2"];
+    // 위 목록에 나오는 원소의 색 이름 (분자 탭의 색 입력줄)
+    var MOLECULE_PALS = ["H", "C", "N", "O", "Cl"];
     // 반응 목록: eq는 입력창에 들어가는 반응식, 마지막은 직접 입력
     var REACT_PRESETS = [
         {title: "과산화 수소 분해 (2H₂O₂ → 2H₂O + O₂)", eq: "2H2O2=2H2O+O2"},
@@ -153,7 +161,7 @@ try {
         4: [[-0.22, 0.2], [0.22, 0.2], [-0.22, -0.2], [0.22, -0.2]]
     };
 
-    runFormHost("화학 반응 모형", [makeReactEngine(), makeGasEngine()], TAB_PREF_KEY);
+    runFormHost("화학 반응 모형", [makeReactEngine(), makeGasEngine(), makeMoleculeEngine()], TAB_PREF_KEY);
 
     // ==== 화학 반응 탭 ====
     function makeReactEngine() {
@@ -427,6 +435,49 @@ try {
             }
             t.cubeFront(x0, y0, n * cell, cell, dx, dy, n);
         }
+    }
+
+    // ==== 분자 탭 ====
+    function makeMoleculeEngine() {
+        var titles = [];
+        for (var i = 0; i < MOLECULE_LIST.length; i++) titles.push(moleculeTitle(MOLECULE_LIST[i]));
+        return makeFormEngine({
+            label: "분자", name: "SpaceFillingMolecule", prefKey: "ObjectReactionModel/molecule",
+            pals: function(o) { return addPals(MOLECULE_LIST[o.molecule], {}); },
+            controls: [
+                {panel: "분자"},
+                {key: "molecule", label: "분자", items: titles, value: 4},
+                {key: "proportion", label: "원자 비율", items: ["교재 비율", "실제(반데르발스)"], value: 0},
+                {key: "size", label: "원자 크기", unit: "mm", min: 2, max: 15, step: 0.5, value: 7},
+                {key: "tilt", label: "기울임", unit: "°", min: -180, max: 180, step: 5, value: 0},
+                {panel: "표시"},
+                {key: "label", label: "이름표", items: ["이름", "화학식", "이름(화학식)", "없음"], value: 0},
+                {key: "labelPos", label: "이름표 위치", items: ["아래", "위"], value: 0},
+                {key: "symbols", check: "원소 기호", value: false},
+                {key: "font", label: "글자 크기", unit: "pt", min: 5, max: 20, step: 0.5, value: 8},
+                {key: "labelGap", label: "이름표 간격", unit: "mm", min: 0, max: 10, step: 0.5, value: 2.5},
+                {key: "colorMode", label: "색상", items: ["컬러", "회색 음영"], value: 0}
+            ].concat(elementColorControls(MOLECULE_PALS)),
+            version: "v1",
+            draw: drawMolecule
+        });
+    }
+
+    function drawMolecule(t, o) {
+        t.setMode(o.colorMode);
+        var F = o.font, unit = o.size * t.mm, formula = MOLECULE_LIST[o.molecule];
+        var lay = molLayout(formula, o.tilt, o.proportion === 0), half = lay.h * unit / 2;
+        paintMolecule(t, lay, 0, 0, unit, o.symbols, F);
+        if (o.label < 3) {
+            // 위쪽이면 아래 첨자가 분자 쪽으로 내려오는 만큼(0.25 F) 더 띄운다 (화학 반응 탭과 같다)
+            var baseline = o.labelPos === 1 ? half + o.labelGap * t.mm + F * 0.25 : -half - o.labelGap * t.mm - F * 0.72;
+            t.text(molLabel(o.label, formula, 1, false), 0, baseline, F, "center", 100, {sub: true});
+        }
+    }
+
+    // 목록에 보이는 이름: "에탄올 (C₂H₅OH)"
+    function moleculeTitle(formula) {
+        return MOLECULES[formula].name + " (" + formula.replace(/[0-9]/g, function(d) { return String.fromCharCode(0x2080 + Number(d)); }) + ")";
     }
 
     // ==== 분자 ====
@@ -757,14 +808,21 @@ try {
         return [high, rgb, edge];
     }
 
-    // 원소 색 입력줄: 색 패널 하나와 원소마다 한 줄. 처음 값은 원래 본색
-    function elementColorControls() {
-        var list = [{panel: "색", fold: true}];
-        for (var i = 0; i < ELEMENT_COLOR_ORDER.length; i++) {
-            var pal = ELEMENT_COLOR_ORDER[i];
+    // 원소 색 입력줄: 색 패널 하나와 원소마다 한 줄(pals가 없으면 모든 원소). 처음 값은 원래 본색
+    function elementColorControls(pals) {
+        var list = [{panel: "색", fold: true}], order = pals || ELEMENT_COLOR_ORDER;
+        for (var i = 0; i < order.length; i++) {
+            var pal = order[i];
             list.push({key: ELEMENT_COLOR_KEYS[pal], label: ELEMENT_COLOR_LABELS[pal], color: true, pal: pal, value: rgbToHexString(SPHERE_COLORS[pal][1])});
         }
         return list;
+    }
+
+    // 물질 하나에 나오는 원소의 색 이름을 pals에 더한다
+    function addPals(formula, pals) {
+        var atoms = MOLECULES[formula].atoms;
+        for (var a = 0; a < atoms.length; a++) pals[ELEMENTS[atoms[a][0]].pal] = true;
+        return pals;
     }
 
     // 반응식에 나오는 원소의 색 이름 {H: true, ...}. 반응식을 읽지 못하면 null
@@ -775,10 +833,7 @@ try {
         for (var r = 0; r < parsed.length; r++) {
             var sides = [parsed[r].left, parsed[r].right];
             for (var s = 0; s < 2; s++) {
-                for (var j = 0; j < sides[s].length; j++) {
-                    var atoms = MOLECULES[sides[s][j][1]].atoms;
-                    for (var a = 0; a < atoms.length; a++) pals[ELEMENTS[atoms[a][0]].pal] = true;
-                }
+                for (var j = 0; j < sides[s].length; j++) addPals(sides[s][j][1], pals);
             }
         }
         return pals;
@@ -959,7 +1014,7 @@ try {
     }
 
     // ==== 폼 탭 공용 부품 ====
-    // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o), presets(선택, 반응 목록)
+    // spec: label(탭 이름), name(그룹 이름), prefKey, controls[], draw(tools, o), presets(선택, 반응 목록), pals(선택, 옵션 → 그림에 나오는 원소 색 이름)
     // 컨트롤: {panel: "제목"} 새 패널 / {key, label, unit, min, max, step, value} 숫자 행 /
     //         {key, check: "라벨", value: true} 체크(이어진 것은 한 행에 셋까지) / {key, label, items: [...], value} 드롭다운 /
     //         {key, label, text: true, value: "글"} 글 입력
@@ -1183,7 +1238,7 @@ try {
 
         // 원소 색 입력칸은 컬러 모드에서 반응식에 나오는 원소만 켠다 (회색 음영은 원소마다 정해진 K 음영)
         function syncColorRows() {
-            var used = typeof o.formula === "string" ? formulaPals(o.formula) : null;
+            var used = spec.pals ? spec.pals(o) : formulaPals(o.formula);
             for (var c = 0; c < controls.length; c++) {
                 var ctl = controls[c];
                 if (!ctl.color || !ui[ctl.key]) continue;

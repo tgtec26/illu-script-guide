@@ -10034,6 +10034,85 @@
         }
       }
     },
+    "molecule-filling-model": {
+      "schemaVersion": 1,
+      "toolId": "molecule-filling-model",
+      "geometry": {
+        "lengthUnit": "mm",
+        "strokeUnit": "pt",
+        "yAxis": "up"
+      },
+      "properties": {
+        "colorC": {
+          "type": "string",
+          "default": "#424a4e"
+        },
+        "colorCl": {
+          "type": "string",
+          "default": "#5cbc48"
+        },
+        "colorH": {
+          "type": "string",
+          "default": "#e4e4e4"
+        },
+        "colorMode": {
+          "type": "number",
+          "default": 0
+        },
+        "colorN": {
+          "type": "string",
+          "default": "#3e98da"
+        },
+        "colorO": {
+          "type": "string",
+          "default": "#ff3e20"
+        },
+        "font": {
+          "type": "number",
+          "default": 8,
+          "minimum": 5,
+          "maximum": 20
+        },
+        "label": {
+          "type": "number",
+          "default": 0
+        },
+        "labelGap": {
+          "type": "number",
+          "default": 2.5,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "labelPos": {
+          "type": "number",
+          "default": 0
+        },
+        "molecule": {
+          "type": "string",
+          "default": "H2O"
+        },
+        "proportion": {
+          "type": "number",
+          "default": 0
+        },
+        "size": {
+          "type": "number",
+          "default": 7,
+          "minimum": 2,
+          "maximum": 15
+        },
+        "symbols": {
+          "type": "boolean",
+          "default": false
+        },
+        "tilt": {
+          "type": "number",
+          "default": 0,
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
     "molecule-model": {
       "schemaVersion": 1,
       "toolId": "molecule-model",
