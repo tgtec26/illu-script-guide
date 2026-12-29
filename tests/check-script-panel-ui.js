@@ -66,6 +66,17 @@ async function panel(check, schedule, job, storage) {
     assert(blocked.updateText.textContent.includes('로컬 수정'));
     blocked.runTimers(); assert.equal(blocked.updates.hidden, false, 'Errors remain visible');
 
+    // A finished update is old news once the remote has moved on; next to a new problem it reads as "blocked, update done".
+    for (const kind of ['dirty', 'diverged', 'behind']) {
+        const state = {kind, behind:1, dirty:kind === 'dirty', canUpdate:false};
+        const stale = await panel(async () => state, async () => {}, {state:'done', message:'업데이트 완료', log:'old.log'});
+        stale.updateNow.onclick(); await settle();
+        assert(!stale.updateText.textContent.includes('업데이트 완료'), kind + ': earlier success must not be shown');
+        assert(!stale.updateNow.title.includes('old.log'), kind + ': earlier log must not be shown');
+        const broken = await panel(async () => state, async () => {}, {state:'failed', message:'Git 갱신에 실패했습니다', log:'old.log'});
+        assert(broken.updateNow.title.includes('Git 갱신에 실패했습니다'), kind + ': earlier failure stays visible');
+    }
+
     const ready = await panel(async () => ({kind:'behind', behind:1, dirty:false, canUpdate:true}),
         async () => ({state:'waiting', message:'작업을 저장하고 Illustrator를 종료하면 업데이트합니다.'}));
     ready.updateNow.onclick();

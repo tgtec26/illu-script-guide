@@ -370,7 +370,7 @@
             var last = updater.readJob();
             var retry = last && last.state === "failed" && (state.kind === "current" || state.kind === "ahead") && !state.dirty;
             if (retry) updateReady = true;
-            if (last && (last.state === "done" || last.state === "failed")) {
+            if (last && (last.state === "failed" || last.state === "done" && !state.behind)) {
                 detail = last.message + (last.log ? "\n업데이트 로그: " + last.log : "");
             }
             updateMessage(retry ? "설치 재시도" : messages[state.kind], detail,
