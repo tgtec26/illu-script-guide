@@ -28,6 +28,11 @@ function extractArray(name) {
   return new Function(`${source.slice(start, end + 2)} return ${name};`)();
 }
 
+// applyTextFonts는 runPlace 밖에 있으므로 글꼴 변수도 밖(최상위)에 있어야 한다. 안에 두면 이름을 그릴 때 멈춘다
+for (const name of ["korFont", "engFont", "batangFont", "ENG_BASELINE_PT"]) {
+  assert.match(source, new RegExp(`^    var ${name} = `, "m"), `${name} must be visible to applyTextFonts`);
+}
+
 const WEBS = extractArray("WEBS");
 const FEEDS = extractArray("FEEDS");
 const names = ["trophicLevels", "arrowPoints", "rayExit"];

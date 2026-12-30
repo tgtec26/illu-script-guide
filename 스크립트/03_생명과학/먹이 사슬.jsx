@@ -91,6 +91,12 @@ try {
     var BEND_RANGE = [0, 45];
     var K_RANGE = [10, 100];
 
+    // applyTextFonts가 runPlace 밖에 있어 글꼴도 여기에 둔다
+    var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
+    var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
+    var batangFont = findOptionalFont("Batang");
+    var ENG_BASELINE_PT = 0.5;
+
     var doc = app.activeDocument;
     var found = collectOrganisms(doc.selection);
     if (found.length >= 2) {
@@ -118,10 +124,6 @@ try {
 
         var layer = findEditableLayer();
         var viewCenter = (typeof getScriptStartCenter === "function" ? getScriptStartCenter(doc) : doc.activeView.centerPoint);
-        var korFont = findTextFont([KOR_FONT_NAME, ENG_FONT_NAME]);
-        var engFont = findTextFont([ENG_FONT_NAME, KOR_FONT_NAME]);
-        var batangFont = findOptionalFont("Batang");
-        var ENG_BASELINE_PT = 0.5;
         var cache = {};          // 이름 → 불러온 그림 (숨긴 캐시 그룹 안)
         var cacheGroup = null;
         var previewGroup = null;
