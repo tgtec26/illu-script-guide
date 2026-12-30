@@ -41,6 +41,13 @@ try {
     var PREF_PREFIX = "PolymerMaker_";
     // 처음 값: R 버튼이 되돌아가는 값이자 저장값이 없을 때 쓰는 값
     var DEFAULTS = {width: 6, rectH: 4, rectR: 0.7, gap: 1, shapeStroke: 1, connStroke: 1, innerK: 0, offsetX: 0, offsetY: 0};
+    function readOption(key) {
+        try { return app.preferences.getStringPreference(PREF_PREFIX + key); }
+        catch (e) { return ""; }
+    }
+    function writeOption(key, value) {
+        try { app.preferences.setStringPreference(PREF_PREFIX + key, value); } catch (e) {}
+    }
     function restoreAminoMode() {
         try {
             var value = app.preferences.getStringPreference("PolymerMaker/AminoSettings");
@@ -49,33 +56,33 @@ try {
         return "residue";
     }
     var savedAminoMode = restoreAminoMode();
-    var savedShape = app.preferences.getStringPreference(PREF_PREFIX + "Shape") || "circle";
-    var savedWidth = app.preferences.getStringPreference(PREF_PREFIX + "Width") || String(DEFAULTS.width);
-    var savedGap = app.preferences.getStringPreference(PREF_PREFIX + "Gap") || String(DEFAULTS.gap);
-    var savedShapeStroke = app.preferences.getStringPreference(PREF_PREFIX + "ShapeStroke") || String(DEFAULTS.shapeStroke);
-    var savedConnStroke = app.preferences.getStringPreference(PREF_PREFIX + "ConnStroke") || String(DEFAULTS.connStroke);
-    var savedInnerK = app.preferences.getStringPreference(PREF_PREFIX + "InnerK") || String(DEFAULTS.innerK);
+    var savedShape = readOption("Shape") || "circle";
+    var savedWidth = readOption("Width") || String(DEFAULTS.width);
+    var savedGap = readOption("Gap") || String(DEFAULTS.gap);
+    var savedShapeStroke = readOption("ShapeStroke") || String(DEFAULTS.shapeStroke);
+    var savedConnStroke = readOption("ConnStroke") || String(DEFAULTS.connStroke);
+    var savedInnerK = readOption("InnerK") || String(DEFAULTS.innerK);
     // 헥사 코드는 특수한 경우에만 쓰므로 기본은 빈 값(= K값 사용)
-    var savedHexColor = app.preferences.getStringPreference(PREF_PREFIX + "InnerHex") || "";
-    var savedShade = app.preferences.getStringPreference(PREF_PREFIX + "Shade") === "true";
+    var savedHexColor = readOption("InnerHex") || "";
+    var savedShade = readOption("Shade") === "true";
     // 둥근 사각형 높이·모서리 둥글기: 저장값이 없는 옛 사용자는 예전 모양(너비의 2/3, 너비의 0.11배) 그대로 시작한다
-    var legacyRectWidth = parseFloat(app.preferences.getStringPreference(PREF_PREFIX + "Width"));
-    var savedRectH = app.preferences.getStringPreference(PREF_PREFIX + "RectH") ||
+    var legacyRectWidth = parseFloat(readOption("Width"));
+    var savedRectH = readOption("RectH") ||
         (isNaN(legacyRectWidth) ? String(DEFAULTS.rectH) : formatValue(legacyRectWidth * 2 / 3));
-    var savedRectR = app.preferences.getStringPreference(PREF_PREFIX + "RectR") ||
+    var savedRectR = readOption("RectR") ||
         (isNaN(legacyRectWidth) ? String(DEFAULTS.rectR) : formatValue(legacyRectWidth * 0.11));
 
     var MM = 2.834645; // mm to points conversion
     var SAMPLES = 2000;
-    var savedOffsetX = app.preferences.getStringPreference(PREF_PREFIX + "OffsetX") || String(DEFAULTS.offsetX);
-    var savedOffsetY = app.preferences.getStringPreference(PREF_PREFIX + "OffsetY") || String(DEFAULTS.offsetY);
+    var savedOffsetX = readOption("OffsetX") || String(DEFAULTS.offsetX);
+    var savedOffsetY = readOption("OffsetY") || String(DEFAULTS.offsetY);
 
     var POSITION_LIMIT_MM = 100;
     var OFFSET_STEP_MM = 0.1;
     var offsetXmm = restoreOffset(savedOffsetX);
     var offsetYmm = restoreOffset(savedOffsetY);
     var previewEnabled = true;
-    var previewGroups = [];
+    var preview = null;
     var previewAminoPalette;
     var pathMetrics = [];      // 패스는 변하지 않으므로 길이 계산은 한 번만 하고 재사용
     var originalHidden = [];
@@ -218,7 +225,7 @@ try {
         var label = group.add("statictext", undefined, labelText);
         label.preferredSize.width = labelWidth;
         var initial = parseFloat(initialValue);
-        if (isNaN(initial)) initial = minimum;
+        if (!isFinite(initial) || initial < minimum || initial > maximum) initial = defaultValue;
         var field = {group: group, step: step, minimum: minimum, maximum: maximum, syncing: false};
         initial = clampField(field, initial);
         var input = group.add("edittext", undefined, formatValue(initial));
@@ -276,7 +283,8 @@ try {
             if (isX) offsetXmm = value;
             else offsetYmm = value;
             if (delta === 0) return;
-            moveGroups(previewGroups, isX ? delta : 0, isX ? 0 : delta);
+            if (!preview) return;
+            moveGroups(preview.groups, isX ? delta : 0, isX ? 0 : delta);
             app.redraw();
         };
     }
@@ -437,11 +445,11 @@ try {
     function getHexFill(hex) {
         hex = hex.replace(/^#/, '');
         if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
-        if (hex.length !== 6) hex = "FFFFFF"; // 형식이 맞지 않으면 기본 흰색
+        if (!/^[0-9a-f]{6}$/i.test(hex)) hex = "FFFFFF"; // 형식이 맞지 않으면 기본 흰색
         var c = new RGBColor();
-        c.red = parseInt(hex.substring(0, 2), 16) || 255;
-        c.green = parseInt(hex.substring(2, 4), 16) || 255;
-        c.blue = parseInt(hex.substring(4, 6), 16) || 255;
+        c.red = parseInt(hex.substring(0, 2), 16);
+        c.green = parseInt(hex.substring(2, 4), 16);
+        c.blue = parseInt(hex.substring(4, 6), 16);
         return c;
     }
 
@@ -715,25 +723,25 @@ try {
     }
 
     function saveOptions(options) {
-        app.preferences.setStringPreference(PREF_PREFIX + "Shape", options.shapeType);
+        writeOption("Shape", options.shapeType);
         if (options.shapeType === "amino") {
             try { app.preferences.setStringPreference("PolymerMaker/AminoSettings", "v1|" + options.aminoMode); }
             catch (preferenceError) {}
         }
-        app.preferences.setStringPreference(PREF_PREFIX + "Width", inW.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "RectH", inRH.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "RectR", inRR.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "Gap", inG.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "ShapeStroke", inSW.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "ConnStroke", inCSW.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "InnerK", fieldK.input.text);
-        app.preferences.setStringPreference(PREF_PREFIX + "InnerHex", options.hexCode);
-        app.preferences.setStringPreference(PREF_PREFIX + "Shade", options.useShading ? "true" : "false");
+        writeOption("Width", inW.text);
+        writeOption("RectH", inRH.text);
+        writeOption("RectR", inRR.text);
+        writeOption("Gap", inG.text);
+        writeOption("ShapeStroke", inSW.text);
+        writeOption("ConnStroke", inCSW.text);
+        writeOption("InnerK", fieldK.input.text);
+        writeOption("InnerHex", options.hexCode);
+        writeOption("Shade", options.useShading ? "true" : "false");
     }
 
     function saveOffset() {
-        app.preferences.setStringPreference(PREF_PREFIX + "OffsetX", String(offsetXmm));
-        app.preferences.setStringPreference(PREF_PREFIX + "OffsetY", String(offsetYmm));
+        writeOption("OffsetX", String(offsetXmm));
+        writeOption("OffsetY", String(offsetYmm));
     }
 
     // 연결선이 도형 외곽에 닿는 거리(중심 기준).
@@ -757,15 +765,24 @@ try {
         return radius;
     }
 
+    // 패스 좌표를 한 번만 읽어 샘플 2,000개와 이후 미리보기가 함께 쓴다.
     function getPathMetrics(index) {
         if (!pathMetrics[index]) {
-            pathMetrics[index] = buildCumLen(selectedPaths[index], SAMPLES);
+            var source = selectedPaths[index], points = source.pathPoints, count = points.length;
+            var path = {closed: source.closed, pathPoints: []};
+            for (var i = 0; i < count; i++) {
+                var point = points[i];
+                path.pathPoints.push({anchor: point.anchor, leftDirection: point.leftDirection, rightDirection: point.rightDirection});
+            }
+            var metrics = buildCumLen(path, SAMPLES);
+            metrics.path = path;
+            pathMetrics[index] = metrics;
         }
         return pathMetrics[index];
     }
 
-    // 중합체를 그려서 만든 그룹들을 돌려준다. 원본 패스는 건드리지 않는다.
-    function buildPolymers(options) {
+    // 그룹 생성 직후 기록해 그리기에 실패한 경우에도 부분 결과를 지울 수 있게 한다.
+    function buildPolymers(options, result) {
         var SHAPE_W  = options.width * MM;
         var CONN_LEN = options.gap * MM;
         var isAmino = options.shapeType === "amino";
@@ -788,26 +805,16 @@ try {
         if (isAmino && !previewAminoPalette) previewAminoPalette = aminoPalette(doc, makeGray);
         var aminoColors = previewAminoPalette;
 
-        var groups = [];
-        var skippedCount = 0;
         var shadeIndex = 0;
-
         for (var p = 0; p < selectedPaths.length; p++) {
-            var path = selectedPaths[p];
+            var metrics = getPathMetrics(p);
+            var path = metrics.path, cum = metrics.cum, total = metrics.total;
+            var n = Math.floor((total - unitSpan + CONN_LEN) / UNIT) + 1;
+            if (total < unitSpan || n < 1) continue;
 
             var polymerGroup = layer.groupItems.add();
+            result.groups.push(polymerGroup);
             polymerGroup.name = options.shapeType + " 중합체";
-
-            var metrics = getPathMetrics(p);
-            var cum     = metrics.cum;
-            var total   = metrics.total;
-
-            var n = Math.floor((total - unitSpan + CONN_LEN) / UNIT) + 1;
-            if (n < 1) {
-                polymerGroup.remove();
-                skippedCount++;
-                continue;
-            }
 
             for (var i = 0; i < n; i++) {
                 var centerLen = FIRST_OFFSET + UNIT * i;
@@ -871,41 +878,60 @@ try {
                 }
             }
 
-            groups.push(polymerGroup);
+            result.converted.push(p);
         }
+    }
 
-        return {groups: groups, skipped: skippedCount};
+    function clearPreview() {
+        if (!preview) return;
+        for (var i = preview.groups.length - 1; i >= 0; i--) {
+            try { preview.groups[i].remove(); } catch (e) {}
+        }
+        preview = null;
+    }
+
+    // 짧아서 건너뛴 패스는 미리보기에서도 그대로 보여주고 확인해도 지우지 않는다.
+    function showOriginal(index) {
+        try {
+            selectedPaths[index].hidden = originalHidden[index];
+            if (!originalHidden[index]) selectedPaths[index].selected = true;
+        } catch (e) {}
+    }
+
+    function drawPreview(options) {
+        clearPreview();
+        if (options) {
+            preview = {groups: [], converted: [], options: options};
+            buildPolymers(options, preview);
+            moveGroups(preview.groups, offsetXmm * MM, offsetYmm * MM);
+        }
+        var next = 0;
+        for (var i = 0; i < selectedPaths.length; i++) {
+            if (preview && preview.converted[next] === i) {
+                selectedPaths[i].hidden = true;
+                next++;
+            } else showOriginal(i);
+        }
     }
 
     function updatePreview() {
-        clearPreview();
-        if (!previewEnabled) {
-            app.redraw();
-            return;
-        }
-
-        var options = readOptions(false);
-        if (options !== null) {
-            previewGroups = buildPolymers(options).groups;
-            moveGroups(previewGroups, offsetXmm * MM, offsetYmm * MM);
+        if (!previewEnabled && !preview) return;
+        try {
+            drawPreview(previewEnabled ? readOptions(false) : null);
+        } catch (e) {
+            drawPreview(null);
+            alert("중합체를 그리지 못했습니다. 패스와 레이어 상태를 확인하세요.\n" + e);
         }
         app.redraw();
     }
 
-    function clearPreview() {
-        for (var i = previewGroups.length - 1; i >= 0; i--) {
-            try { previewGroups[i].remove(); } catch (e) {}
+    // 위치는 이미 translate로 반영된다. 입력 확정으로 값이 달라졌을 때만 다시 그린다.
+    function matchesPreview(options) {
+        if (!preview) return false;
+        for (var key in options) {
+            if (options.hasOwnProperty(key) && preview.options[key] !== options[key]) return false;
         }
-        previewGroups = [];
-    }
-
-    function restoreOriginals() {
-        for (var i = 0; i < selectedPaths.length; i++) {
-            try {
-                selectedPaths[i].hidden = originalHidden[i];
-                selectedPaths[i].selected = true;
-            } catch (e) {}
-        }
+        return true;
     }
 
     var confirmedOptions = null;
@@ -915,35 +941,31 @@ try {
         win.close(1);
     };
 
-    // 미리보기 동안에는 원본 패스를 숨겨서 최종 결과와 같은 화면을 보여준다
-    for (var h = 0; h < selectedPaths.length; h++) {
-        originalHidden.push(selectedPaths[h].hidden);
-        try { selectedPaths[h].hidden = true; } catch (e) {}
-    }
-    doc.selection = null;
-    updatePreview();
-
-    if (typeof bindTabOrder === "function") bindTabOrder(win);
-    var result = win.show();
-    clearPreview();
-
-    if (result === 1 && confirmedOptions !== null) {
-        saveOptions(confirmedOptions);
-        saveOffset();
-        var built = buildPolymers(confirmedOptions);
-        moveGroups(built.groups, offsetXmm * MM, offsetYmm * MM);
-        for (var r = 0; r < selectedPaths.length; r++) {
-            try { selectedPaths[r].remove(); } catch (e) {}
+    for (var h = 0; h < selectedPaths.length; h++) originalHidden.push(selectedPaths[h].hidden);
+    var accepted = false;
+    try {
+        updatePreview();
+        if (typeof bindTabOrder === "function") bindTabOrder(win);
+        var result = win.show();
+        if (result === 1 && confirmedOptions !== null) {
+            if (!matchesPreview(confirmedOptions)) drawPreview(confirmedOptions);
+            var skipped = selectedPaths.length - preview.converted.length;
+            accepted = true;
+            for (var r = 0; r < preview.converted.length; r++) {
+                var index = preview.converted[r];
+                try { selectedPaths[index].remove(); }
+                catch (removeError) { showOriginal(index); }
+            }
+            saveOptions(confirmedOptions);
+            saveOffset();
+            if (skipped) alert("길이가 짧은 패스 " + skipped + "개는 원본을 남겼습니다.");
         }
-        if (built.skipped > 0) {
-            alert(built.skipped + "개의 패스는 길이가 너무 짧아 중합체를 생성하지 못했습니다.");
+    } finally {
+        if (!accepted) drawPreview(null);
+        if (previewAminoPalette && previewAminoPalette.created &&
+            (!accepted || confirmedOptions.shapeType !== "amino" || !preview.groups.length)) {
+            previewAminoPalette.gradient.remove();
         }
-    } else {
-        restoreOriginals();
+        app.redraw();
     }
-    if (previewAminoPalette && previewAminoPalette.created &&
-        (result !== 1 || confirmedOptions.shapeType !== "amino")) {
-        previewAminoPalette.gradient.remove();
-    }
-    app.redraw();
 }());
