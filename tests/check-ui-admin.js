@@ -10,6 +10,7 @@ function request(handler, url, options = {}) {
   return new Promise((resolve, reject) => {
     const req = Readable.from(options.body ? [Buffer.from(options.body)] : []);
     req.url = url; req.method = options.method || 'GET';
+    req.headers = { host: '127.0.0.1:5200', ...options.headers };
     const res = { statusCode: 200, setHeader() {}, writeHead(code) { this.statusCode = code; }, end(body = '') { resolve({ status: this.statusCode, json: async () => JSON.parse(body), text: async () => body }); } };
     Promise.resolve(handler(req, res)).catch(reject);
   });
@@ -36,6 +37,13 @@ test('save and reset write locally; only confirmed POST publishes', async () => 
     assert.equal((await (await fetch(url + '/api/status')).json()).diff, 'preview');
     assert.equal((await post('/api/publish', { confirm: 'publish' })).status, 200);
     assert.equal(calls, 1);
+    const publish = { method: 'POST', body: JSON.stringify({ confirm: 'publish' }) };
+    assert.equal((await fetch('/api/publish', { ...publish, headers: { origin: 'https://example.com' } })).status, 403, '다른 사이트의 게시 요청은 막는다');
+    assert.equal((await fetch('/api', { method: 'POST', body: JSON.stringify({ dialog: 'test', rows: [] }), headers: { origin: 'null' } })).status, 403);
+    assert.equal((await fetch('/api', { headers: { host: 'example.com:5200' } })).status, 403, '다른 이름으로 돌려 붙은 요청도 막는다');
+    assert.equal(calls, 1);
+    assert.equal((await fetch('/api/publish', { ...publish, headers: { origin: 'http://127.0.0.1:5200' } })).status, 200);
+    assert.equal(calls, 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

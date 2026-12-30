@@ -240,8 +240,15 @@ const statusAction = options.status || (async () => {
   const diff = await git(["diff", "HEAD", "--", rel]);
   return { ok: status.ok && diff.ok, status: status.out, diff: diff.out, validation: "자동 검증 미실행", message: status.err || diff.err };
 });
+// 다른 웹 페이지가 이 서버로 저장·게시(커밋·푸시) 요청을 보내지 못하게, 이 서버의 화면에서 온 요청만 받는다
+function fromThisPage(req) {
+  const host = req.headers.host || "";
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return false;
+  return !req.headers.origin || req.headers.origin === "http://" + host;
+}
 return function handler(req, res) {
   try {
+    if (!fromThisPage(req)) { res.writeHead(403); return res.end(JSON.stringify({ message: "이 서버의 화면에서만 사용할 수 있습니다." })); }
     if (req.method === "GET" && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(PAGE);
     } else if (req.method === "GET" && req.url === "/api/status") {
