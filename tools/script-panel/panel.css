@@ -1,0 +1,102 @@
+:root {
+    --bg: #292a2c; --fg: #f2f3f5; --dim: #b6bbc3; --line: #45484d; --hover: #3b3e44;
+    --input: #202124; --edge: #81868e; --accent: #89bdff; --folder: #93bef2;
+    --file: #91c7a4; --star: #ffcd5c; --error: #ff9990;
+}
+:root.light {
+    --bg: #f7f8fa; --fg: #202328; --dim: #525b67; --line: #d7dbe0; --hover: #e5e9ef;
+    --input: #fff; --edge: #7c838d; --accent: #155bad; --folder: #326cae;
+    --file: #31704d; --star: #956000; --error: #b42318;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+    background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
+    font: 13px/1.4 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere; user-select: none;
+}
+button { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: start; }
+button:disabled { cursor: default; color: var(--dim); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg { display: block; flex: none; pointer-events: none; }
+.ib, .gripButton, .star { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 4px; }
+.ib svg, .search svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+header { flex: none; padding: 8px 7px 3px; border-bottom: 1px solid var(--line); }
+#bar, .search, .tools { display: flex; align-items: center; }
+#bar { position: relative; gap: 5px; }
+.search { flex: 1; min-width: 0; padding: 0 26px 0 7px; gap: 5px; color: var(--dim); background: var(--input); border: 1px solid var(--edge); border-radius: 5px; }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#q { width: 100%; min-width: 0; min-height: 28px; font: inherit; color: var(--fg); background: transparent; padding: 0; border: 0; outline: none; user-select: text; }
+#q::placeholder { color: var(--dim); }
+#clear { position: absolute; inset-inline-end: 37px; color: var(--dim); }
+.tools { margin-top: 3px; gap: 1px; color: var(--dim); }
+#count { flex: 1; padding-inline-start: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#collapse:disabled { opacity: .42; }
+#updateNow { position: relative; width: 30px; height: 30px; border: 1px solid var(--line); }
+#updateNow.current { color: #fff; }
+.light #updateNow.current { color: var(--fg); background: #fff; }
+#updateNow.attention { color: var(--error); border-color: currentColor; }
+#updateNow.attention::after { content: "!"; position: absolute; top: -4px; inset-inline-end: -3px; width: 13px; border-radius: 50%; text-align: center; color: var(--bg); background: var(--error); font: bold 11px/13px sans-serif; }
+#updates, #status, #favs, #list { overflow-y: auto; overscroll-behavior: contain; }
+#updates, #status { flex: none; max-height: 23vh; padding: 6px 9px; font-size: 12px; user-select: text; }
+#updates { display: flex; align-items: flex-start; gap: 4px; padding-inline-end: 5px; border-bottom: 1px solid var(--line); }
+#updateText { flex: 1; min-width: 0; white-space: pre-line; }
+#status { color: var(--dim); border-top: 1px solid var(--line); }
+#status:empty { display: none; }
+#updates.error, #status.err { color: var(--error); }
+
+/* 즐겨찾기만 따로 스크롤하고, 접기 버튼과 아래 목록은 항상 남겨 둔다. */
+#favorites { display: flex; flex-direction: column; min-height: 26px; max-height: 38vh; border-bottom: 1px solid var(--line); }
+#fold { display: flex; flex: none; align-items: center; gap: 7px; padding: 4px 11px; min-height: 26px; color: var(--dim); font-size: 12px; font-weight: 600; }
+#fold svg:first-of-type { width: 14px; height: 14px; fill: var(--star); }
+#fold .chev { margin-inline-start: auto; }
+#favs { min-height: 0; padding-bottom: 3px; }
+#list { flex: 1 0 34px; padding: 4px 0 8px; }
+.row, .launch { display: flex; align-items: center; min-height: 28px; min-width: 0; }
+.row { width: 100%; padding: 0 7px 0 9px; gap: 6px; }
+.launch { flex: 1; gap: 7px; padding: 3px 0; }
+.name { flex: 1; min-width: 0; }
+.dir, .cnt { color: var(--dim); font-size: 12px; }
+.dir { max-width: 40%; }
+.cnt { font-variant-numeric: tabular-nums; padding-inline-end: 6px; }
+.chev { width: 10px; height: 10px; fill: var(--dim); }
+[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.ico { width: 18px; height: 18px; }
+.ico.folder { fill: var(--folder); }
+.folderRow[aria-expanded="true"] .name { font-weight: 600; color: var(--accent); }
+.ico.file { fill: var(--file); }
+.ico.file .g { fill: none; stroke: var(--bg); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.star { color: var(--dim); }
+.star svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.star[aria-pressed="true"] svg { fill: var(--star); stroke: var(--star); }
+#favs .row { padding-inline-start: 4px; gap: 4px; }
+.gripButton { cursor: grab; }
+.grip { width: 10px; height: 16px; fill: var(--dim); }
+.reorder { display: flex; gap: 5px; padding: 1px 9px 4px 33px; }
+.reorder button { flex: 1; min-height: 24px; border: 1px solid var(--line); border-radius: 4px; text-align: center; font-size: 12px; }
+.reorder button:disabled { opacity: .5; }
+.row.dragging { opacity: .55; }
+.row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.empty { padding: 16px 12px; color: var(--dim); line-height: 1.6; }
+@media (hover: hover) {
+    .row:hover, #fold:hover, .ib:not(:disabled):hover, .reorder button:not(:disabled):hover { background: var(--hover); }
+    .star:hover, .gripButton:hover { background: var(--line); }
+    .ib:not(:disabled):hover { color: var(--fg); }
+}
+@media (max-width: 259px) {
+    .launch.result { flex-wrap: wrap; gap: 0 5px; }
+    .result .dir { flex-basis: 100%; max-width: none; padding-inline-start: 23px; }
+    .row { gap: 4px; }
+}
+@media (max-height: 300px) {
+    header { padding-top: 4px; }
+    #updates, #status { max-height: 18vh; }
+    #favorites { max-height: 32vh; }
+}
+@media (forced-colors: active) {
+    .search:focus-within { outline: 2px solid Highlight; }
+    button:focus-visible { outline-color: Highlight; }
+    .star[aria-pressed="true"] svg { fill: ButtonText; }
+}

@@ -35,11 +35,12 @@ def audit():
         source = file.read_text()
         for match in re.finditer(r'''\blabel\s*:\s*["']([^"']+)["']''', source):
             obj = source[source.rfind('{', 0, match.start()):source.find('}', match.end())]
-            if re.search(r'\bkey\s*:', obj):
+            # 내보내기 형식(ext)은 입력 라벨이 아니라 형식 선택 버튼이다.
+            if re.search(r'\bkey\s*:', obj) and not re.search(r'\bext\s*:', obj):
                 add(match[1], file)
         lines = source.splitlines()
         for i, line in enumerate(lines):
-            if line.lstrip().startswith('//'):
+            if line.lstrip().startswith('//') or re.search(r'\baddCheckRow\s*\(', line):
                 continue
             if re.search(r'\b(?:(?:add|bind|make)\w*(?:Number|Numeric|Slider|Row|Num|Field|Input)|addCaption|addLabel)\s*\(', line):
                 texts = [t for t in re.findall(r'''["']([^"'\n]+)["']''', line) if re.search('[가-힣]', t)]

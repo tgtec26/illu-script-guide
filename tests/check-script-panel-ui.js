@@ -15,18 +15,13 @@ async function panel(check, schedule, job, storage) {
     const timers = [];
     const calls = [];
     const stored = storage || {'sp.root':'"/scripts"'};
-    function element() {
-        return {style:{}, hidden:true, disabled:false, firstChild:{},
-            appendChild(){}, setAttribute(name, value){ this[name] = value; }};
-    }
-    const document = {documentElement:{}, createElement:element,
-        getElementById(id){ return elements[id] || (elements[id] = element()); }};
+    const document = require('./script-panel-dom')(elements);
     const updater = {check, schedule, readJob(){ return job || null; }};
     vm.runInNewContext(source, {
         setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout(id) { timers[id - 1] = null; },
         document, localStorage:{getItem(key){ return key in stored ? stored[key] : null; }, setItem(key, value){ stored[key] = value; }},
         window:{location:{href},
-            __adobe_cep__:{evalScript(call, done){ calls.push(call); done(''); }},
+            __adobe_cep__:{evalScript(call, done){ calls.push(call); done(call.startsWith('spPickFolder') ? '/other' : ''); }},
             cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : name === 'os' ? {homedir(){ return home; }} : require(name); }}}
     });
     await settle();
@@ -102,5 +97,14 @@ async function panel(check, schedule, job, storage) {
     assert(wiped.calls.includes('spListScripts("/scripts")'), 'Folder must come back from the file');
     const kept = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
     assert.deepEqual(kept.favs, ['/scripts/a.jsx']); assert.equal(kept.root, '/scripts'); assert.equal(kept.theme, 'light');
+    let finishCheck;
+    const pending = await panel(() => new Promise(resolve => { finishCheck = resolve; }),
+        () => { throw new Error('이전 폴더의 확인 결과로 설치하면 안 됨'); });
+    pending.pick.onclick(); await settle();
+    finishCheck({kind:'behind', behind:1, canUpdate:true}); await settle();
+    assert(!pending.updateNow.className.includes('attention'));
+    assert.equal(pending.updateNow.disabled, false);
+    assert(pending.updateNow.title.includes('폴더를 변경'));
+
     console.log('PASS: error click/retry, recovery, local edits blocked, scheduling notice, launch error, settings file');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(home, {recursive:true, force:true}));

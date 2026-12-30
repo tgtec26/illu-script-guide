@@ -3,7 +3,7 @@
     "use strict";
     var cep = window.__adobe_cep__;
     var $ = function (id) { return document.getElementById(id); };
-    var S = { root: "", scripts: [], favs: {}, favOrder: [], open: {}, query: "", busy: false, theme: "dark" };
+    var S = { root: "", scripts: [], favOrder: [], folded: false, open: Object.create(null), query: "", busy: false, theme: "dark" };
 
     // 아이콘은 고정된 SVG 문자열이다 (사용자 글자는 넣지 않는다)
     var ICON = {
@@ -22,7 +22,9 @@
         var t = document.createElement("span");
         t.style.display = "contents";
         t.innerHTML = ICON[name];
-        return t.firstChild;
+        var svg = t.firstChild;
+        svg.setAttribute("aria-hidden", "true");
+        return svg;
     }
 
     // 설정은 사용자 폴더의 파일에 둔다. 패널의 localStorage는 임시 폴더(cep_cache) 안에 있고 폴더 이름에
@@ -52,11 +54,10 @@
             nodeFs.renameSync(tmp, settingsFile);
         } catch (e) {}
     }
+    // 시작할 때는 파일을 한 번만 읽는다. 저장할 때는 다른 창의 변경을 보존하려고 다시 읽는다.
+    var initialSettings = settingsFile ? readSettings() : {};
     function load(key, fallback) {
-        if (settingsFile) {
-            var all = readSettings();
-            if (Object.prototype.hasOwnProperty.call(all, key)) return all[key];
-        }
+        if (Object.prototype.hasOwnProperty.call(initialSettings, key)) return initialSettings[key];
         try {
             var v = localStorage.getItem("sp." + key);
             if (v === null) return fallback;
@@ -87,143 +88,246 @@
     function errorText(code) {
         if (code === "ERR:nofolder") return "폴더를 찾을 수 없습니다. 폴더를 다시 지정해 주세요.";
         if (code === "ERR:nofile") return "파일이 없습니다. 새로고침해 주세요.";
-        return code;
+        if (typeof code !== "string" || !code || code === "EvalScript error.") return "Illustrator 연결을 확인한 뒤 새로고침해 주세요.";
+        return "새로고침 후 다시 시도해 주세요. " + code.replace(/^ERR:/, "");
     }
 
+    // 파일 경로는 그대로 실행·저장한다. 검색용 문자열만 읽을 때 한 번 조합한다.
+    function normalize(text) {
+        return text.normalize("NFC").toLowerCase().trim();
+    }
+    function initials(text) {
+        return text.replace(/[가-힣]/g, function (c) {
+            return "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ".charAt(Math.floor((c.charCodeAt(0) - 44032) / 588));
+        });
+    }
     function parse(text) {
         var list = [];
-        text.split("\n").forEach(function (line) {
+        text.split(/\r?\n/).forEach(function (line) {
             var p = line.split("\t");
-            if (p.length === 4 && p[0] === "F") {
-                list.push({ path: p[1], dir: p[2], file: p[3], title: p[3].replace(/\.(jsx|jsxbin|js)$/i, "") });
-            }
+            if (p.length !== 4 || p[0] !== "F" || !p[1] || !p[3]) return;
+            var title = p[3].replace(/\.(jsx|jsxbin|js)$/i, "");
+            var key = normalize(title + "\n" + p[2]).replace(/[ \t]+/g, "");
+            list.push({ path: p[1], dir: p[2], title: title, key: key, initials: initials(key) });
         });
         return list;
     }
 
+    function search(query) {
+        var terms = query.split(/\s+/).map(function (word) {
+            return { key: /^[ㄱ-ㅎ]+$/.test(word) ? "initials" : "key", word: word };
+        });
+        return S.scripts.filter(function (it) {
+            return terms.every(function (term) { return it[term.key].indexOf(term.word) >= 0; });
+        });
+    }
+
+    var listRequest = 0, byPath = Object.create(null), tree = null, listStars = Object.create(null);
+    function setListing(text, message) {
+        S.message = message;
+        S.scripts = parse(text);
+        byPath = Object.create(null);
+        var names = Object.create(null);
+        S.scripts.forEach(function (it) {
+            byPath[it.path] = it;
+            // 화학·문자의 '루이스 전자점식'처럼 이름이 겹치면 즐겨찾기에도 폴더가 필요하다.
+            var title = normalize(it.title);
+            if (names[title]) names[title].duplicate = it.duplicate = true;
+            names[title] = it;
+        });
+        tree = buildTree(S.scripts);
+        render();
+    }
     function refresh() {
-        if (!S.root) { S.scripts = []; render(); status("폴더 지정 버튼으로 스크립트 폴더를 골라 주세요."); return Promise.resolve(); }
-        status("읽는 중…");
+        var request = ++listRequest;
+        $("pick").title = "스크립트 폴더 지정" + (S.root ? "\n" + S.root : "");
+        if (!S.root) {
+            setListing("", "폴더 지정 버튼으로 스크립트 폴더를 선택하세요.");
+            return Promise.resolve();
+        }
+        setListing("", "스크립트를 읽고 있습니다…");
         return host("spListScripts", S.root).then(function (r) {
-            if (r.indexOf("ERR:") === 0 || r === "EvalScript error.") {
-                S.scripts = [];
-                status(errorText(r), true);
+            if (request !== listRequest) return;
+            if (typeof r !== "string" || r.indexOf("ERR:") === 0 || r === "EvalScript error.") {
+                setListing("", errorText(r));
             } else {
-                S.scripts = parse(r);
-                status("");
+                setListing(r, "스크립트가 없습니다. 다른 폴더를 선택하세요.");
             }
-            render();
         });
     }
 
     function run(item) {
-        if (S.busy) return;
+        if (S.busy || byPath[item.path] !== item) return;
         S.busy = true;
-        status("실행 중: " + item.title);
+        status(item.title + " 실행 중…");
         host("spRun", item.path).then(function (r) {
             S.busy = false;
-            if (r === "OK") status(""); else status("실행 실패: " + errorText(r), true);
+            if (r === "OK") status(""); else status(item.title + " 실행 실패. " + errorText(r), true);
         });
     }
 
-    function syncFavs() {
-        S.favs = {};
-        S.favOrder.forEach(function (p) { S.favs[p] = true; });
+    function updateStar(star, item) {
+        var saved = S.favOrder.indexOf(item.path) >= 0;
+        star.title = saved ? "즐겨찾기 해제" : "즐겨찾기에 추가";
+        star.setAttribute("aria-label", item.title + " 즐겨찾기" + (item.duplicate ? " (" + item.dir + ")" : ""));
+        star.setAttribute("aria-pressed", String(saved));
     }
-
-    function toggleFav(item) {
+    function toggleFav(item, fromFavorites) {
         var i = S.favOrder.indexOf(item.path);
+        var visibleIndex = fromFavorites ? visibleFavs().indexOf(item) : -1;
         if (i >= 0) S.favOrder.splice(i, 1); else S.favOrder.push(item.path);
-        syncFavs();
         save("favs", S.favOrder);
-        render();
+        if (listStars[item.path]) updateStar(listStars[item.path], item);
+        renderFavorites();
+        if (fromFavorites) {
+            var stars = $("favs").querySelectorAll(".star");
+            var next = stars[Math.min(visibleIndex, stars.length - 1)];
+            (next || listStars[item.path] || $("q")).focus();
+        }
     }
 
-    // 즐겨찾기 줄의 손잡이를 잡아 끌어 순서를 바꾼다
-    function startDrag(ev, fromPath) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        var rows = [].slice.call(document.querySelectorAll(".row[data-fav]"));
-        var paths = rows.map(function (r) { return r.getAttribute("data-fav"); });
-        var from = paths.indexOf(fromPath), target = from;
-        if (from < 0 || rows.length < 2) return;
-        rows[from].classList.add("dragging");
-        function mark() {
-            rows.forEach(function (r) { r.classList.remove("drop-before", "drop-after"); });
-            if (target !== from) rows[target].classList.add(target > from ? "drop-after" : "drop-before");
+    function visibleFavs() {
+        return S.favOrder.map(function (p) { return byPath[p]; }).filter(function (it) { return it; });
+    }
+
+    // 다른 폴더에 있는 즐겨찾기는 제자리에 두고, 보이는 항목의 순서만 바꾼다.
+    function moveFavorite(from, to) {
+        var paths = visibleFavs().map(function (it) { return it.path; });
+        if (from < 0 || to < 0 || to >= paths.length || from === to) return;
+        paths.splice(to, 0, paths.splice(from, 1)[0]);
+        var index = 0;
+        S.favOrder = S.favOrder.map(function (p) { return byPath[p] ? paths[index++] : p; });
+        save("favs", S.favOrder);
+        renderFavorites();
+        $("favs").querySelectorAll(".gripButton")[to].focus();
+    }
+
+    function startDrag(ev, from) {
+        if (ev.button !== 0) return;
+        var rows = $("favs").querySelectorAll(".row"), target = from;
+        if (rows.length < 2) return;
+        function clearMarks() {
+            rows[from].classList.remove("dragging");
+            rows[target].classList.remove("drop-before", "drop-after");
         }
         function onMove(e) {
-            var i = rows.length - 1;
-            for (var k = 0; k < rows.length; k++) {
-                if (e.clientY < rows[k].getBoundingClientRect().bottom) { i = k; break; }
-            }
+            var i = 0;
+            while (i < rows.length - 1 && e.clientY >= rows[i].getBoundingClientRect().bottom) i++;
+            if (target === i) return;
+            clearMarks();
             target = i;
-            mark();
-        }
-        function onUp() {
-            document.removeEventListener("mousemove", onMove);
-            document.removeEventListener("mouseup", onUp);
-            window.removeEventListener("blur", onUp);
             if (target !== from) {
-                var moving = paths.splice(from, 1)[0];
-                paths.splice(target, 0, moving);
-                // 목록에 안 보이는(파일이 사라진) 즐겨찾기는 뒤에 그대로 둔다
-                var hidden = S.favOrder.filter(function (p) { return paths.indexOf(p) < 0; });
-                S.favOrder = paths.concat(hidden);
-                save("favs", S.favOrder);
+                rows[from].classList.add("dragging");
+                rows[target].classList.add(target > from ? "drop-after" : "drop-before");
             }
-            render();
+        }
+        function finish(e) {
+            document.removeEventListener("mousemove", onMove);
+            document.removeEventListener("mouseup", finish);
+            window.removeEventListener("blur", finish);
+            clearMarks();
+            if (e.type === "mouseup" && rows[from].isConnected) moveFavorite(from, target);
         }
         document.addEventListener("mousemove", onMove);
-        document.addEventListener("mouseup", onUp);
-        window.addEventListener("blur", onUp);
+        document.addEventListener("mouseup", finish);
+        window.addEventListener("blur", finish);
     }
 
-    function makeRow(item, showDir, depth, favRow) {
+    // 같은 손잡이에서 드래그, 클릭 후 위·아래 버튼, 키보드 방향키를 모두 지원한다.
+    function addGrip(row, item, index, total, box) {
+        var grip = document.createElement("button");
+        grip.className = "gripButton";
+        grip.title = "끌거나 눌러서 순서 변경 (↑ ↓)";
+        grip.setAttribute("aria-label", item.title + " 순서 변경" + (item.duplicate ? " (" + item.dir + ")" : ""));
+        grip.setAttribute("aria-expanded", "false");
+        grip.appendChild(icon("grip"));
+        grip.disabled = total < 2;
+        row.insertBefore(grip, row.firstChild);
+        var controls = document.createElement("div");
+        controls.className = "reorder";
+        controls.hidden = true;
+        [-1, 1].forEach(function (step) {
+            var btn = document.createElement("button");
+            btn.textContent = step < 0 ? "위로" : "아래로";
+            btn.disabled = index + step < 0 || index + step >= total;
+            btn.onclick = function () { moveFavorite(index, index + step); };
+            controls.appendChild(btn);
+        });
+        grip.onmousedown = function (ev) { startDrag(ev, index); };
+        grip.onclick = function () {
+            controls.hidden = !controls.hidden;
+            grip.setAttribute("aria-expanded", String(!controls.hidden));
+            if (!controls.hidden) controls.querySelector("button:enabled").focus();
+        };
+        grip.onkeydown = function (ev) {
+            if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+            ev.preventDefault();
+            moveFavorite(index, index + (ev.key === "ArrowUp" ? -1 : 1));
+        };
+        controls.onkeydown = function (ev) {
+            if (ev.key === "Escape") { grip.onclick(); grip.focus(); }
+        };
+        box.appendChild(controls);
+    }
+
+    function makeRow(item, showDir, depth, fav) {
         var row = document.createElement("div");
         row.className = "row";
-        row.title = item.path;
-        row.style.paddingLeft = (10 + depth * 14) + "px";
-        if (favRow) {
-            var grip = icon("grip");
-            grip.onmousedown = function (ev) { startDrag(ev, item.path); };
-            grip.onclick = function (ev) { ev.stopPropagation(); };
-            grip.setAttribute("title", "끌어서 순서 바꾸기");
-            row.setAttribute("data-fav", item.path);
-            row.appendChild(grip);
-        } else {
-            var sp = document.createElement("span");
-            sp.className = "spacer";
-            row.appendChild(sp);
-        }
-        row.appendChild(icon("file"));
+        if (depth) row.style.paddingInlineStart = (24 + Math.min(depth, 3) * 14) + "px";
+        var launch = document.createElement("button");
+        launch.className = "launch" + (showDir ? " result" : "");
+        launch.title = item.path;
+        launch.setAttribute("aria-label", item.title + " 실행" + (item.dir ? " (" + item.dir + ")" : ""));
+        launch.onclick = function () { run(item); };
+        if (!fav) launch.appendChild(icon("file"));
         var name = document.createElement("span");
         name.className = "name";
         name.textContent = item.title;
-        row.appendChild(name);
+        launch.appendChild(name);
         if (showDir && item.dir) {
             var dir = document.createElement("span");
             dir.className = "dir";
             dir.textContent = item.dir;
-            row.appendChild(dir);
+            launch.appendChild(dir);
         }
+        row.appendChild(launch);
         var star = document.createElement("button");
-        star.className = "star" + (S.favs[item.path] ? " on" : "");
-        star.title = S.favs[item.path] ? "즐겨찾기 해제" : "즐겨찾기";
+        star.className = "star";
         star.appendChild(icon("star"));
-        star.onclick = function (ev) { ev.stopPropagation(); toggleFav(item); };
+        updateStar(star, item);
+        star.onclick = function () { toggleFav(item, fav); };
+        if (!fav) listStars[item.path] = star;
         row.appendChild(star);
-        row.onclick = function () { run(item); };
         return row;
     }
 
-    function makeFolderRow(node, depth, open) {
-        var row = document.createElement("div");
-        row.className = "row";
-        row.style.paddingLeft = (10 + depth * 14) + "px";
-        var chev = icon("chev");
-        if (open) chev.setAttribute("class", "chev open");
-        row.appendChild(chev);
+    function renderFavorites() {
+        var box = $("favs"), items = S.query ? [] : visibleFavs();
+        $("favorites").hidden = !items.length;
+        $("fold").setAttribute("aria-expanded", String(!S.folded));
+        $("favLabel").textContent = "즐겨찾기 " + items.length;
+        box.hidden = S.folded;
+        box.textContent = "";
+        if (S.folded) return;
+        items.forEach(function (item, i) {
+            var row = makeRow(item, item.duplicate, 0, true);
+            box.appendChild(row);
+            addGrip(row, item, i, items.length, box);
+        });
+    }
+
+    function syncCollapse() {
+        $("collapse").hidden = !!S.query;
+        $("collapse").disabled = !tree || !tree.order.some(function (name) { return S.open[name]; });
+    }
+
+    // 처음 열 때만 하위 행을 만든다. 클릭한 버튼과 형제 폴더의 포커스·스크롤은 유지한다.
+    function appendFolder(list, node, depth) {
+        var row = document.createElement("button");
+        row.className = "row folderRow";
+        row.style.paddingInlineStart = (9 + Math.min(depth, 3) * 14) + "px";
+        row.title = node.path;
+        row.appendChild(icon("chev"));
         row.appendChild(icon("folder"));
         var name = document.createElement("span");
         name.className = "name";
@@ -233,23 +337,35 @@
         n.className = "cnt";
         n.textContent = node.count;
         row.appendChild(n);
+        var children = document.createElement("div"), built = false;
+        function show(open) {
+            row.setAttribute("aria-expanded", String(open));
+            children.hidden = !open;
+            if (open && !built) {
+                renderNode(node, depth + 1, children);
+                built = true;
+            }
+        }
         row.onclick = function () {
             S.open[node.path] = !S.open[node.path];
             save("open", S.open);
-            render();
+            show(S.open[node.path]);
+            syncCollapse();
         };
-        return row;
+        show(!!S.open[node.path]);
+        list.appendChild(row);
+        list.appendChild(children);
     }
 
     // 상대 폴더 경로("06_도형/하위")로 폴더 트리를 만든다
     function buildTree(items) {
-        var root = { name: "", path: "", dirs: {}, order: [], files: [], count: 0 };
+        var root = { name: "", path: "", dirs: Object.create(null), order: [], files: [], count: 0 };
         items.forEach(function (it) {
             var node = root, path = "";
             (it.dir ? it.dir.split("/") : []).forEach(function (part) {
                 path = path ? path + "/" + part : part;
                 if (!node.dirs[part]) {
-                    node.dirs[part] = { name: part, path: path, dirs: {}, order: [], files: [], count: 0 };
+                    node.dirs[part] = { name: part, path: path, dirs: Object.create(null), order: [], files: [], count: 0 };
                     node.order.push(part);
                 }
                 node = node.dirs[part];
@@ -266,9 +382,7 @@
 
     function renderNode(node, depth, list) {
         node.order.forEach(function (k) {
-            var d = node.dirs[k], open = !!S.open[d.path];
-            list.appendChild(makeFolderRow(d, depth, open));
-            if (open) renderNode(d, depth + 1, list);
+            appendFolder(list, node.dirs[k], depth);
         });
         node.files.forEach(function (it) { list.appendChild(makeRow(it, false, depth)); });
     }
@@ -281,42 +395,41 @@
     }
 
     function render() {
-        var list = $("list"), favBox = $("favs");
+        var list = $("list");
         list.textContent = "";
-        favBox.textContent = "";
-        $("pick").title = "스크립트 폴더 지정" + (S.root ? "\n" + S.root : "");
-        // macOS(HFS+)는 한글 파일 이름을 자모 분리형(NFD)으로 돌려주므로 양쪽을 조합형(NFC)으로 맞춰 비교한다
-        var q = S.query.trim().toLowerCase().normalize("NFC");
-
-        if (q) {
-            var hits = S.scripts.filter(function (it) {
-                return (it.title + " " + it.dir).toLowerCase().normalize("NFC").indexOf(q) >= 0;
-            });
-            if (!hits.length) { emptyMessage(list, "검색 결과가 없습니다."); return; }
-            hits.forEach(function (it) { list.appendChild(makeRow(it, true, 0)); });
-            return;
+        listStars = Object.create(null);
+        renderFavorites();
+        syncCollapse();
+        $("clear").hidden = !$("q").value;
+        var items = S.query ? search(S.query) : S.scripts;
+        $("count").textContent = (S.query ? "검색 " : "전체 ") + items.length + "개";
+        if (!S.scripts.length) { emptyMessage(list, S.message); return; }
+        if (S.query) {
+            if (!items.length) emptyMessage(list, "검색 결과가 없습니다. 이름이나 폴더의 일부만 입력해 보세요.");
+            items.forEach(function (it) { list.appendChild(makeRow(it, true, 0)); });
+        } else {
+            renderNode(tree, 0, list);
         }
+    }
 
-        var byPath = {};
-        S.scripts.forEach(function (it) { byPath[it.path] = it; });
-        var favs = S.favOrder.map(function (p) { return byPath[p]; }).filter(function (it) { return it; });
-        if (favs.length) {
-            var sect = document.createElement("div");
-            sect.className = "sect";
-            sect.appendChild(icon("star"));
-            sect.appendChild(document.createTextNode("즐겨찾기"));
-            favBox.appendChild(sect);
-            favs.forEach(function (it) { favBox.appendChild(makeRow(it, false, 0, true)); });
-        }
-        if (!S.scripts.length) { emptyMessage(list, "스크립트가 없습니다."); return; }
-        renderNode(buildTree(S.scripts), 0, list);
+    var folderScroll = 0;
+    function changeQuery() {
+        var query = normalize($("q").value);
+        $("clear").hidden = !$("q").value;
+        if (query === S.query) return;
+        if (!S.query) folderScroll = $("list").scrollTop;
+        S.query = query;
+        render();
+        $("list").scrollTop = query ? 0 : folderScroll;
     }
 
     function applyTheme() {
         document.documentElement.className = S.theme;
-        var t = $("themeIcon");
+        var t = $("theme");
         t.textContent = "";
-        t.appendChild(icon(S.theme === "light" ? "sun" : "moon"));
+        t.title = S.theme === "light" ? "어두운 테마로 전환" : "밝은 테마로 전환";
+        t.setAttribute("aria-pressed", String(S.theme === "light"));
+        t.appendChild(icon(S.theme === "light" ? "moon" : "sun"));
     }
 
     // Node runs Git in a separate process; no shell commands go through evalScript.
@@ -325,8 +438,9 @@
         if (updateNoticeTimer !== null) { clearTimeout(updateNoticeTimer); updateNoticeTimer = null; }
         var button = $("updateNow");
         var label = [text, detail].filter(function (part) { return part; }).join("\n");
-        button.title = label || "업데이트";
-        button.setAttribute("aria-label", label || "업데이트");
+        var action = updateReady ? "Illustrator 종료 후 업데이트" : "업데이트 상태 확인";
+        button.title = action + (label ? "\n" + label : "");
+        button.setAttribute("aria-label", button.title);
         button.className = "ib" + (indicator ? " " + indicator : error ? " attention" : "");
         $("updateText").textContent = notice ? label : "";
         $("updates").hidden = !notice;
@@ -357,7 +471,9 @@
         } catch (e) {
             updateBusy = false; updateMessage(e.message, "Git 설치와 패널 연결 상태를 확인하세요.", true, "", notice); return;
         }
-        updater.check(S.root).then(function (state) {
+        var checkedRoot = S.root;
+        updater.check(checkedRoot).then(function (state) {
+            if (checkedRoot !== S.root) { updateBusy = false; $("updateNow").disabled = false; return; }
             updateBusy = false; updateReady = state.canUpdate;
             var messages = {
                 current: "최신 버전입니다.",
@@ -385,7 +501,8 @@
             }
         }).catch(function (e) {
             updateBusy = false; updateReady = false;
-            updateMessage("원격 상태를 확인하지 못했습니다.", e.message, true, "", notice);
+            if (checkedRoot !== S.root) { $("updateNow").disabled = false; return; }
+            updateMessage("원격 상태를 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.", e.message, true, "", notice);
         });
     }
     $("updateNow").onclick = function () {
@@ -406,36 +523,100 @@
             });
         }).catch(function (e) {
             updateBusy = false;
-            updateMessage("업데이트를 시작하지 못했습니다.", e.message, true, "", true);
+            updateMessage("업데이트를 시작하지 못했습니다. 상태를 다시 확인하세요.", e.message, true, "", true);
         });
     };
 
     $("pick").onclick = function () {
         host("spPickFolder", S.root).then(function (r) {
-            if (r && r !== "EvalScript error.") { S.root = r; save("root", r); refresh(); updateReady = false; updateMessage("폴더를 변경했습니다. 패널을 다시 열면 상태를 확인합니다."); }
+            if (!r) return;
+            if (r === "EvalScript error." || r.indexOf("ERR:") === 0) { status(errorText(r), true); return; }
+            S.root = r;
+            save("root", r);
+            folderScroll = 0;
+            status("");
+            refresh();
+            updateReady = false;
+            updateMessage("폴더를 변경했습니다. 눌러서 업데이트 상태를 확인하세요.");
         });
     };
-    $("refresh").onclick = refresh;
+    $("refresh").onclick = function () { status(""); refresh(); };
+    $("dismiss").onclick = function () { $("updates").hidden = true; $("updateNow").focus(); };
     $("theme").onclick = function () {
         S.theme = S.theme === "light" ? "dark" : "light";
         save("theme", S.theme);
         applyTheme();
     };
-    $("q").oninput = function () { S.query = this.value; render(); };
+    $("fold").onclick = function () {
+        S.folded = !S.folded;
+        save("folded", S.folded);
+        renderFavorites();
+    };
+    $("collapse").onclick = function () {
+        S.open = Object.create(null);
+        save("open", S.open);
+        render();
+        $("list").scrollTop = 0;
+        var first = $("list").querySelector(".folderRow");
+        if (first) first.focus();
+    };
+    $("q").oninput = changeQuery;
+    $("clear").onclick = function () {
+        $("q").value = "";
+        changeQuery();
+        $("q").focus();
+    };
+    $("q").onkeydown = function (ev) {
+        if (ev.isComposing || ev.keyCode === 229) return;
+        if (ev.key === "Escape") { ev.preventDefault(); $("clear").onclick(); }
+        if (ev.key === "ArrowDown") {
+            var first = $("list").querySelector(".folderRow, .launch");
+            if (first) { ev.preventDefault(); first.focus(); }
+        }
+    };
 
-    S.root = load("root", "");
+    $("list").onkeydown = function (ev) {
+        if (ev.isComposing || ev.keyCode === 229 || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        if (ev.key === "Escape" && S.query) { ev.preventDefault(); $("clear").onclick(); return; }
+        if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+        var buttons = this.querySelectorAll(".folderRow, .launch");
+        var i = Array.prototype.indexOf.call(buttons, ev.target);
+        if (i < 0) return;
+        ev.preventDefault();
+        var step = ev.key === "ArrowUp" ? -1 : 1;
+        // 접힌 그룹의 자식은 DOM에 남아 있으므로 건너뛴다.
+        do { i += step; } while (buttons[i] && !buttons[i].offsetHeight);
+        if (i < 0) $("q").focus();
+        else if (buttons[i]) buttons[i].focus();
+    };
+
+    var root = load("root", "");
+    S.root = typeof root === "string" ? root : "";
     var storedFavs = load("favs", []);
-    S.favOrder = Array.isArray(storedFavs) ? storedFavs : Object.keys(storedFavs); // 예전 형식(경로: true)도 읽는다
-    syncFavs();
-    S.open = load("open", {});
+    if (!storedFavs || typeof storedFavs !== "object") storedFavs = [];
+    // 예전 형식(경로: true)도 읽는다.
+    S.favOrder = (Array.isArray(storedFavs) ? storedFavs : Object.keys(storedFavs)).filter(function (p, i, all) {
+        return typeof p === "string" && all.indexOf(p) === i;
+    });
+    var open = load("open", {});
+    if (open && typeof open === "object" && !Array.isArray(open)) {
+        Object.keys(open).forEach(function (p) { if (open[p] === true) S.open[p] = true; });
+    }
+    S.folded = load("folded", false) === true;
     S.theme = load("theme", "dark") === "light" ? "light" : "dark";
+    initialSettings = null;
+    $("fold").insertBefore(icon("star"), $("favLabel"));
+    $("fold").appendChild(icon("chev"));
     $("pick").appendChild(icon("pick"));
     $("refresh").appendChild(icon("refresh"));
     $("updateNow").appendChild(icon("update"));
     applyTheme();
 
     (S.root ? Promise.resolve("") : host("spDefaultRoot")).then(function (r) {
-        if (r && r !== "EvalScript error.") { S.root = r; save("root", r); }
+        if (S.root === "" && r && r !== "EvalScript error." && r.indexOf("ERR:") !== 0) {
+            S.root = r;
+            save("root", r);
+        }
         refresh();
         checkUpdate();
     });

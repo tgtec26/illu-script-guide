@@ -9,26 +9,19 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 // The panel keeps its settings under the home folder; the test gives it a disposable one.
 const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'panel-search-'));
 
-function element() {
-    let text = '';
-    const el = {style:{}, children:[], hidden:true, disabled:false,
-        appendChild(child){ this.children.push(child); return child; },
-        setAttribute(name, value){ this[name] = value; }};
-    Object.defineProperty(el, 'textContent', {get(){ return text; }, set(value){ text = value; el.children.length = 0; }});
-    Object.defineProperty(el, 'firstChild', {get(){ return element(); }});
-    return el;
-}
-
 async function panel(listing) {
-    const elements = {};
-    const document = {documentElement:{}, createElement:element,
-        getElementById(id){ return elements[id] || (elements[id] = element()); }};
+    const elements = { calls: [], reads: [] };
+    const document = require('./script-panel-dom')(elements);
     const updater = {check: async () => ({kind:'current', behind:0, dirty:false, canUpdate:false}), readJob(){ return null; }};
     vm.runInNewContext(source, {
         setTimeout(){ return 1; }, clearTimeout(){},
         document, localStorage:{getItem(key){ return key === 'sp.root' ? '"/scripts"' : null; }},
         window:{location:{href:'file:///panel/index.html'},
-            __adobe_cep__:{evalScript(call, done){ done(call.indexOf('spListScripts(') === 0 ? listing : ''); }},
+            __adobe_cep__:{evalScript(call, done){ elements.calls.push(call);
+                if (call.startsWith('spListScripts(')) {
+                    if (elements.delay) elements.reads.push(done);
+                    else done(listing);
+                } else done('OK'); }},
             cep_node:{require(name){ return name.endsWith('updater.js') ? {createUpdater(){ return updater; }} : name === 'os' ? {homedir(){ return home; }} : require(name); }}}
     });
     await settle();
@@ -39,7 +32,7 @@ function search(ui, query) {
     ui.q.value = query;
     ui.q.oninput();
     return ui.list.children.map(row => {
-        const name = row.children.find(child => child.className === 'name');
+        const name = row.querySelector('.name');
         return name ? name.textContent.normalize('NFC') : '(' + row.textContent + ')';
     });
 }
@@ -55,5 +48,60 @@ function search(ui, query) {
     assert.deepEqual(search(ui, '회로'), ['전기 회로도'], '입력한 한글(NFC)로 NFD 파일 이름을 찾아야 한다');
     assert.deepEqual(search(ui, '물리학'), ['전기 회로도'], '입력한 한글(NFC)로 NFD 폴더 이름을 찾아야 한다');
     assert.deepEqual(search(ui, '말풍선'.normalize('NFD')), ['말풍선 만들기'], 'NFD 검색어(Finder에서 복사한 이름)로 NFC 파일 이름을 찾아야 한다');
-    console.log('PASS: 한글 검색이 NFC/NFD 정규화 형태와 무관하게 동작');
+    assert.deepEqual(search(ui, '전기회로도'), ['전기 회로도']);
+    assert.deepEqual(search(ui, '물리학 ㅈㄱㅎㄹㄷ'), ['전기 회로도']);
+    assert.deepEqual(search(ui, 'ㅁㅍㅅ'), ['말풍선 만들기']);
+    assert.deepEqual(search(ui, 'ㅁㅍㅅ 문자'), ['말풍선 만들기']);
+    assert.deepEqual(search(ui, '문자 도형'), ['(검색 결과가 없습니다. 이름이나 폴더의 일부만 입력해 보세요.)']);
+    assert.equal(ui.count.textContent, '검색 0개');
+    search(ui, '회로');
+    ui.q.onkeydown({key:'Escape', isComposing:true});
+    assert.equal(ui.q.value, '회로');
+    ui.q.onkeydown({key:'ArrowDown', preventDefault(){}});
+    const run = ui.list.querySelector('.launch');
+    assert.equal(ui.focused, run);
+    assert.equal(run.tagName, 'button');
+    run.onclick(); run.onclick(); await settle();
+    assert.deepEqual(ui.calls.filter(c => c.startsWith('spRun')), ['spRun("/scripts/01_물리학/전기 회로도.jsx")'.normalize('NFD')]);
+    const star = ui.list.querySelector('.star');
+    star.onclick();
+    assert.equal(star['aria-pressed'], 'true');
+    assert.equal(ui.list.querySelector('.launch'), run, '별표를 눌러도 검색 결과 행은 유지');
+    ui.clear.onclick();
+    assert.equal(ui.focused, ui.q);
+    assert.equal(ui.favorites.hidden, false);
+    ui.fold.onclick();
+    assert.equal(ui.favs.hidden, true);
+    ui.fold.onclick();
+    const folder = ui.list.querySelector('.folderRow');
+    assert.equal(folder.tagName, 'button');
+    folder.onclick();
+    assert.equal(folder['aria-expanded'], 'true');
+    const child = ui.list.querySelector('.launch');
+    folder.onclick(); folder.onclick();
+    assert.equal(ui.list.querySelector('.launch'), child, '다시 열 때 같은 행 사용');
+    assert.equal(ui.list.querySelector('.star')['aria-pressed'], 'true');
+    ui.list.querySelectorAll('.folderRow')[1].onclick();
+    ui.list.querySelectorAll('.star')[1].onclick();
+    ui.favs.querySelector('.gripButton').onkeydown({key:'ArrowDown', preventDefault(){}});
+    assert.equal(ui.favs.querySelector('.name').textContent.normalize('NFC'), '화살표');
+    assert.equal(ui.focused, ui.favs.querySelectorAll('.gripButton')[1]);
+    ui.favs.querySelector('.star').onclick();
+    assert.equal(ui.list.querySelectorAll('.star')[1]['aria-pressed'], 'false');
+    ui.collapse.onclick();
+    assert.equal(ui.list.querySelectorAll('.launch').length, 0);
+    assert.equal(ui.collapse.disabled, true);
+    ui.delay = true;
+    ui.refresh.onclick(); ui.refresh.onclick();
+    ui.reads.pop()(line('constructor', '새 파일.jsx')); await settle();
+    ui.reads.pop()('ERR:nofolder'); await settle();
+    assert.deepEqual(search(ui, '새'), ['새 파일'], '늦게 온 이전 응답은 무시');
+    ui.refresh.onclick();
+    ui.reads.pop()([line('02_화학', '루이스 전자점식.jsx'), line('07_문자', '루이스 전자점식.jsx')].join('\n'));
+    await settle();
+    assert.equal(search(ui, '루이스').length, 2);
+    ui.list.querySelector('.star').onclick();
+    ui.clear.onclick();
+    assert.equal(ui.favs.querySelector('.dir').textContent, '02_화학', '동명 스크립트는 즐겨찾기에서 폴더로 구별');
+    console.log('PASS: 한글 조합·초성·복합 검색, 키보드, 행 재사용, 즐겨찾기 순서, 중복 실행·읽기 방지');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(home, {recursive:true, force:true}));
