@@ -22,7 +22,9 @@ module.exports = function panelDOM(elements) {
                 });
             },
             querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
-            focus() { elements.focused = this; }
+            focus() { elements.focused = this; },
+            scrollIntoView() {},
+            contains(other) { return this === other || this.children.some(c => c.contains(other)); }
         };
     }
     return {documentElement: {}, createElement: element,

@@ -53,7 +53,7 @@ function search(ui, query) {
     assert.deepEqual(search(ui, 'ㅁㅍㅅ'), ['말풍선 만들기']);
     assert.deepEqual(search(ui, 'ㅁㅍㅅ 문자'), ['말풍선 만들기']);
     assert.deepEqual(search(ui, '문자 도형'), ['(검색 결과가 없습니다. 이름이나 폴더의 일부만 입력해 보세요.)']);
-    assert.equal(ui.count.textContent, '검색 0개');
+    assert.equal(ui.count.textContent, '0개');
     search(ui, '회로');
     ui.q.onkeydown({key:'Escape', isComposing:true});
     assert.equal(ui.q.value, '회로');
@@ -62,6 +62,11 @@ function search(ui, query) {
     assert.equal(ui.focused, run);
     assert.equal(run.tagName, 'button');
     run.onclick(); run.onclick(); await settle();
+    ui.calls.length = 0;
+    ui.q.onkeydown({key:'Enter', isComposing:true, preventDefault(){}});
+    ui.q.onkeydown({key:'Enter', repeat:true, preventDefault(){}});
+    assert.equal(ui.calls.length, 0, '한글 조합을 끝내는 Enter와 누르고 있는 Enter로는 실행하지 않는다');
+    ui.q.onkeydown({key:'Enter', preventDefault(){}}); await settle();
     assert.deepEqual(ui.calls.filter(c => c.startsWith('spRun')), ['spRun("/scripts/01_물리학/전기 회로도.jsx")'.normalize('NFD')]);
     const star = ui.list.querySelector('.star');
     star.onclick();
@@ -73,8 +78,16 @@ function search(ui, query) {
     ui.fold.onclick();
     assert.equal(ui.favs.hidden, true);
     ui.fold.onclick();
+    ui.q.onkeydown({key:'Enter', preventDefault(){}}); await settle();
+    assert.equal(ui.calls.length, 1, '검색어가 없으면 Enter로 실행하지 않는다');
+    ui.menu.hidden = true; // index.html의 처음 상태
+    ui.more.onclick();
+    assert.equal(ui.menu.hidden, false); assert.equal(ui.more['aria-expanded'], 'true');
+    ui.menu.onkeydown({key:'Escape'});
+    assert.equal(ui.menu.hidden, true); assert.equal(ui.more['aria-expanded'], 'false');
     const folder = ui.list.querySelector('.folderRow');
     assert.equal(folder.tagName, 'button');
+    assert.equal(folder.querySelector('.name').textContent, '물리학', '폴더 번호는 화면에서 뺀다');
     folder.onclick();
     assert.equal(folder['aria-expanded'], 'true');
     const child = ui.list.querySelector('.launch');
@@ -102,6 +115,6 @@ function search(ui, query) {
     assert.equal(search(ui, '루이스').length, 2);
     ui.list.querySelector('.star').onclick();
     ui.clear.onclick();
-    assert.equal(ui.favs.querySelector('.dir').textContent, '02_화학', '동명 스크립트는 즐겨찾기에서 폴더로 구별');
+    assert.equal(ui.favs.querySelector('.dir').textContent, '화학', '동명 스크립트는 즐겨찾기에서 폴더로 구별');
     console.log('PASS: 한글 조합·초성·복합 검색, 키보드, 행 재사용, 즐겨찾기 순서, 중복 실행·읽기 방지');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(home, {recursive:true, force:true}));
